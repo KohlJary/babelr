@@ -166,7 +166,8 @@ export async function buildApp() {
     await app.register(fastifyStatic, {
       root: clientDistDir,
       prefix: '/',
-      decorateReply: false,
+      // This one decorates reply.sendFile (the uploads one can't: only one may).
+      // The SPA fallback below needs it, or every deep link (/invite/:code) 404s.
       wildcard: false,
     });
   }
