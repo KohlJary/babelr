@@ -442,6 +442,18 @@ body {
   text-align: center;
   padding: 1rem;
 }
+.onboarding-invite {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.onboarding-invite .onboarding-field {
+  flex: 1;
+  min-width: 0;
+}
 .onboarding-skip {
   background: none;
   border: none;

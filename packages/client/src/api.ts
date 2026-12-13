@@ -987,6 +987,16 @@ export async function createServerInvite(
   });
 }
 
+/** The setup wizard's current step, saved so it resumes there. */
+export async function saveOnboardingStep(step: string): Promise<ActorProfile> {
+  return apiFetch('/auth/onboarding', { method: 'PUT', body: JSON.stringify({ step }) });
+}
+
+/** Setup finished: the wizard doesn't come back. */
+export async function finishOnboarding(): Promise<ActorProfile> {
+  return apiFetch('/auth/onboarding', { method: 'PUT', body: JSON.stringify({ done: true }) });
+}
+
 export async function joinViaInvite(
   code: string,
 ): Promise<{ ok: boolean; server: { id: string; name: string } }> {

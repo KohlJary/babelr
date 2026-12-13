@@ -7,6 +7,7 @@ import { actors } from '../db/schema/actors.ts';
 import { collectionItems } from '../db/schema/collections.ts';
 import { serverRoles, serverRoleAssignments } from '../db/schema/roles.ts';
 import type { RegisterInput, LoginInput, ActorProfile } from '@babelr/shared';
+import { isOnboardingStep } from '@babelr/shared';
 import { lookupActorByHandle } from '../federation/resolve.ts';
 import { broadcastActorUpdate } from '../federation/delivery.ts';
 import { randomUUID, randomBytes } from 'crypto';
@@ -48,6 +49,8 @@ function toProfile(actor: typeof actors.$inferSelect): ActorProfile {
     avatarUrl: (props?.avatarUrl as string) ?? null,
     summary: actor.summary,
     aliases: Array.isArray(props?.aliases) ? (props.aliases as string[]) : [],
+    onboardedAt: typeof props?.onboardedAt === 'string' ? props.onboardedAt : null,
+    onboardingStep: typeof props?.onboardingStep === 'string' ? props.onboardingStep : null,
     createdAt: actor.createdAt,
   };
 }
@@ -545,6 +548,38 @@ export default async function authRoutes(fastify: FastifyInstance) {
       uri: remote.uri,
     };
   });
+
+  // The setup wizard: the step they're on (so it resumes there), or done.
+  // A person's own session only; tokens never reach it (agents don't onboard).
+  fastify.put<{ Body: { step?: unknown; done?: unknown } }>(
+    '/auth/onboarding',
+    async (request, reply) => {
+      const me = request.actor;
+      if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+      if (request.agentScopes || me.kind !== 'person') {
+        return reply.status(403).send({ error: 'Only a person goes through setup' });
+      }
+      const { step, done } = request.body ?? {};
+      if (done !== undefined && done !== true) {
+        return reply.status(400).send({ error: 'done must be true' });
+      }
+      if (step !== undefined && !isOnboardingStep(step)) {
+        return reply.status(400).send({ error: 'Unknown step' });
+      }
+      const props = { ...((me.properties as Record<string, unknown>) ?? {}) };
+      if (step !== undefined) props.onboardingStep = step;
+      if (done === true) {
+        props.onboardedAt = new Date().toISOString();
+        delete props.onboardingStep;
+      }
+      const [updated] = await db
+        .update(actors)
+        .set({ properties: props })
+        .where(eq(actors.id, me.id))
+        .returning();
+      return toProfile(updated);
+    },
+  );
 
   // Update profile (displayName, summary/bio, avatarUrl, preferredLanguage)
   fastify.put<{

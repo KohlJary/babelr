@@ -612,6 +612,10 @@ export const UI_STRINGS = {
   'onboarding.joining': 'Joining…',
   'onboarding.join': 'Join',
   'onboarding.skipForNow': 'Skip for now',
+  'onboarding.inviteLabel': 'Have an invite?',
+  'onboarding.invitePlaceholder': 'Paste the code or the link',
+  'onboarding.inviteJoin': 'Join with invite',
+  'onboarding.inviteBad': "That invite didn't work. Check the code, or ask for a new one.",
   // Do Not Disturb
   'dnd.title': 'Do Not Disturb',
   'dnd.toggle': 'Enable DND',

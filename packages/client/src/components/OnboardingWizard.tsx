@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
 import { useState, useEffect } from 'react';
-import type { ActorProfile, ServerView } from '@babelr/shared';
-import { SUPPORTED_LANGUAGES, isDaemon } from '@babelr/shared';
+import type { ActorProfile, OnboardingFacts, OnboardingStep, ServerView } from '@babelr/shared';
+import {
+  SUPPORTED_LANGUAGES,
+  inviteCodeFrom,
+  isDaemon,
+  nextOnboardingStep,
+  planOnboarding,
+  previousOnboardingStep,
+  resumeOnboarding,
+} from '@babelr/shared';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { nameFromUsername } from '../utils/names';
@@ -11,7 +19,16 @@ interface OnboardingWizardProps {
   onComplete: (actor: ActorProfile) => void;
 }
 
-type Step = 'profile' | 'language' | 'server' | 'embeds' | 'done';
+type Step = OnboardingStep;
+
+/** What the plan depends on: a daemon where they are, a server already. */
+async function loadFacts(): Promise<OnboardingFacts> {
+  const [house, servers] = await Promise.all([
+    api.getHouse().catch(() => null),
+    api.getServers().catch(() => []),
+  ]);
+  return { daemonHouse: !!house?.agents.some(isDaemon), hasServer: servers.length > 0 };
+}
 
 function detectBrowserLanguage(): string {
   const nav = navigator.language?.slice(0, 2).toLowerCase();
@@ -21,20 +38,32 @@ function detectBrowserLanguage(): string {
 
 export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
   const t = useT();
-  const [step, setStep] = useState<Step>('profile');
+  // Resumes where they left off (the server keeps the step), and the
+  // steps come from what's true for them (planOnboarding), not a fixed list.
+  const [facts, setFacts] = useState<OnboardingFacts | null>(null);
+  const plan = planOnboarding(facts ?? { daemonHouse: false, hasServer: false });
+  const [step, setStepState] = useState<Step>(() =>
+    resumeOnboarding(
+      planOnboarding({ daemonHouse: false, hasServer: false }),
+      actor.onboardingStep,
+    ),
+  );
+  const setStep = (next: Step) => {
+    setStepState(next);
+    void api.saveOnboardingStep(next).catch(() => {});
+  };
   // Start from the username, written like a name ("barbara" -> "Barbara",
   // "mary_ann" -> "Mary Ann"): an empty field with the username as grey
   // placeholder looked filled in, and Next looked broken.
   const [displayName, setDisplayName] = useState(
     actor.displayName ?? nameFromUsername(actor.preferredUsername),
   );
-  // In a house with daemons, setup is just name and language (see the server step).
-  const [inHouse, setInHouse] = useState(false);
   useEffect(() => {
-    api
-      .getHouse()
-      .then((h) => setInHouse(h.agents.some(isDaemon)))
-      .catch(() => {});
+    void loadFacts().then((f) => {
+      setFacts(f);
+      // A saved step this plan doesn't have: carry on from the next one it does.
+      setStepState((s) => resumeOnboarding(planOnboarding(f), s));
+    });
   }, []);
   const [language, setLanguage] = useState(actor.preferredLanguage || detectBrowserLanguage());
   const [saving, setSaving] = useState(false);
@@ -50,26 +79,42 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
   const [skippedServer, setSkippedServer] = useState(false);
 
   const [currentActor, setCurrentActor] = useState(actor);
+  const [inviteText, setInviteText] = useState('');
 
   useEffect(() => {
     if (step === 'server') {
-      // Already in a server (a house made one for you): don't ask for another.
-      api
-        .getServers()
-        .then(async (mine) => {
-          if (mine.length === 0) return;
-          // In a house with daemons, the house's own intro is the tour: stop here.
-          const house = await api.getHouse().catch(() => null);
-          if (house?.agents.some(isDaemon)) onComplete(currentActor);
-          else setStep('embeds');
-        })
-        .catch(() => {});
       api
         .discoverServers()
         .then(setDiscoverable)
         .catch(() => {});
     }
   }, [step]);
+
+  // Done: the server records it, so the wizard never comes back.
+  const finish = async () => {
+    try {
+      onComplete(await api.finishOnboarding());
+    } catch {
+      onComplete(currentActor);
+    }
+  };
+  const advance = (from: Step, inPlan = plan) => {
+    const next = nextOnboardingStep(inPlan, from);
+    if (next) setStep(next);
+    else void finish();
+  };
+  const back = (from: Step) => {
+    const prev = previousOnboardingStep(plan, from);
+    if (prev) setStep(prev);
+  };
+  // In a server now (made, joined, or by invite): the plan changes (no server
+  // step; maybe a daemon's house, whose intro is the tour), so re-plan.
+  const joinedServer = async () => {
+    setSkippedServer(false);
+    const f = await loadFacts();
+    setFacts(f);
+    advance('server', planOnboarding(f));
+  };
 
   const handleProfileNext = async () => {
     if (!displayName.trim()) {
@@ -81,7 +126,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     try {
       const updated = await api.updateProfile({ displayName: displayName.trim() });
       setCurrentActor(updated);
-      setStep('language');
+      advance('profile');
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -95,7 +140,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     try {
       const updated = await api.updateProfile({ preferredLanguage: language });
       setCurrentActor(updated);
-      setStep('server');
+      advance('language');
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -112,8 +157,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     setError(null);
     try {
       await api.createServer({ name: serverName.trim() });
-      setSkippedServer(false);
-      setStep('embeds');
+      await joinedServer();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -126,8 +170,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     setError(null);
     try {
       await api.joinServer(server.id);
-      setSkippedServer(false);
-      setStep('embeds');
+      await joinedServer();
     } catch (err) {
       setError((err as Error).message);
     } finally {
@@ -135,13 +178,27 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     }
   };
 
-  const handleFinish = () => {
-    onComplete(currentActor);
+  // An invite code (or the whole link) someone sent them.
+  const handleInvite = async () => {
+    const code = inviteCodeFrom(inviteText);
+    if (!code) {
+      setError(t('onboarding.inviteBad'));
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await api.joinViaInvite(code);
+      if (!res.ok) throw new Error(t('onboarding.inviteBad'));
+      await joinedServer();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setSaving(false);
+    }
   };
 
-  const steps: Step[] = inHouse
-    ? ['profile', 'language']
-    : ['profile', 'language', 'server', 'embeds', 'done'];
+  const steps = plan;
   const stepIndex = steps.indexOf(step);
 
   return (
@@ -202,7 +259,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
               <button
                 type="button"
                 className="onboarding-btn secondary"
-                onClick={() => setStep('profile')}
+                onClick={() => back('language')}
               >
                 {t('onboarding.back')}
               </button>
@@ -258,7 +315,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
                   <button
                     type="button"
                     className="onboarding-btn secondary"
-                    onClick={() => setStep('language')}
+                    onClick={() => back('server')}
                   >
                     {t('onboarding.back')}
                   </button>
@@ -305,7 +362,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
                   <button
                     type="button"
                     className="onboarding-btn secondary"
-                    onClick={() => setStep('language')}
+                    onClick={() => back('server')}
                   >
                     {t('onboarding.back')}
                   </button>
@@ -313,12 +370,38 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
               </div>
             )}
 
+            <form
+              className="onboarding-invite"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handleInvite();
+              }}
+            >
+              <label className="onboarding-field">
+                <span>{t('onboarding.inviteLabel')}</span>
+                <input
+                  type="text"
+                  value={inviteText}
+                  onChange={(e) => setInviteText(e.target.value)}
+                  placeholder={t('onboarding.invitePlaceholder')}
+                  maxLength={300}
+                />
+              </label>
+              <button
+                type="submit"
+                className="onboarding-btn small"
+                disabled={saving || !inviteText.trim()}
+              >
+                {t('onboarding.inviteJoin')}
+              </button>
+            </form>
+
             <button
               type="button"
               className="onboarding-skip"
               onClick={() => {
                 setSkippedServer(true);
-                setStep('embeds');
+                advance('server');
               }}
             >
               {t('onboarding.skipForNow')}
@@ -359,14 +442,14 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
               <button
                 type="button"
                 className="onboarding-btn secondary"
-                onClick={() => setStep('server')}
+                onClick={() => back('embeds')}
               >
                 {t('onboarding.back')}
               </button>
               <button
                 type="button"
                 className="onboarding-btn primary"
-                onClick={() => setStep('done')}
+                onClick={() => advance('embeds')}
               >
                 {t('onboarding.next')}
               </button>
@@ -381,7 +464,11 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
               {skippedServer ? t('onboarding.skippedSubtitle') : t('onboarding.doneSubtitle')}
             </p>
             <div className="onboarding-actions">
-              <button type="button" className="onboarding-btn primary" onClick={handleFinish}>
+              <button
+                type="button"
+                className="onboarding-btn primary"
+                onClick={() => void finish()}
+              >
                 {t('onboarding.getStarted')}
               </button>
             </div>

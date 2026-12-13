@@ -43,7 +43,8 @@ export function App() {
   }
 
   const lang = actor?.preferredLanguage ?? 'en';
-  const needsOnboarding = actor && !actor.displayName;
+  // Until they finish the wizard (it resumes where they left off).
+  const needsOnboarding = actor && !actor.onboardedAt;
 
   return (
     <I18nProvider lang={lang}>

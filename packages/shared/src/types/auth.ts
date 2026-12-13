@@ -45,5 +45,9 @@ export interface ActorProfile {
   summary?: string | null;
   /** Other names this account answers to, e.g. in a plan's approvers. */
   aliases?: string[];
+  /** When they finished the setup wizard; null until then (it resumes). */
+  onboardedAt?: string | null;
+  /** The wizard step they were on, to resume there. */
+  onboardingStep?: string | null;
   createdAt: Date;
 }
