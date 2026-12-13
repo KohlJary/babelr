@@ -46,7 +46,8 @@ function cleanAttachment(raw: unknown): Attachment | null {
 
 /**
  * Keep what clients may send: `encrypted` + a well-formed `iv` (both
- * or neither) and attachments that point at this Tower's uploads.
+ * or neither), `reachOut: true`, and attachments that point at this
+ * Tower's uploads.
  * Everything else, including any provenance-looking key, is dropped.
  */
 export function sanitizeClientProperties(raw: unknown): Record<string, unknown> {
@@ -58,6 +59,11 @@ export function sanitizeClientProperties(raw: unknown): Record<string, unknown> 
     out.encrypted = true;
     out.iv = p.iv;
   }
+
+  // The sender saying it wrote unprompted (a daemon's reach-out), not in
+  // answer to anything. A claim, like `encrypted`: clients decide what to
+  // do with it (the house car app notifies for it unasked).
+  if (p.reachOut === true) out.reachOut = true;
 
   if (Array.isArray(p.attachments)) {
     const atts = p.attachments

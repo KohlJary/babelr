@@ -139,14 +139,18 @@ class Agent:
         raise BabelrError(404, f"not in DM {dm_id}")
 
     def send(self, dm_id: str, text: str, partner_id: str | None = None,
-             attachments: list[dict] | None = None) -> dict:
+             attachments: list[dict] | None = None, reach_out: bool = False) -> dict:
         """An encrypted DM. `attachments` are what `upload` returned; like a
-        person's attachments, the file itself isn't encrypted, only the text."""
+        person's attachments, the file itself isn't encrypted, only the text.
+        `reach_out` marks a message written unprompted (not an answer), which
+        clients like the house car app notify for unasked."""
         partner = partner_id or self._partner(dm_id)
         ct, iv = crypto.encrypt(text, self._key_for(partner))
         props: dict[str, Any] = {"encrypted": True, "iv": iv}
         if attachments:
             props["attachments"] = [_attachment(a) for a in attachments]
+        if reach_out:
+            props["reachOut"] = True
         return self._req("POST", f"/dms/{dm_id}/messages", {"content": ct, "properties": props})
 
     # -- welcoming newcomers ---------------------------------------------

@@ -805,6 +805,17 @@ export const UI_STRINGS = {
   'twoFactor.recoveryWarning': 'Save these codes somewhere safe. Each can only be used once.',
   'twoFactor.done': 'Done',
 
+  // Link a phone: hand this browser's DM key to the house car app
+  'linkPhone.title': 'Link a phone',
+  'linkPhone.subtitle':
+    'Your encrypted DMs can only be read where your key is. This shows the key from this browser as a QR code for the house phone app to scan. It never goes to the server.',
+  'linkPhone.warning':
+    'Anyone who sees this code can read your DMs. Show it only to your own phone, then hide it.',
+  'linkPhone.show': 'Show the code',
+  'linkPhone.hide': 'Hide the code',
+  'linkPhone.noKey': 'This browser has no DM key yet. Open a DM once, then come back.',
+  'linkPhone.notExtractable': "This browser's key can't be exported.",
+
   // Invite links
   'invite.joined': 'You joined {name}.',
   'invite.invalid': 'That invite link is invalid or has expired.',

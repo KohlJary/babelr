@@ -104,6 +104,23 @@ describe('DMs refuse plaintext', () => {
     expect(row.properties).toMatchObject({ encrypted: true, iv });
   });
 
+  it('a reachOut: true marker is kept; anything else under that name is dropped', async () => {
+    const { alice, dmId } = await setupDM();
+    const marked = await call(alice.cookie, 'POST', `/dms/${dmId}/messages`, {
+      content: 'Y2lwaGVy',
+      properties: { ...enc(), reachOut: true },
+    });
+    expect(marked.status).toBe(201);
+    expect((await stored(marked.body.message.id)).properties).toMatchObject({ reachOut: true });
+    const odd = await call(alice.cookie, 'POST', `/dms/${dmId}/messages`, {
+      content: 'Y2lwaGVy',
+      properties: { ...enc(), reachOut: 'yes' },
+    });
+    expect(odd.status).toBe(201);
+    const props = (await stored(odd.body.message.id)).properties as Record<string, unknown>;
+    expect(props.reachOut).toBeUndefined();
+  });
+
   it('a plaintext DM thread reply is refused; an encrypted one is stored with its IV', async () => {
     const { alice, bob, dmId } = await setupDM();
     const parent = await postEncrypted(alice.cookie, dmId);
