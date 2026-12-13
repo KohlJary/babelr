@@ -42,6 +42,25 @@ export interface HouseView {
   invited?: boolean;
 }
 
+/** A member's card on the front door, the page before sign-in. Only members
+ *  who put themselves there (PUT /me/front-door) appear; it's off by default.
+ *  Public, so no ids, sponsors, now lines or anything about the viewer. */
+export interface FrontDoorCard {
+  preferredUsername: string;
+  displayName: string | null;
+  avatarUrl: string | null;
+  summary: string | null;
+  kind: 'person' | 'agent' | 'service';
+  sigil: string | null;
+}
+
+/** GET /house/front: what anyone sees before signing in. */
+export interface FrontDoorView {
+  /** The house's name, from its intro, when it has one. */
+  house: string | null;
+  members: FrontDoorCard[];
+}
+
 /** One line of the prologue: a member speaks. `text` null means the
  *  member hasn't written this line yet; players skip it. */
 export interface IntroLine {

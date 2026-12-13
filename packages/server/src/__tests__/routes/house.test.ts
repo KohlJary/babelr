@@ -3,7 +3,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createTestApp, createTestUser, cleanDb } from '../helpers.ts';
 import type Fastify from 'fastify';
 import type { createDb } from '../../db/index.ts';
-import type { HouseView } from '@babelr/shared';
+import type { FrontDoorView, HouseView } from '@babelr/shared';
 
 let app: ReturnType<typeof Fastify>;
 let db: ReturnType<typeof createDb>;
@@ -176,5 +176,100 @@ describe('The House: who lives here', () => {
       payload: { sigil: 'way too long' },
     });
     expect(res.statusCode).toBe(400);
+  });
+});
+
+describe('The front door: cards before sign-in', () => {
+  async function front(): Promise<FrontDoorView> {
+    const res = await app.inject({ method: 'GET', url: '/house/front' });
+    expect(res.statusCode).toBe(200);
+    return JSON.parse(res.body);
+  }
+
+  it('is empty until a member puts their own card there', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    await agentWithToken(kohl.cookie, 'robo', ['status:write']);
+    expect((await front()).members).toEqual([]);
+  });
+
+  it('shows only the members who chose it, daemons first, with nothing private', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    await createTestUser(app, 'shy');
+    const robo = await agentWithToken(kohl.cookie, 'robo', []);
+    await app.inject({
+      method: 'PUT',
+      url: `/agents/${robo.id}/profile`,
+      headers: { cookie: kohl.cookie },
+      payload: { sigil: '⊖', summary: 'The one who counts.' },
+    });
+    // The agent says yes with its own token, needing no scope.
+    const yes = await app.inject({
+      method: 'PUT',
+      url: '/me/front-door',
+      headers: bearer(robo.token),
+      payload: { on: true },
+    });
+    expect(yes.statusCode).toBe(200);
+    await app.inject({
+      method: 'PUT',
+      url: '/me/front-door',
+      headers: { cookie: kohl.cookie },
+      payload: { on: true },
+    });
+
+    const f = await front();
+    expect(f.members.map((m) => m.preferredUsername)).toEqual(['robo', 'kohl']);
+    expect(f.members[0]).toEqual({
+      preferredUsername: 'robo',
+      displayName: 'robo',
+      avatarUrl: null,
+      summary: 'The one who counts.',
+      kind: 'agent',
+      sigil: '⊖',
+    });
+    expect(f.house).toBeNull();
+
+    const mine = await app.inject({
+      method: 'GET',
+      url: '/me/front-door',
+      headers: { cookie: kohl.cookie },
+    });
+    expect(JSON.parse(mine.body)).toEqual({ on: true });
+
+    // And off again.
+    await app.inject({
+      method: 'PUT',
+      url: '/me/front-door',
+      headers: { cookie: kohl.cookie },
+      payload: { on: false },
+    });
+    expect((await front()).members.map((m) => m.preferredUsername)).toEqual(['robo']);
+  });
+
+  it('a suspended agent leaves the door, and nobody sets it without signing in', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const robo = await agentWithToken(kohl.cookie, 'robo', []);
+    await app.inject({
+      method: 'PUT',
+      url: '/me/front-door',
+      headers: bearer(robo.token),
+      payload: { on: true },
+    });
+    const anon = await app.inject({ method: 'PUT', url: '/me/front-door', payload: { on: true } });
+    expect(anon.statusCode).toBe(401);
+    const bad = await app.inject({
+      method: 'PUT',
+      url: '/me/front-door',
+      headers: { cookie: kohl.cookie },
+      payload: { on: 'yes' },
+    });
+    expect(bad.statusCode).toBe(400);
+    const s = await app.inject({
+      method: 'POST',
+      url: `/agents/${robo.id}/suspend`,
+      headers: { cookie: kohl.cookie },
+    });
+    expect(s.statusCode).toBeLessThan(300);
+    expect((await front()).members).toEqual([]);
   });
 });

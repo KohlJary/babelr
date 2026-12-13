@@ -7,11 +7,15 @@ import { OnboardingWizard } from './components/OnboardingWizard';
 import { I18nProvider } from './i18n/I18nProvider';
 import { RateLimitBanner } from './components/RateLimitBanner';
 import { useRateLimit } from './hooks/useRateLimit';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { FrontDoor } from './house/FrontDoor';
 import { setSignedIn } from './session';
 
 export function App() {
   const rateLimit = useRateLimit();
+  // The front door comes first, unless this is an invite link (which goes
+  // straight to sign-up) or someone already pressed "Come in".
+  const [cameIn, setCameIn] = useState(() => window.location.pathname.startsWith('/invite/'));
   const {
     actor,
     loading,
@@ -46,6 +50,8 @@ export function App() {
       <RateLimitBanner until={rateLimit.until} />
       {twoFactorChallenge ? (
         <TwoFactorChallenge onSubmit={complete2fa} error={error} />
+      ) : !actor && !cameIn ? (
+        <FrontDoor onComeIn={() => setCameIn(true)} />
       ) : !actor ? (
         <AuthForm onLogin={login} onRegister={register} error={error} />
       ) : needsOnboarding ? (

@@ -714,3 +714,18 @@ body:has(.tour-guide) .house {
     transition: none;
   }
 }
+
+/* The front door: the house before sign-in, a whole page of its own. */
+.front-door {
+  min-height: 100vh;
+}
+.front-door-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.25rem 1rem 0.25rem 0.3rem;
+  border-radius: 999px;
+  border: 1px solid var(--house-line);
+  background: rgba(255, 255, 255, 0.03);
+}

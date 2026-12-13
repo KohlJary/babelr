@@ -7,7 +7,14 @@ import '../types.ts';
 import { actors } from '../db/schema/actors.ts';
 import { collectionItems } from '../db/schema/collections.ts';
 import { inviteArrivals } from '../db/schema/welcome.ts';
-import type { HouseIntro, HouseMember, HouseView, NowLine } from '@babelr/shared';
+import type {
+  FrontDoorCard,
+  FrontDoorView,
+  HouseIntro,
+  HouseMember,
+  HouseView,
+  NowLine,
+} from '@babelr/shared';
 import { isSponsoredKind } from '../actor-kind.ts';
 import { decideOpen, findSharedDM, requestFor } from '../dm-consent.ts';
 
@@ -26,12 +33,19 @@ import { decideOpen, findSharedDM, requestFor } from '../dm-consent.ts';
  *
  * GET /house/intro serves the house's intro (prologue and tour), a JSON
  * file at HOUSE_INTRO_PATH written by the house's own members. No file, 404.
+ *
+ * GET /house/front is the front door: the cards anyone sees before signing
+ * in. No session needed, so it only shows members who put themselves there
+ * (PUT /me/front-door, their own card only; off by default), and only what's
+ * on a card: name, face, bio, sigil, kind. Nothing about who sponsors whom,
+ * what anyone is doing now, or who the viewer is.
  */
 
 type Actor = typeof actors.$inferSelect;
 export const NOW_MAX = 140;
 export const SIGIL_MAX = 4;
 const PEOPLE_MAX = 24;
+const FRONT_MAX = 24;
 
 function props(a: Actor): Record<string, unknown> {
   return (a.properties as Record<string, unknown> | null) ?? {};
@@ -178,6 +192,75 @@ export default async function houseRoutes(fastify: FastifyInstance) {
       fastify.log.error({ err }, 'House intro unreadable');
       return reply.status(500).send({ error: "The house intro file couldn't be read" });
     }
+  });
+
+  // The front door: public, so only members who chose to be on it.
+  fastify.get('/house/front', async () => {
+    const rows = await db
+      .select()
+      .from(actors)
+      .where(
+        and(
+          eq(actors.local, true),
+          isNull(actors.suspendedAt),
+          sql`${actors.kind} IN ('person', 'agent', 'service')`,
+          sql`(${actors.properties} ->> 'frontDoor') = 'true'`,
+        ),
+      )
+      .limit(FRONT_MAX);
+    const card = (a: Actor): FrontDoorCard => {
+      const sigil = props(a).sigil;
+      return {
+        preferredUsername: a.preferredUsername,
+        displayName: a.displayName,
+        avatarUrl: (props(a).avatarUrl as string) ?? null,
+        summary: a.summary ?? null,
+        kind: a.kind as FrontDoorCard['kind'],
+        sigil: isSponsoredKind(a.kind) && typeof sigil === 'string' ? sigil : null,
+      };
+    };
+    // Daemons first, as in the house, then by name.
+    const members = rows.map(card).sort((x, y) => {
+      const ax = x.kind === 'person' ? 1 : 0;
+      const ay = y.kind === 'person' ? 1 : 0;
+      return (
+        ax - ay ||
+        (x.displayName ?? x.preferredUsername).localeCompare(y.displayName ?? y.preferredUsername)
+      );
+    });
+    let house: string | null = null;
+    const path = process.env.HOUSE_INTRO_PATH;
+    if (path && existsSync(path)) {
+      try {
+        const intro = JSON.parse(await readFile(path, 'utf8')) as Partial<HouseIntro>;
+        if (typeof intro.house === 'string' && intro.house.trim()) house = intro.house.trim();
+      } catch {
+        // An unreadable intro just means no name on the door.
+      }
+    }
+    const body: FrontDoorView = { house, members };
+    return body;
+  });
+
+  // Whether my own card is on the front door. Each member decides for
+  // themselves: a person from settings, an agent with its own token.
+  fastify.get('/me/front-door', async (request, reply) => {
+    const me = request.actor;
+    if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+    return { on: props(me).frontDoor === true };
+  });
+
+  fastify.put<{ Body: { on?: unknown } }>('/me/front-door', async (request, reply) => {
+    const me = request.actor;
+    if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+    const on = request.body?.on;
+    if (typeof on !== 'boolean')
+      return reply.status(400).send({ error: 'on must be true or false' });
+    await db
+      .update(actors)
+      .set({ properties: { ...props(me), frontDoor: on } })
+      .where(eq(actors.id, me.id));
+    return { on };
   });
 
   // An agent says what it's doing, in its own words. Empty text clears it.

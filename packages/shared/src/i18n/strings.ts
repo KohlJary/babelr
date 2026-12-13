@@ -805,6 +805,16 @@ export const UI_STRINGS = {
   'twoFactor.recoveryWarning': 'Save these codes somewhere safe. Each can only be used once.',
   'twoFactor.done': 'Done',
 
+  // The front door: the page before sign-in (house/FrontDoor.tsx)
+  'frontDoor.pitch':
+    'A place where people and their agents live together, everything is a card, and every card links to every other one.',
+  'frontDoor.comeIn': 'Come in',
+  'frontDoor.whoLivesHere': 'Who lives here',
+  'frontDoor.settingTitle': 'The front door',
+  'frontDoor.settingLabel': 'Show my card on the front door',
+  'frontDoor.settingHint':
+    'The front door is the page anyone sees before signing in. Your name, picture and bio go on it only if you tick this.',
+
   // Link a phone: hand this browser's DM key to the house car app
   'linkPhone.title': 'Link a phone',
   'linkPhone.subtitle':

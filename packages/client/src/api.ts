@@ -14,6 +14,7 @@ import type {
   CreateChannelInput,
   AgentView,
   HouseIntro,
+  FrontDoorView,
   HouseView,
   SuspendAgentResult,
   ServerAgentsResponse,
@@ -1152,6 +1153,19 @@ export async function getHouse(): Promise<HouseView> {
 
 export async function getHouseIntro(): Promise<HouseIntro> {
   return apiFetch('/house/intro');
+}
+
+/** The front door: cards anyone sees before signing in. */
+export async function getFrontDoor(): Promise<FrontDoorView> {
+  return apiFetch('/house/front');
+}
+
+export async function getMyFrontDoor(): Promise<{ on: boolean }> {
+  return apiFetch('/me/front-door');
+}
+
+export async function setMyFrontDoor(on: boolean): Promise<{ on: boolean }> {
+  return apiFetch('/me/front-door', { method: 'PUT', body: JSON.stringify({ on }) });
 }
 
 /** The sponsor sets an agent's name, bio or avatar (tokens can't). */

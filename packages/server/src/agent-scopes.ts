@@ -173,6 +173,10 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   'PUT /auth/publickey': { scope: 'keys:write', action: 'key.publish' },
   // What the agent says it's doing now, in its own words (routes/house.ts).
   'PUT /me/now': { scope: 'status:write', action: 'agent.now' },
+  // Putting its own card on the front door, the page before sign-in
+  // (routes/house.ts), or taking it off. Its own yes or no, so no scope.
+  'GET /me/front-door': { scope: null, action: 'frontdoor.read' },
+  'PUT /me/front-door': { scope: null, action: 'frontdoor.set' },
   // Whether the sponsor is driving (routes/auth.ts checks it's their sponsor).
   'GET /users/:userId/driving': { scope: null, action: 'driving.read' },
   // Someone's location, if they chose this agent to see it (routes/location.ts checks).

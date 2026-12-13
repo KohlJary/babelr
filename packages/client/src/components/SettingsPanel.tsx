@@ -8,6 +8,7 @@ import { SUPPORTED_LANGUAGES } from '@babelr/shared';
 import { useOllamaModels } from '../hooks/useOllamaModels';
 import { TwoFactorSettings } from './TwoFactorSettings';
 import { LinkPhone } from './LinkPhone';
+import { FrontDoorSetting } from '../house/FrontDoor';
 import { NewPasswordField } from './NewPasswordField';
 import { TabbedView } from './TabbedView';
 import { AgentsTab } from './AgentsTab';
@@ -446,6 +447,8 @@ function AccountTab({
 
       <div className="settings-divider" />
       <TwoFactorSettings actor={actor} onActorUpdate={onActorUpdate} />
+      <div className="settings-divider" />
+      <FrontDoorSetting />
       <div className="settings-divider" />
       <LinkPhone actor={actor} />
     </div>
