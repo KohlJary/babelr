@@ -323,7 +323,7 @@ export function HouseView({ host, viewState }: ViewProps) {
             {t('house.emptyTitle')}
           </h2>
           <p className="house-own-text">
-            {helpers.length || house.people.length
+            {helpers.length || house.people.some((p) => p.id !== host.actor.id)
               ? t('house.emptyTextSomeone')
               : t('house.emptyText')}
           </p>

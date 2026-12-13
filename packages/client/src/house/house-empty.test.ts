@@ -31,7 +31,7 @@ const member = (over: Partial<HouseMember>): HouseMember => ({
 
 function render() {
   const host = {
-    actor: {},
+    actor: { id: 'me' },
     selectedServer: null,
     callerRole: 'member',
     channels: [],
@@ -52,6 +52,16 @@ describe('The House when no daemon is around', () => {
     expect(html).toContain('Where to start');
     expect(html).toContain('Find a server');
     expect(html).toContain('Start a conversation');
+  });
+
+  it("doesn't point at 'whoever's listed below' when that's only you", () => {
+    house = {
+      agents: [],
+      people: [member({ id: 'me', preferredUsername: 'me', kind: 'person', memberKind: 'person' })],
+      hasIntro: false,
+      invited: true,
+    };
+    expect(render()).not.toContain('talk to whoever’s listed below');
   });
 
   it('points at the helpers and people who are here, and lists them', () => {
