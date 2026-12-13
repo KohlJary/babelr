@@ -284,7 +284,7 @@ export function PlansView({
               />
             ) : plan ? (
               <FocusItem.Provider value={focus}>
-                <PlanBody plan={plan} events={events} act={act} />
+                <PlanBody plan={plan} events={events} act={act} routeBase={routeBase} />
               </FocusItem.Provider>
             ) : (
               <p className="plans-hint">Pick a plan, or start one.</p>
@@ -525,6 +525,7 @@ function OnYouView({
 
   return (
     <article className="plans-plan plans-onyou">
+      <Pitches routeBase={routeBase} source="/pitches/mine" title="Pitches waiting on you" />
       <div className="plans-plan-top">
         <h2>On you</h2>
         {data.acts.length > 0 && (
@@ -1036,9 +1037,177 @@ function NewPlan({
 
 // ── a plan ────────────────────────────────────────────────────────────
 
+type Pitch = {
+  id: string;
+  planSlug: string;
+  question: string;
+  options: string[];
+  recommend: number;
+  context: string;
+  when: 'drive' | 'now';
+  state: 'queued' | 'asked' | 'picked' | 'confirmed' | 'reversed' | 'withdrawn';
+  pick: number | null;
+  chosen: string | null;
+  from: { id: string; name: string };
+  to: string;
+  forYou: boolean;
+  answeredVia: string | null;
+  reverseReason: string | null;
+  createdAt: string;
+};
+
+/**
+ * Pitches (a session asking Kohl to pick): the same answers the car takes,
+ * as buttons. A pick is read back and needs a yes; a confirmed pick can be
+ * reversed here. `source` is /plans/:slug/pitches or /pitches/mine.
+ */
+function Pitches({
+  routeBase,
+  source,
+  title,
+}: {
+  routeBase: string;
+  source: string;
+  title: string;
+}) {
+  const [list, setList] = useState<Pitch[]>([]);
+  const [said, setSaid] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setList(await call<Pitch[]>(`${routeBase}${source}`));
+    } catch {
+      setList([]);
+    }
+  }, [routeBase, source]);
+  useEffect(() => {
+    void load();
+    const id = setInterval(() => void load(), 15_000);
+    return () => clearInterval(id);
+  }, [load]);
+
+  const answer = async (p: Pitch, body: Record<string, unknown>, path = 'answer') => {
+    try {
+      const r = await call<{ say?: string } & Partial<Pitch>>(
+        `${routeBase}/pitches/${p.id}/${path}`,
+        'POST',
+        body,
+      );
+      if (r.say) setSaid((m) => ({ ...m, [p.id]: r.say as string }));
+      setError(null);
+      await load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  if (!list.length) return null;
+  return (
+    <section className="plans-phase plans-pitches">
+      <h3>{title}</h3>
+      {error && <p className="plans-error">{error}</p>}
+      {list.map((p) => {
+        const mine = p.forYou;
+        const open = p.state === 'queued' || p.state === 'asked';
+        return (
+          <div key={p.id} className="plans-item plans-pitch">
+            <div className="plans-meta">
+              {p.from.name} asks · {p.state}
+              {p.when === 'drive' && open ? ' · waits for a drive' : ''}
+              {p.answeredVia ? ` · answered via ${p.answeredVia}` : ''}
+            </div>
+            <p>
+              <strong>{p.question}</strong>
+            </p>
+            {p.context && <p className="plans-hint">{p.context}</p>}
+            <ol>
+              {p.options.map((o, i) => (
+                <li key={o}>
+                  {o}
+                  {i + 1 === p.recommend ? ' (recommended)' : ''}
+                  {p.pick === i + 1 ? ' ← picked' : ''}
+                  {mine && (open || p.state === 'picked') && p.pick !== i + 1 && (
+                    <button
+                      type="button"
+                      className="plans-secondary"
+                      onClick={() => void answer(p, { pick: i + 1 })}
+                    >
+                      Pick
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+            {said[p.id] && <p className="plans-hint">{said[p.id]}</p>}
+            {mine && p.state === 'picked' && (
+              <div className="plans-row">
+                <button
+                  type="button"
+                  className="plans-primary"
+                  onClick={() => void answer(p, { yes: true })}
+                >
+                  Yes, go with {p.pick}
+                </button>
+                <button
+                  type="button"
+                  className="plans-secondary"
+                  onClick={() => void answer(p, { no: true })}
+                >
+                  No
+                </button>
+              </div>
+            )}
+            {mine && (open || p.state === 'picked') && (
+              <button
+                type="button"
+                className="plans-link"
+                onClick={() => void answer(p, { later: true })}
+              >
+                Later
+              </button>
+            )}
+            {p.state === 'confirmed' && (
+              <div className="plans-row">
+                <span>Going with: {p.chosen}</span>
+                {mine && (
+                  <button
+                    type="button"
+                    className="plans-secondary"
+                    onClick={() => {
+                      const reason = window.prompt('Reverse this pick? Why (optional):');
+                      if (reason !== null) void answer(p, { reason }, 'reverse');
+                    }}
+                  >
+                    Reverse
+                  </button>
+                )}
+              </div>
+            )}
+            {p.state === 'reversed' && (
+              <p className="plans-hint">
+                Reversed{p.reverseReason ? `: ${p.reverseReason}` : ''}. The session sees it.
+              </p>
+            )}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 type Act = (url: string, method: string, body?: unknown) => Promise<boolean>;
 
-function PlanBody({ plan, events, act }: { plan: PlanDetail; events: PlanEvent[]; act: Act }) {
+function PlanBody({
+  plan,
+  events,
+  act,
+  routeBase,
+}: {
+  plan: PlanDetail;
+  events: PlanEvent[];
+  act: Act;
+  routeBase: string;
+}) {
   const [editing, setEditing] = useState(false);
   const [goal, setGoal] = useState(plan.goal);
   const [narrative, setNarrative] = useState(plan.narrative);
@@ -1109,6 +1278,8 @@ function PlanBody({ plan, events, act }: { plan: PlanDetail; events: PlanEvent[]
           </button>
         </section>
       )}
+
+      <Pitches routeBase={routeBase} source={`/plans/${plan.slug}/pitches`} title="Pitches" />
 
       {plan.phases.map((f) => (
         <PhaseCard
@@ -1701,6 +1872,22 @@ function describe(e: PlanEvent, plan: PlanDetail): string {
       return `carried out "${item ?? ''}" as approved (rev ${String(d.rev)}): ${String((d.receipt as { where?: string })?.where ?? '')} ${String((d.receipt as { ref?: string })?.ref ?? '')}`;
     case 'send-approval-void':
       return `"${item ?? ''}" changed after its send approval, so it needs a new yes`;
+    case 'pitch-queued':
+      return `pitched "${String(d.question)}"`;
+    case 'pitch-asked':
+      return 'was asked a pitch';
+    case 'pitch-picked':
+      return `picked "${String(d.option)}" (waiting for a yes)`;
+    case 'pitch-unpicked':
+      return 'took back a pick';
+    case 'pitch-later':
+      return `put "${String(d.question)}" off till later`;
+    case 'pitch-confirmed':
+      return `decided "${String(d.question)}": ${String(d.option)}`;
+    case 'pitch-reversed':
+      return `reversed the pick on "${String(d.question)}"${d.reason ? `: ${String(d.reason)}` : ''}`;
+    case 'pitch-withdrawn':
+      return 'withdrew a pitch';
     case 'outreach-revised':
       return `revised "${item ?? ''}" (rev ${String(d.rev ?? '')})`;
     default:

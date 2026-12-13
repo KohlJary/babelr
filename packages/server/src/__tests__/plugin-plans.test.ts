@@ -1055,3 +1055,117 @@ describe('plans', () => {
     expect((await call('PUT', '/viewing', h.kohl, { view: 'nope' })).status).toBe(400);
   });
 });
+
+describe('pitches: a session asks Kohl to pick, by voice or on a screen', () => {
+  const PITCH = {
+    question: 'Where should driving state live?',
+    options: ['On the actor, like DND', 'A table of its own', 'Only in the car app'],
+    recommend: 1,
+  };
+  const drive = (who: Who, driving: boolean) =>
+    app.inject({
+      method: 'PUT',
+      url: '/auth/driving',
+      headers: { cookie: who.cookie ?? '' },
+      payload: { driving },
+    });
+  const events = async (action: string) =>
+    (await db.execute(
+      sql`SELECT detail FROM plugin_plans_events WHERE action = ${action} ORDER BY at`,
+    )) as unknown as { detail: Record<string, unknown> }[];
+
+  it('queued by an agent, asked in a drive, read back, confirmed, and reversed on a screen', async () => {
+    const h = await house();
+    const { slug } = await planWithPhase(h);
+    const made = await call('POST', `/plans/${slug}/pitches`, h.cass, PITCH);
+    expect(made.status).toBe(201);
+    const id = made.json().id as string;
+    expect(made.json()).toMatchObject({ state: 'queued', when: 'drive', recommend: 1 });
+
+    // Not driving: a drive pitch waits.
+    expect((await call('GET', '/pitches/next', h.kohl)).json().pitch).toBeNull();
+    await drive(h.kohl, true);
+    const asked = (await call('GET', '/pitches/next', h.kohl, undefined, 'car')).json();
+    expect(asked.pitch).toMatchObject({ id, state: 'asked' });
+    expect(asked.say).toContain("I'd go with one.");
+
+    // Only Kohl answers (carol is a member who can see the plan, cass asked it).
+    expect((await call('POST', `/pitches/${id}/answer`, h.carol, { text: 'two' })).status).toBe(
+      403,
+    );
+    expect((await call('POST', `/pitches/${id}/answer`, h.cass, { text: 'two' })).status).toBe(403);
+
+    const picked = (
+      await call('POST', `/pitches/${id}/answer`, h.kohl, { text: 'two' }, 'car')
+    ).json();
+    expect(picked.pitch).toMatchObject({ state: 'picked', pick: 2 });
+    expect(picked.say).toBe('You picked two: A table of its own. Say yes to go ahead, or no.');
+    // The car asks again: the read-back, not the pitch.
+    expect((await call('GET', '/pitches/next', h.kohl)).json().say).toContain('You picked two');
+
+    const done = (
+      await call('POST', `/pitches/${id}/answer`, h.kohl, { text: 'yes' }, 'car')
+    ).json();
+    expect(done.pitch).toMatchObject({
+      state: 'confirmed',
+      chosen: 'A table of its own',
+      answeredVia: 'car',
+    });
+    const receipt = await events('pitch-confirmed');
+    expect(receipt[0].detail).toMatchObject({
+      pitchId: id,
+      option: 'A table of its own',
+      heard: 'yes',
+    });
+
+    // The session reads the outcome.
+    expect((await call('GET', `/pitches/${id}`, h.cass)).json().state).toBe('confirmed');
+    expect((await call('GET', `/pitches/${id}`, h.cass)).json().forYou).toBe(false);
+    expect((await call('GET', `/pitches/${id}`, h.kohl)).json().forYou).toBe(true);
+    expect((await call('POST', `/pitches/${id}/reverse`, h.cass, {})).status).toBe(403);
+    const back = await call('POST', `/pitches/${id}/reverse`, h.kohl, {
+      reason: 'changed my mind',
+    });
+    expect(back.json()).toMatchObject({ state: 'reversed', reverseReason: 'changed my mind' });
+    expect((await call('GET', `/pitches/${id}`, h.cass)).json().state).toBe('reversed');
+  });
+
+  it('later puts it back until the next drive; a now pitch goes out off-drive; the asker can withdraw', async () => {
+    const h = await house();
+    const { slug } = await planWithPhase(h);
+    const id = (await call('POST', `/plans/${slug}/pitches`, h.cass, PITCH)).json().id as string;
+    await drive(h.kohl, true);
+    expect((await call('GET', '/pitches/next', h.kohl)).json().pitch.id).toBe(id);
+    const later = (
+      await call('POST', `/pitches/${id}/answer`, h.kohl, { text: 'ask me later' })
+    ).json();
+    expect(later.pitch.state).toBe('queued');
+    expect((await call('GET', '/pitches/next', h.kohl)).json().pitch).toBeNull(); // not again this drive
+    await drive(h.kohl, false);
+
+    const now = await call('POST', `/plans/${slug}/pitches`, h.cass, { ...PITCH, when: 'now' });
+    expect((await call('GET', '/pitches/next', h.kohl)).json().pitch.id).toBe(now.json().id);
+    // Answered on a screen with buttons.
+    const p = (await call('POST', `/pitches/${now.json().id}/answer`, h.kohl, { pick: 3 })).json();
+    expect(p.pitch).toMatchObject({ state: 'picked', pick: 3 });
+    expect((await call('GET', '/pitches/mine', h.kohl)).json()).toHaveLength(2);
+
+    expect((await call('POST', `/pitches/${id}/withdraw`, h.kohl)).status).toBe(403);
+    expect((await call('POST', `/pitches/${id}/withdraw`, h.cass)).json().state).toBe('withdrawn');
+  });
+
+  it('refuses a pitch that will not fit in the ear', async () => {
+    const h = await house();
+    const { slug } = await planWithPhase(h);
+    const four = await call('POST', `/plans/${slug}/pitches`, h.cass, {
+      ...PITCH,
+      options: ['a', 'b', 'c', 'd'],
+    });
+    expect(four.status).toBe(400);
+    const long = await call('POST', `/plans/${slug}/pitches`, h.cass, {
+      ...PITCH,
+      question: 'word '.repeat(45).trim(),
+    });
+    expect(long.json().error).toMatch(/too long to hear/);
+  });
+});

@@ -15,6 +15,17 @@ import {
 import type { SendStatus } from './outreach.js';
 import { acts, makesCycle, place, PHASES_NEXT_MAX } from './order.js';
 import type { Node, Placed } from './order.js';
+import {
+  problem as pitchProblem,
+  speak as speakPitch,
+  parse as parsePitchAnswer,
+  step as stepPitch,
+  next as nextPitch,
+} from './pitch.js';
+import type { Answer as PitchAnswer, PitchState, PitchWhen } from './pitch.js';
+export { pitchProblem, speakPitch, parsePitchAnswer, stepPitch, nextPitch };
+export { spokenSeconds as pitchSeconds, PER_DRIVE } from './pitch.js';
+export type { Queued as QueuedPitch } from './pitch.js';
 
 /**
  * Plans: the house's strategic planning, where everybody contributes and
@@ -620,6 +631,36 @@ export default definePlugin({
           CHECK (item_id <> after_id)
         );
         CREATE INDEX IF NOT EXISTS plugin_plans_after_after_idx ON plugin_plans_after (after_id);
+      `,
+    },
+    {
+      id: 4,
+      name: 'pitches',
+      up: `
+        CREATE TABLE IF NOT EXISTS plugin_plans_pitches (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          plan_id UUID NOT NULL REFERENCES plugin_plans_plans(id) ON DELETE CASCADE,
+          to_actor UUID NOT NULL,
+          created_by UUID NOT NULL,
+          created_by_name TEXT NOT NULL,
+          question TEXT NOT NULL,
+          options JSONB NOT NULL,
+          recommend INTEGER NOT NULL,
+          context TEXT NOT NULL DEFAULT '',
+          when_to TEXT NOT NULL DEFAULT 'drive',
+          state TEXT NOT NULL DEFAULT 'queued',
+          pick INTEGER,
+          asked_at TIMESTAMPTZ,
+          asked_drive TEXT,
+          later_drive TEXT,
+          answered_at TIMESTAMPTZ,
+          answered_surface TEXT,
+          reverse_reason TEXT,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS plugin_plans_pitches_to_idx ON plugin_plans_pitches (to_actor, state);
+        CREATE INDEX IF NOT EXISTS plugin_plans_pitches_plan_idx ON plugin_plans_pitches (plan_id);
       `,
     },
   ],
@@ -2360,6 +2401,335 @@ export default definePlugin({
           },
         );
         return reply.status(201).send({ ok: true });
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // ── pitches (11cc688f): a session asks Kohl to pick, by voice or on a screen ──
+
+    type PitchRow = {
+      id: string;
+      plan_id: string;
+      plan_slug: string;
+      to_actor: string;
+      created_by: string;
+      created_by_name: string;
+      question: string;
+      options: string[];
+      recommend: number;
+      context: string;
+      when_to: PitchWhen;
+      state: PitchState;
+      pick: number | null;
+      asked_at: string | null;
+      asked_drive: string | null;
+      later_drive: string | null;
+      answered_at: string | null;
+      answered_surface: string | null;
+      reverse_reason: string | null;
+      created_at: string;
+      updated_at: string;
+    };
+    const PITCH_SELECT = sql`SELECT t.*, p.slug AS plan_slug FROM plugin_plans_pitches t
+      JOIN plugin_plans_plans p ON p.id = t.plan_id`;
+    /** The same TTL as Babelr's /users/:id/driving: an old report isn't a drive. */
+    const DRIVING_TTL_MS = 30 * 60 * 1000;
+
+    const pitchCore = (r: PitchRow) => ({
+      question: r.question,
+      options: r.options,
+      recommend: Number(r.recommend),
+      from: r.created_by_name === 'daedalus' ? 'Daedalus' : r.created_by_name,
+    });
+
+    function toPitch(r: PitchRow, viewer: Actor) {
+      return {
+        forYou: r.to_actor === viewer.id,
+        id: r.id,
+        planSlug: r.plan_slug,
+        question: r.question,
+        options: r.options,
+        recommend: Number(r.recommend),
+        context: r.context,
+        when: r.when_to,
+        state: r.state,
+        pick: r.pick === null ? null : Number(r.pick),
+        chosen: r.pick === null ? null : r.options[Number(r.pick) - 1],
+        from: { id: r.created_by, name: r.created_by_name },
+        to: r.to_actor,
+        spoken: speakPitch(pitchCore(r)),
+        askedAt: r.asked_at ? iso(r.asked_at) : null,
+        answeredAt: r.answered_at ? iso(r.answered_at) : null,
+        answeredVia: r.answered_surface,
+        reverseReason: r.reverse_reason,
+        createdAt: iso(r.created_at),
+        updatedAt: iso(r.updated_at),
+      };
+    }
+
+    async function pitchFor(actor: Actor, id: string): Promise<{ plan: Plan; row: PitchRow }> {
+      if (!UUID_RE.test(id)) throw new PlanError('pitch not found', 404);
+      const rows = (await db.execute(
+        sql`${PITCH_SELECT} WHERE t.id = ${id}`,
+      )) as unknown as PitchRow[];
+      if (!rows[0]) throw new PlanError('pitch not found', 404);
+      return { plan: await planById(actor, rows[0].plan_id), row: rows[0] };
+    }
+
+    /** The current drive's start, or null when the person isn't driving. */
+    async function driveOf(actorId: string): Promise<string | null> {
+      const rows = (await db.execute(
+        sql`SELECT properties->'driving' AS d FROM actors WHERE id = ${actorId}`,
+      )) as unknown as { d: { on?: boolean; since?: string; at?: string } | null }[];
+      const d = rows[0]?.d;
+      if (!d || d.on !== true || typeof d.at !== 'string' || typeof d.since !== 'string')
+        return null;
+      return Date.now() - Date.parse(d.at) > DRIVING_TTL_MS ? null : d.since;
+    }
+
+    fastify.post<{ Params: { slug: string }; Body: Record<string, unknown> }>(
+      '/plans/:slug/pitches',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const plan = await planFor(actor, request.params.slug);
+          const b = request.body ?? {};
+          const why = pitchProblem({
+            question: b.question,
+            options: b.options,
+            recommend: b.recommend,
+          });
+          if (why) throw new PlanError(why, 400);
+          const question = text(b.question, 'title', true).trim();
+          const options = (b.options as string[]).map((o) => {
+            wallCheck(o);
+            return o.trim();
+          });
+          const context = text(b.context, 'text');
+          const when: PitchWhen = b.when === 'now' ? 'now' : 'drive';
+          const owner = (await db.execute(
+            sql`SELECT properties->>'ownerId' AS id FROM actors WHERE id::text = ${plan.serverId}`,
+          )) as unknown as { id: string | null }[];
+          const to = owner[0]?.id;
+          if (!to) throw new PlanError("this plan's server has no owner to ask", 400);
+          const rows = (await db.execute(
+            sql`INSERT INTO plugin_plans_pitches
+                  (plan_id, to_actor, created_by, created_by_name, question, options, recommend, context, when_to)
+                VALUES (${plan.id}, ${to}, ${actor.id}, ${actor.preferredUsername}, ${question},
+                        ${JSON.stringify(options)}::jsonb, ${Number(b.recommend)}, ${context}, ${when})
+                RETURNING id`,
+          )) as unknown as { id: string }[];
+          await log(plan, actor, surfaceOf(request.headers, actor), 'pitch-queued', {
+            pitchId: rows[0].id,
+            question,
+            options,
+            recommend: Number(b.recommend),
+            when,
+          });
+          const { row } = await pitchFor(actor, rows[0].id);
+          return reply.status(201).send(toPitch(row, actor));
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    fastify.get<{ Params: { slug: string } }>('/plans/:slug/pitches', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const plan = await planFor(actor, request.params.slug);
+        const rows = (await db.execute(
+          sql`${PITCH_SELECT} WHERE t.plan_id = ${plan.id} ORDER BY t.created_at DESC`,
+        )) as unknown as PitchRow[];
+        return rows.map((r) => toPitch(r, actor));
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    /** Pitches waiting on me, across plans: for a screen's "on you" list. */
+    fastify.get('/pitches/mine', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const rows = (await db.execute(
+          sql`${PITCH_SELECT} WHERE t.to_actor = ${actor.id}
+              AND t.state IN ('queued', 'asked', 'picked') ORDER BY t.created_at`,
+        )) as unknown as PitchRow[];
+        return rows.map((r) => toPitch(r, actor));
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    /**
+     * What the car asks now: the pitch in progress, else the next one that
+     * may be asked (marked asked here). {pitch: null} when there's nothing.
+     */
+    fastify.get('/pitches/next', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const rows = (await db.execute(
+          sql`${PITCH_SELECT} WHERE t.to_actor = ${actor.id}`,
+        )) as unknown as PitchRow[];
+        const drive = await driveOf(actor.id);
+        const queued = rows.map((r) => ({
+          row: r,
+          id: r.id,
+          state: r.state,
+          when: r.when_to,
+          createdAt: iso(r.created_at),
+          askedDrive: r.asked_drive,
+          laterDrive: r.later_drive,
+        }));
+        const n = nextPitch(queued, drive);
+        if (!n) return { pitch: null, say: null };
+        let row = n.row;
+        if (row.state === 'queued') {
+          await db.execute(
+            sql`UPDATE plugin_plans_pitches SET state = 'asked', asked_at = NOW(), asked_drive = ${drive},
+                updated_at = NOW() WHERE id = ${row.id}`,
+          );
+          const plan = await planById(actor, row.plan_id);
+          await log(plan, actor, surfaceOf(request.headers, actor), 'pitch-asked', {
+            pitchId: row.id,
+          });
+          row = (await pitchFor(actor, row.id)).row;
+        }
+        const core = pitchCore(row);
+        const say =
+          row.state === 'picked' && row.pick
+            ? stepPitch({ ...core, state: 'picked', pick: Number(row.pick) }, { kind: 'unclear' })
+                .say
+            : speakPitch(core);
+        return { pitch: toPitch(row, actor), say };
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    fastify.get<{ Params: { id: string } }>('/pitches/:id', async (request, reply) => {
+      try {
+        const actor = me(request);
+        return toPitch((await pitchFor(actor, request.params.id)).row, actor);
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    /**
+     * Kohl's answer: {text} as heard or typed, or {pick: n} / {later: true}
+     * / {yes: true} / {no: true} from buttons. Only the person asked may
+     * answer. A confirmed pick is the receipt: the 'pitch-confirmed' event.
+     */
+    fastify.post<{ Params: { id: string }; Body: Record<string, unknown> }>(
+      '/pitches/:id/answer',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const { plan, row } = await pitchFor(actor, request.params.id);
+          if (row.to_actor !== actor.id)
+            throw new PlanError('only the person asked can answer', 403);
+          const b = request.body ?? {};
+          const core = pitchCore(row);
+          let answer: PitchAnswer;
+          if (typeof b.text === 'string') {
+            if (b.text.length > 500) throw new PlanError('text up to 500 chars', 400);
+            answer = parsePitchAnswer(b.text, core.options, core.recommend);
+          } else if (Number.isInteger(b.pick)) {
+            const n = Number(b.pick);
+            if (n < 1 || n > core.options.length)
+              throw new PlanError('pick is not one of the options', 400);
+            answer = { kind: 'pick', n };
+          } else if (b.later === true) answer = { kind: 'later' };
+          else if (b.yes === true) answer = { kind: 'yes' };
+          else if (b.no === true) answer = { kind: 'no' };
+          else throw new PlanError('answer with text, pick, later, yes or no', 400);
+          // Answered on a screen before the car asked: it's being asked now.
+          const state: PitchState = row.state === 'queued' ? 'asked' : row.state;
+          const s = stepPitch(
+            { ...core, state, pick: row.pick === null ? null : Number(row.pick) },
+            answer,
+          );
+          const surface = surfaceOf(request.headers, actor);
+          if (s.state !== row.state || s.pick !== (row.pick === null ? null : Number(row.pick))) {
+            const drive = s.state === 'queued' ? await driveOf(actor.id) : null;
+            await db.execute(
+              sql`UPDATE plugin_plans_pitches SET state = ${s.state}, pick = ${s.pick},
+                    asked_at = COALESCE(asked_at, NOW()),
+                    later_drive = CASE WHEN ${s.state} = 'queued' THEN ${drive} ELSE later_drive END,
+                    answered_at = CASE WHEN ${s.state} = 'confirmed' THEN NOW() ELSE answered_at END,
+                    answered_surface = ${surface}, updated_at = NOW()
+                  WHERE id = ${row.id}`,
+            );
+            const chosen = s.pick ? core.options[s.pick - 1] : null;
+            const action =
+              s.state === 'confirmed'
+                ? 'pitch-confirmed'
+                : s.state === 'picked'
+                  ? 'pitch-picked'
+                  : s.state === 'queued'
+                    ? 'pitch-later'
+                    : 'pitch-unpicked';
+            await log(plan, actor, surface, action, {
+              pitchId: row.id,
+              question: row.question,
+              ...(chosen ? { pick: s.pick, option: chosen } : {}),
+              ...(typeof b.text === 'string' ? { heard: b.text } : {}),
+            });
+          }
+          return { pitch: toPitch((await pitchFor(actor, row.id)).row, actor), say: s.say };
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    /** Kohl takes a confirmed pick back, on a screen. The session sees 'reversed'. */
+    fastify.post<{ Params: { id: string }; Body: { reason?: unknown } }>(
+      '/pitches/:id/reverse',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const { plan, row } = await pitchFor(actor, request.params.id);
+          if (row.to_actor !== actor.id)
+            throw new PlanError('only the person asked can reverse it', 403);
+          if (row.state !== 'confirmed')
+            throw new PlanError('only a confirmed pick can be reversed', 409);
+          const reason = text(request.body?.reason, 'text');
+          await db.execute(
+            sql`UPDATE plugin_plans_pitches SET state = 'reversed', reverse_reason = ${reason},
+                updated_at = NOW() WHERE id = ${row.id}`,
+          );
+          await log(plan, actor, surfaceOf(request.headers, actor), 'pitch-reversed', {
+            pitchId: row.id,
+            question: row.question,
+            option: row.pick ? row.options[Number(row.pick) - 1] : null,
+            reason,
+          });
+          return toPitch((await pitchFor(actor, row.id)).row, actor);
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    /** The session that asked takes it back (decided another way, or no longer needed). */
+    fastify.post<{ Params: { id: string } }>('/pitches/:id/withdraw', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const { plan, row } = await pitchFor(actor, request.params.id);
+        if (row.created_by !== actor.id)
+          throw new PlanError('only whoever asked can withdraw it', 403);
+        if (!['queued', 'asked', 'picked'].includes(row.state))
+          throw new PlanError(`it's already ${row.state}`, 409);
+        await db.execute(
+          sql`UPDATE plugin_plans_pitches SET state = 'withdrawn', updated_at = NOW() WHERE id = ${row.id}`,
+        );
+        await log(plan, actor, surfaceOf(request.headers, actor), 'pitch-withdrawn', {
+          pitchId: row.id,
+        });
+        return toPitch((await pitchFor(actor, row.id)).row, actor);
       } catch (err) {
         return fail(reply, err);
       }
