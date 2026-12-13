@@ -162,6 +162,61 @@ describe('DMs refuse plaintext', () => {
   });
 });
 
+describe('a spoken version, written for the ear', () => {
+  it('is kept with an encrypted message, under its own IV', async () => {
+    const { alice, dmId } = await setupDM();
+    const props = enc();
+    const spoken = { content: 'c2hvcnQ=', iv: freshIv() };
+    const res = await call(alice.cookie, 'POST', `/dms/${dmId}/messages`, {
+      content: 'bG9uZw==',
+      properties: { ...props, spoken },
+    });
+    expect(res.status).toBe(201);
+    expect((await stored(res.body.message.id)).properties).toMatchObject({ spoken });
+  });
+
+  it('is dropped when malformed, reusing the message IV, or oversized', async () => {
+    const { alice, dmId } = await setupDM();
+    const cases: Array<(iv: string) => unknown> = [
+      () => 'plain words',
+      (iv) => ({ content: 'c2hvcnQ=', iv }), // the message's own IV
+      () => ({ content: 'c2hvcnQ=', iv: 'short' }),
+      () => ({ content: 'not base64!', iv: freshIv() }),
+      () => ({ content: 'A'.repeat(5000), iv: freshIv() }),
+    ];
+    for (const make of cases) {
+      const props = enc();
+      const res = await call(alice.cookie, 'POST', `/dms/${dmId}/messages`, {
+        content: 'bG9uZw==',
+        properties: { ...props, spoken: make(props.iv) },
+      });
+      expect(res.status).toBe(201);
+      const p = (await stored(res.body.message.id)).properties as Record<string, unknown>;
+      expect(p.spoken).toBeUndefined();
+    }
+  });
+
+  it('goes stale on an edit: dropped unless the edit brings a new one', async () => {
+    const { alice, dmId } = await setupDM();
+    const posted = await call(alice.cookie, 'POST', `/dms/${dmId}/messages`, {
+      content: 'b2xk',
+      properties: { ...enc(), spoken: { content: 'b2xk', iv: freshIv() } },
+    });
+    const id = posted.body.message.id as string;
+    await call(alice.cookie, 'PUT', `/channels/${dmId}/messages/${id}`, {
+      content: 'bmV3',
+      properties: { encrypted: true, iv: freshIv() },
+    });
+    expect(((await stored(id)).properties as Record<string, unknown>).spoken).toBeUndefined();
+    const fresh = { content: 'c2hvcnQ=', iv: freshIv() };
+    await call(alice.cookie, 'PUT', `/channels/${dmId}/messages/${id}`, {
+      content: 'bmV3ZXI=',
+      properties: { encrypted: true, iv: freshIv(), spoken: fresh },
+    });
+    expect((await stored(id)).properties).toMatchObject({ spoken: fresh });
+  });
+});
+
 describe('DM edits need a fresh IV', () => {
   it('an edit without a new IV is refused, and nothing changes', async () => {
     const { alice, dmId } = await setupDM();

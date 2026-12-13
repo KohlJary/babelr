@@ -162,3 +162,19 @@ def test_ensure_key_publishes_only_on_a_mismatch(tmp_path):
     a._req = req
     assert a.ensure_key() is True and len(published) == 1
     assert a.ensure_key() is False and len(published) == 1
+
+
+def test_send_writes_a_spoken_version_under_its_own_iv():
+    from babelr_agent.client import Agent
+
+    k = crypto.shared_key(crypto.generate_key(), crypto.public_jwk(crypto.generate_key()))
+    a = Agent.__new__(Agent)
+    a._key_for = lambda partner, refresh=False: k
+    sent = []
+    a._req = lambda method, path, body=None: sent.append(body) or {}
+    a.send("dm1", "The long version, with a list:\n- one\n- two", partner_id="p", spoken="Two things: one and two.")
+    a.send("dm1", "No spoken version here.", partner_id="p")
+    props = sent[0]["properties"]
+    assert props["spoken"]["iv"] != props["iv"]
+    assert crypto.decrypt(props["spoken"]["content"], props["spoken"]["iv"], k) == "Two things: one and two."
+    assert "spoken" not in sent[1]["properties"]

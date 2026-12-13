@@ -265,7 +265,7 @@ export default async function messageRoutes(fastify: FastifyInstance) {
     if (isDMEdit) {
       const decision = await checkDMEdit(db, editChannel, request.actor);
       if (!decision.ok) return reply.status(decision.status).send({ error: decision.error });
-      const { encrypted, iv } = sanitizeClientProperties(request.body?.properties);
+      const { encrypted, iv, spoken } = sanitizeClientProperties(request.body?.properties);
       const storedProps = (message.properties as Record<string, unknown> | null) ?? {};
       try {
         requireFreshIvForDMEdit(editChannel, { encrypted, iv }, storedProps);
@@ -274,7 +274,10 @@ export default async function messageRoutes(fastify: FastifyInstance) {
         if (e.statusCode) return reply.status(e.statusCode).send({ error: e.message });
         throw err;
       }
-      editProps = { ...storedProps, encrypted: true, iv };
+      // The old spoken version described the old text: it goes, unless the edit brings a new one.
+      const { spoken: _stale, ...kept } = storedProps;
+      void _stale;
+      editProps = { ...kept, encrypted: true, iv, ...(spoken ? { spoken } : {}) };
     }
 
     const editor = request.actor;

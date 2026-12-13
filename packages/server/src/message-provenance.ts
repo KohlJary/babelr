@@ -22,6 +22,9 @@ const MAX_ATTACHMENTS = 10;
 const UPLOAD_URL_RE =
   /^\/uploads\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[^/\\?#]{0,32}$/;
 export const IV_RE = /^[A-Za-z0-9+/]{16}$/; // 12-byte AES-GCM IV, base64
+const BASE64_RE = /^[A-Za-z0-9+/]+={0,2}$/;
+/** A spoken version is short: ~1,500 chars of text, as ciphertext. */
+const MAX_SPOKEN_B64 = 2_200;
 
 export interface Attachment {
   url: string;
@@ -46,7 +49,8 @@ function cleanAttachment(raw: unknown): Attachment | null {
 
 /**
  * Keep what clients may send: `encrypted` + a well-formed `iv` (both
- * or neither), `reachOut: true`, and attachments that point at this
+ * or neither), `reachOut: true`, `spoken` (an encrypted spoken version,
+ * with an encrypted message only), and attachments that point at this
  * Tower's uploads.
  * Everything else, including any provenance-looking key, is dropped.
  */
@@ -64,6 +68,23 @@ export function sanitizeClientProperties(raw: unknown): Record<string, unknown> 
   // answer to anything. A claim, like `encrypted`: clients decide what to
   // do with it (the house car app notifies for it unasked).
   if (p.reachOut === true) out.reachOut = true;
+
+  // Written for the ear: a short version of an encrypted message for the
+  // car to read aloud. Encrypted with the same key, its own IV; only with
+  // an encrypted message, so a spoken copy never travels in plaintext.
+  if (out.encrypted && p.spoken && typeof p.spoken === 'object') {
+    const sp = p.spoken as Record<string, unknown>;
+    if (
+      typeof sp.content === 'string' &&
+      sp.content.length <= MAX_SPOKEN_B64 &&
+      BASE64_RE.test(sp.content) &&
+      typeof sp.iv === 'string' &&
+      IV_RE.test(sp.iv) &&
+      sp.iv !== out.iv
+    ) {
+      out.spoken = { content: sp.content, iv: sp.iv };
+    }
+  }
 
   if (Array.isArray(p.attachments)) {
     const atts = p.attachments
