@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ServerAgentView, ServerAgentsResponse } from '@babelr/shared';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
+import { KindBadge } from './KindBadge';
 
 /**
  * "Add a little guy": a member who can invite picks an agent or service
@@ -42,9 +43,7 @@ export function LittleGuysTab({ serverId }: { serverId: string }) {
       <div className="agents-info">
         <span className="agents-name">
           {a.displayName ?? a.preferredUsername}{' '}
-          <span className={`author-kind-badge author-kind-${a.kind}`}>
-            {a.kind === 'service' ? t('agents.badgeService') : t('agents.badgeAgent')}
-          </span>
+          <KindBadge kind={a.kind} memberKind={a.memberKind} />
         </span>
         <span className="agents-meta">
           @{a.preferredUsername}

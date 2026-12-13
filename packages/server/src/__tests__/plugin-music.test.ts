@@ -54,7 +54,7 @@ beforeAll(async () => {
       kohl: ['Kohl'],
       agents: ['daedalus'],
       house: ['luna', 'robokohl'],
-      cass: 'cass',
+      daemon: 'cass',
     }),
   );
   writeFileSync(join(dir, 'kohl.token'), 'R\n');
@@ -109,7 +109,7 @@ describe('music plugin', () => {
 });
 
 describe('mayView', () => {
-  const cfg = { kohl: ['kohl'], agents: ['daedalus'], house: ['luna', 'robokohl'], cass: 'cass' };
+  const cfg = { kohl: ['kohl'], agents: ['daedalus'], house: ['luna', 'robokohl'], daemon: 'cass' };
   it('follows the audience she chose', () => {
     const u = (n: string) => ({ preferredUsername: n });
     expect(mayView(u('kohl'), false, 'kohl', cfg)).toBe(true);
@@ -121,5 +121,9 @@ describe('mayView', () => {
     expect(mayView(u('cass'), true, 'none', cfg)).toBe(true);
     expect(mayView(u('kohl'), false, 'none', cfg)).toBe(false);
     expect(mayView(undefined, false, 'house', cfg)).toBe(false);
+  });
+  it('gives no daemon a pass when the config names none', () => {
+    const u = (n: string) => ({ preferredUsername: n });
+    expect(mayView(u('cass'), true, 'none', { ...cfg, daemon: null })).toBe(false);
   });
 });

@@ -13,6 +13,8 @@ export interface AgentView {
   /** The mark it signs with (⊢, △, ⊖). */
   sigil: string | null;
   kind: 'agent' | 'service';
+  /** Daemon or helper: the sponsor's choice (PUT /agents/:id/profile). */
+  memberKind: 'daemon' | 'helper';
   sponsorId: string;
   suspendedAt: string | null;
   createdAt: string;
@@ -28,6 +30,8 @@ export interface CreateAgentInput {
   username: string;
   displayName?: string;
   kind: 'agent' | 'service';
+  /** A daemon (living its own life here) or a helper (working on a task). Default helper. */
+  memberKind?: 'daemon' | 'helper';
   /** Initial DM policy (default 'members_of_shared_servers'). Recorded and audited as the
    *  sponsor's choice; after creation only the agent can change it. */
   dmPolicy?: 'anyone' | 'friends' | 'members_of_shared_servers' | 'nobody';
@@ -69,6 +73,7 @@ export interface ServerAgentView {
   preferredUsername: string;
   displayName: string | null;
   kind: 'agent' | 'service';
+  memberKind: 'daemon' | 'helper';
   sponsorUsername: string | null;
   suspended: boolean;
 }

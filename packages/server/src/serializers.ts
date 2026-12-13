@@ -5,6 +5,7 @@ import { actors } from './db/schema/actors.ts';
 import { reactions } from './db/schema/reactions.ts';
 import { collectionItems } from './db/schema/collections.ts';
 import { agentStatusFor } from './routes/agent-status.ts';
+import { sponsoredMemberKind } from './actor-kind.ts';
 import type {
   AgentReplyStatusView,
   ChannelView,
@@ -77,7 +78,9 @@ export function toAuthorView(actor: typeof actors.$inferSelect): AuthorView {
     displayName: actor.displayName,
     avatarUrl: (props?.avatarUrl as string) ?? null,
     uri: actor.uri,
-    ...(actor.kind === 'agent' || actor.kind === 'service' ? { kind: actor.kind } : {}),
+    ...(actor.kind === 'agent' || actor.kind === 'service'
+      ? { kind: actor.kind, memberKind: sponsoredMemberKind(actor) }
+      : {}),
   };
 }
 

@@ -16,6 +16,7 @@ import type {
   NowLine,
 } from '@babelr/shared';
 import { isSponsoredKind } from '../actor-kind.ts';
+import { isDaemon, memberKindOf } from '@babelr/shared';
 import { decideOpen, findSharedDM, requestFor } from '../dm-consent.ts';
 
 /**
@@ -160,6 +161,7 @@ export default async function houseRoutes(fastify: FastifyInstance) {
         avatarUrl: (props(a).avatarUrl as string) ?? null,
         summary: a.summary ?? null,
         kind: a.kind as HouseMember['kind'],
+        memberKind: memberKindOf(a),
         sigil: isSponsoredKind(a.kind) && typeof sigil === 'string' ? sigil : null,
         now: isSponsoredKind(a.kind) ? nowOf(a) : null,
         canTalk: canTalk.get(a.id) ?? false,
@@ -216,13 +218,15 @@ export default async function houseRoutes(fastify: FastifyInstance) {
         avatarUrl: (props(a).avatarUrl as string) ?? null,
         summary: a.summary ?? null,
         kind: a.kind as FrontDoorCard['kind'],
+        memberKind: memberKindOf(a),
         sigil: isSponsoredKind(a.kind) && typeof sigil === 'string' ? sigil : null,
       };
     };
-    // Daemons first, as in the house, then by name.
+    // Daemons first, then helpers, then people, each by name.
     const members = rows.map(card).sort((x, y) => {
-      const ax = x.kind === 'person' ? 1 : 0;
-      const ay = y.kind === 'person' ? 1 : 0;
+      const rank = (m: FrontDoorCard) => (isDaemon(m) ? 0 : m.memberKind === 'helper' ? 1 : 2);
+      const ax = rank(x);
+      const ay = rank(y);
       return (
         ax - ay ||
         (x.displayName ?? x.preferredUsername).localeCompare(y.displayName ?? y.preferredUsername)

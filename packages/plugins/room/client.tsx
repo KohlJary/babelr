@@ -53,38 +53,6 @@ const noteStyle = {
   opacity: 0.9,
 };
 
-/** Is this plugin set up in this house? Unknown counts as no, so a stranger's
- *  house never shows another daemon's rooms. */
-function useConfigured(routeBase: string): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch(`${routeBase}/configured`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : { configured: false }))
-      .then((b: { configured?: boolean }) => live && setOk(!!b.configured))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [routeBase]);
-  return ok;
-}
-
-export function RoomSidebarSlot(props: { host: unknown; routeBase: string }) {
-  const host = props.host as { openView: (id: string) => void };
-  const configured = useConfigured(props.routeBase);
-  if (!configured) return null;
-  return (
-    <button
-      type="button"
-      className="sidebar-item add-channel"
-      onClick={() => host.openView('room')}
-    >
-      🖼️ Cass’s room
-    </button>
-  );
-}
-
 function useJson<T>(url: string | null): { data: T | null; error: string | null } {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -322,7 +290,7 @@ function SectionDetail({ routeBase, name }: { routeBase: string; name: string })
 
 export function RoomView(props: { routeBase: string; onClose: () => void; who?: string }) {
   const { routeBase, onClose } = props;
-  const who = props.who ?? 'Cass';
+  const who = props.who ?? 'This daemon';
   const [overview, setOverview] = useState<Overview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -357,7 +325,7 @@ export function RoomView(props: { routeBase: string; onClose: () => void; who?: 
 
   return (
     <ListDetailView<Entry>
-      title={`${who}’s room`}
+      title={props.who ? `${who}’s room` : 'Room'}
       items={entries}
       getId={(e) => e.key}
       getLabel={(e) => e.label}
@@ -376,7 +344,7 @@ export function RoomView(props: { routeBase: string; onClose: () => void; who?: 
         if (!e) {
           return (
             <div style={{ padding: '1.5rem', opacity: 0.8 }}>
-              <p>What {who} chose to share. She decides what’s here, one piece at a time.</p>
+              <p>What {who} chose to share, one piece at a time. Nothing’s here that wasn’t.</p>
             </div>
           );
         }

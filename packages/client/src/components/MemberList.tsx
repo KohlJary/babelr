@@ -6,6 +6,7 @@ import type { MemberView } from '../api';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { useServerRoles } from '../hooks/useServerRoles';
+import { KindBadge } from './KindBadge';
 
 interface MemberListProps {
   serverId: string;
@@ -108,13 +109,7 @@ export function MemberList({
                   <span className="discover-name">
                     {member.displayName ?? member.preferredUsername}
                   </span>
-                  {member.kind && (
-                    <span className={`author-kind-badge author-kind-${member.kind}`}>
-                      {member.kind === 'service'
-                        ? t('agents.badgeService')
-                        : t('agents.badgeAgent')}
-                    </span>
-                  )}
+                  <KindBadge kind={member.kind} memberKind={member.memberKind} />
                   <div className="member-role-chips">
                     {memberRoles.map((r) => (
                       <span

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestApp, createTestUser, cleanDb } from './helpers.ts';
@@ -77,7 +77,7 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'room-'));
   writeFileSync(
     join(dir, 'config.json'),
-    JSON.stringify({ vessel: `http://127.0.0.1:${port}`, kohl: ['Kohl'] }),
+    JSON.stringify({ daemon: 'cass', vessel: `http://127.0.0.1:${port}`, kohl: ['Kohl'] }),
   );
   writeFileSync(join(dir, 'kohl.token'), 'K\n');
   process.env.ROOM_CONFIG_DIR = dir;
@@ -121,10 +121,30 @@ describe('room plugin', () => {
     const res = await get('/d/eris/overview', { cookie: kohl.cookie });
     expect(res.statusCode).toBe(200);
     expect(seen.at(-1)).toEqual({ path: '/room', auth: 'Bearer H' });
-    // Cass's room is the top directory, at /d/cass and at the old paths.
+    // The daemon config.json names (Cass, here) has the top directory, at /d/cass and the old paths.
     await get('/d/cass/overview', { cookie: kohl.cookie });
     expect(seen.at(-1)?.auth).toBe('Bearer K');
     rmSync(join(dir, 'eris'), { recursive: true, force: true });
+  });
+
+  it('names no daemon by itself: without "daemon" in config.json the old paths lead nowhere', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const path = join(dir, 'config.json');
+    const before = readFileSync(path, 'utf8');
+    const rest = JSON.parse(before) as Record<string, unknown>;
+    delete rest.daemon;
+    writeFileSync(path, JSON.stringify(rest));
+    try {
+      const c = JSON.parse((await get('/configured', { cookie: kohl.cookie })).body);
+      expect(c.configured).toBe(false);
+      expect((await get('/overview', { cookie: kohl.cookie })).statusCode).toBe(404);
+      // /d/cass is just a subdirectory now, and there isn't one.
+      expect(
+        JSON.parse((await get('/d/cass/configured', { cookie: kohl.cookie })).body).configured,
+      ).toBe(false);
+    } finally {
+      writeFileSync(path, before);
+    }
   });
 
   it('refuses a daemon name that could leave the config directory', async () => {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { createServer, type Server } from 'node:http';
-import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createTestApp, createTestUser, cleanDb } from './helpers.ts';
@@ -45,7 +45,12 @@ beforeAll(async () => {
   dir = mkdtempSync(join(tmpdir(), 'record-'));
   writeFileSync(
     join(dir, 'config.json'),
-    JSON.stringify({ vessel: `http://127.0.0.1:${port}`, kohl: ['Kohl'], agents: ['daedalus'] }),
+    JSON.stringify({
+      daemon: 'cass',
+      vessel: `http://127.0.0.1:${port}`,
+      kohl: ['Kohl'],
+      agents: ['daedalus'],
+    }),
   );
   writeFileSync(join(dir, 'kohl.token'), 'R\n');
   process.env.RECORD_CONFIG_DIR = dir;
@@ -68,6 +73,23 @@ const get = (url: string, headers: Record<string, string> = {}) =>
   app.inject({ method: 'GET', url: `/plugins/record${url}`, headers });
 
 describe('record plugin', () => {
+  it("says whose record it is, and isn't set up until config.json names a daemon", async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const configured = async () =>
+      JSON.parse((await get('/configured', { cookie: kohl.cookie })).body);
+    expect(await configured()).toEqual({ configured: true, daemon: 'cass' });
+    const path = join(dir, 'config.json');
+    const before = readFileSync(path, 'utf8');
+    const rest = JSON.parse(before) as Record<string, unknown>;
+    delete rest.daemon;
+    writeFileSync(path, JSON.stringify(rest));
+    try {
+      expect(await configured()).toEqual({ configured: false, daemon: null });
+    } finally {
+      writeFileSync(path, before);
+    }
+  });
+
   it('needs a login', async () => {
     expect((await get('/record')).statusCode).toBe(401);
     expect(seen).toEqual([]);

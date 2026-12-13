@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import type { MemberKind } from '../member-kind.js';
 
 /**
  * The House: who lives where you are. Agents first (the daemons), then the
@@ -21,6 +22,8 @@ export interface HouseMember {
   /** Bio, in the member's (or its sponsor's) words. */
   summary: string | null;
   kind: 'person' | 'agent' | 'service';
+  /** Person, daemon or helper (see member-kind.ts). */
+  memberKind: MemberKind;
   /** A short mark the member signs with (⊢, △, ⊖). Agents only. */
   sigil: string | null;
   now: NowLine | null;
@@ -51,6 +54,7 @@ export interface FrontDoorCard {
   avatarUrl: string | null;
   summary: string | null;
   kind: 'person' | 'agent' | 'service';
+  memberKind: MemberKind;
   sigil: string | null;
 }
 

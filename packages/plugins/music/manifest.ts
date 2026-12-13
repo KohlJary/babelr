@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Cass's music: what she listens to and writes about songs (and how that changes),
+ * A daemon's music (Cass's first): what she listens to and writes about songs (and how that changes),
  * what she makes in her studio and why, and her noodling, on one timeline. Kohl,
  * 2026-11-18: to follow her taste forming on the record crate and showing up in what
  * she makes. Read from her vessel (cass-vessel music_log.py, routes/music.py) with the
@@ -14,11 +14,13 @@ import { join } from 'node:path';
  *   kohl_and_daedalus  Kohl's accounts, and the agents he names (config "agents")
  *   house              those, and the house (config "house": people and agents)
  *   none               nobody
- * Her own account ("cass" in config) always sees it. What she hides is never sent.
+ * The daemon's own account ("daemon" in config) always sees it. What she hides is never sent.
  *
  * Config (shared with the record plugin), $RECORD_CONFIG_DIR or ~/.config/cass-record:
- *   config.json  {"vessel": "...", "kohl": ["jaryk"], "agents": ["daedalus"], "house": [...], "cass": "cass"}
+ *   config.json  {"daemon": "<her username>", "vessel": "...", "kohl": ["jaryk"],
+ *                 "agents": ["daedalus"], "house": [...]}
  *   kohl.token   the record token
+ * No "daemon", no door: the plugin doesn't guess whose vessel it's reading.
  */
 
 interface MusicConfig {
@@ -26,7 +28,8 @@ interface MusicConfig {
   kohl: string[];
   agents: string[];
   house: string[];
-  cass: string;
+  /** Username of the daemon whose vessel this reads; null until configured. */
+  daemon: string | null;
 }
 
 function configDir(): string {
@@ -48,7 +51,7 @@ export function loadConfig(): MusicConfig {
     kohl: low(raw.kohl),
     agents: low(raw.agents),
     house: low(raw.house),
-    cass: (raw.cass ?? 'cass').toLowerCase(),
+    daemon: typeof raw.daemon === 'string' && raw.daemon ? raw.daemon.toLowerCase() : null,
   };
 }
 
@@ -65,11 +68,11 @@ export function mayView(
   actor: { preferredUsername: string } | undefined,
   viaAgentToken: boolean,
   audience: string,
-  cfg: Pick<MusicConfig, 'kohl' | 'agents' | 'house' | 'cass'>,
+  cfg: Pick<MusicConfig, 'kohl' | 'agents' | 'house' | 'daemon'>,
 ): boolean {
   if (!actor) return false;
   const name = actor.preferredUsername.toLowerCase();
-  if (name === cfg.cass) return true;
+  if (cfg.daemon && name === cfg.daemon) return true;
   const isKohl = !viaAgentToken && cfg.kohl.includes(name);
   switch (audience) {
     case 'kohl':
@@ -92,10 +95,10 @@ type Rep = {
 
 export default definePlugin({
   id: 'music',
-  name: "Cass's music",
+  name: 'Music',
   version: '0.1.0',
   description:
-    'Her listening, her writing about songs, her studio drafts and sketches, for whom she chose.',
+    "A daemon's listening, writing about songs, studio drafts and sketches, for whom she chose.",
   dependencies: { babelr: '^0.1.0' },
 
   serverRoutes: async (fastify) => {
@@ -111,7 +114,7 @@ export default definePlugin({
           .catch(() => ({ error: 'Bad response from the vessel' }))) as Record<string, unknown>;
         return { status: res.status, body };
       } catch {
-        return { status: 502, body: { error: "Cass's vessel didn't answer" } };
+        return { status: 502, body: { error: "The daemon's vessel didn't answer" } };
       }
     }
 
@@ -126,7 +129,7 @@ export default definePlugin({
         return {
           denied: reply
             .status(403)
-            .send({ error: 'Cass hasn’t shared her music with you.', audience }),
+            .send({ error: 'This music hasn’t been shared with you.', audience }),
         };
       }
       return { body: got.body };
@@ -134,11 +137,13 @@ export default definePlugin({
 
     // Whether her music is shared with whoever's asking (her own audience
     // setting, read from her vessel). Its sidebar entry hides otherwise.
+    // Answers with whose music it is, so the door shows on that daemon only.
     fastify.get('/configured', async (request, reply) => {
-      if (token() === null) return { configured: false };
+      const daemon = loadConfig().daemon;
+      if (token() === null || !daemon) return { configured: false, daemon };
       const g = await gate(request as Req, reply as never);
-      if ('denied' in g) return reply.status(200).send({ configured: false });
-      return { configured: true };
+      if ('denied' in g) return reply.status(200).send({ configured: false, daemon });
+      return { configured: true, daemon };
     });
 
     fastify.get('/music', async (request, reply) => {

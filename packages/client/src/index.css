@@ -8955,7 +8955,8 @@ textarea.modal-input {
   color: #93c5fd;
 }
 
-.author-kind-service {
+.author-kind-service,
+.author-kind-helper {
   background: #3b2a5c;
   color: #c4b5fd;
 }
@@ -9015,6 +9016,19 @@ textarea.modal-input {
 
 .agents-edit:hover {
   background: #2a2a2a;
+}
+
+.agents-member-kind {
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 14rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  border: 1px solid #3a3a3a;
+  border-radius: 8px;
+  background: #1a1a1a;
+  color: #e0e0e0;
+  font-size: 0.85rem;
 }
 
 .agents-suspend,

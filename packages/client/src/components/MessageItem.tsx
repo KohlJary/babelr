@@ -14,6 +14,7 @@ import { LinkPreviewCards } from './LinkPreview';
 import { ProfileCard } from './ProfileCard';
 import { AgentStatusLine } from './AgentStatusLine';
 import type { UIStringKey } from '@babelr/shared';
+import { KindBadge } from './KindBadge';
 
 interface MessageItemProps {
   data: MessageWithAuthor;
@@ -113,15 +114,13 @@ function AuthorKindBadge({
     | { authorKind?: string; sponsor?: { preferredUsername?: string } }
     | undefined;
   const kind = props?.authorKind ?? author.kind;
-  if (kind !== 'agent' && kind !== 'service') return null;
   const sponsor = props?.sponsor?.preferredUsername;
   return (
-    <span
-      className={`author-kind-badge author-kind-${kind}`}
+    <KindBadge
+      kind={kind}
+      memberKind={author.memberKind}
       title={sponsor ? t('agents.sponsoredBy', { name: sponsor }) : undefined}
-    >
-      {kind === 'service' ? t('agents.badgeService') : t('agents.badgeAgent')}
-    </span>
+    />
   );
 }
 

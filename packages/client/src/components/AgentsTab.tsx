@@ -4,6 +4,7 @@ import type { ActorProfile, AgentView } from '@babelr/shared';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { ProfilePanel } from './ProfilePanel';
+import { KindBadge } from './KindBadge';
 
 /** The profile panel's shape for an agent (it has no email or 2FA). */
 function asProfile(a: AgentView): ActorProfile {
@@ -63,6 +64,20 @@ export function AgentsTab() {
     }
   };
 
+  // Daemon or helper: what it is in the house, the sponsor's call.
+  const setKind = async (a: AgentView, memberKind: AgentView['memberKind']) => {
+    setBusy(a.id);
+    setError(null);
+    try {
+      const updated = await api.updateAgentProfile(a.id, { memberKind });
+      setAgents((list) => list?.map((x) => (x.id === updated.id ? updated : x)) ?? null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <div className="settings-tab-body agents-tab">
       <h3>{t('agents.title')}</h3>
@@ -79,9 +94,7 @@ export function AgentsTab() {
             <div className="agents-info">
               <span className="agents-name">
                 {a.displayName ?? a.preferredUsername}{' '}
-                <span className={`author-kind-badge author-kind-${a.kind}`}>
-                  {a.kind === 'service' ? t('agents.badgeService') : t('agents.badgeAgent')}
-                </span>
+                <KindBadge kind={a.kind} memberKind={a.memberKind} />
               </span>
               <span className="agents-meta">
                 @{a.preferredUsername} ·{' '}
@@ -90,6 +103,16 @@ export function AgentsTab() {
                   : t('agents.activeTokens', { count: a.activeTokens })}
               </span>
             </div>
+            <select
+              className="agents-member-kind"
+              aria-label={t('agents.memberKind')}
+              value={a.memberKind}
+              disabled={busy === a.id}
+              onChange={(e) => void setKind(a, e.target.value as AgentView['memberKind'])}
+            >
+              <option value="daemon">{t('agents.memberKindDaemon')}</option>
+              <option value="helper">{t('agents.memberKindHelper')}</option>
+            </select>
             <button type="button" className="agents-edit" onClick={() => setEditing(a)}>
               {t('agents.editProfile')}
             </button>

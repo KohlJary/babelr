@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useState } from 'react';
-import type { FrontDoorCard, FrontDoorView } from '@babelr/shared';
+import { isDaemon, isHelper, type FrontDoorCard, type FrontDoorView } from '@babelr/shared';
 import { useT } from '../i18n/I18nProvider';
 import { getFrontDoor, getMyFrontDoor, setMyFrontDoor } from '../api';
 import './house.css';
@@ -62,8 +62,9 @@ export function FrontDoor({ onComeIn }: { onComeIn: () => void }) {
     };
   }, []);
 
-  const daemons = view?.members.filter((m) => m.kind !== 'person') ?? [];
-  const people = view?.members.filter((m) => m.kind === 'person') ?? [];
+  const daemons = view?.members.filter(isDaemon) ?? [];
+  const helpers = view?.members.filter(isHelper) ?? [];
+  const people = view?.members.filter((m) => m.memberKind === 'person') ?? [];
 
   return (
     <div className="house front-door">
@@ -90,29 +91,35 @@ export function FrontDoor({ onComeIn }: { onComeIn: () => void }) {
         </section>
       )}
 
-      {people.length > 0 && (
-        <section className="house-people" aria-label={t('channelSidebar.people')}>
-          <h2 className="house-section-title">{t('house.peopleHere')}</h2>
-          <ul>
-            {people.map((m) => (
-              <li key={m.preferredUsername}>
-                <span className="front-door-person">
-                  {m.avatarUrl ? (
-                    <img className="house-face house-face-small" src={m.avatarUrl} alt="" />
-                  ) : (
-                    <span
-                      className="house-face house-face-small house-face-blank"
-                      aria-hidden="true"
-                    >
-                      {nameOf(m).charAt(0).toUpperCase()}
+      {[
+        { title: t('house.helpersHere'), list: helpers },
+        { title: t('house.peopleHere'), list: people },
+      ].map(
+        ({ title, list }) =>
+          list.length > 0 && (
+            <section key={title} className="house-people" aria-label={title}>
+              <h2 className="house-section-title">{title}</h2>
+              <ul>
+                {list.map((m) => (
+                  <li key={m.preferredUsername}>
+                    <span className="front-door-person">
+                      {m.avatarUrl ? (
+                        <img className="house-face house-face-small" src={m.avatarUrl} alt="" />
+                      ) : (
+                        <span
+                          className="house-face house-face-small house-face-blank"
+                          aria-hidden="true"
+                        >
+                          {nameOf(m).charAt(0).toUpperCase()}
+                        </span>
+                      )}
+                      <span>{nameOf(m)}</span>
                     </span>
-                  )}
-                  <span>{nameOf(m)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ),
       )}
     </div>
   );

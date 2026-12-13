@@ -20,7 +20,7 @@ import { serializeActivity, serializeActor } from '../federation/jsonld.ts';
 import { enqueueToFollowers } from '../federation/delivery.ts';
 import { writeAuditLog } from '../audit.ts';
 import { serverAgentGrants, agentServerDepartures } from '../db/schema/server-agent-grants.ts';
-import { isSponsoredKind } from '../actor-kind.ts';
+import { isSponsoredKind, sponsoredMemberKind } from '../actor-kind.ts';
 import { dropAgentServerGrant } from '../agent-tokens.ts';
 import { consumeInvite, publicOrigin } from '../registration.ts';
 
@@ -777,7 +777,12 @@ export default async function serverRoutes(fastify: FastifyInstance) {
           roleIds: roleIdsByActor.get(m.member.id) ?? [],
           avatarUrl: (memberProps?.avatarUrl as string | undefined) ?? null,
           // Agents and services are marked (from the actor row, never claimed), like message authors.
-          ...(isSponsoredKind(m.member.kind) ? { kind: m.member.kind as 'agent' | 'service' } : {}),
+          ...(isSponsoredKind(m.member.kind)
+            ? {
+                kind: m.member.kind as 'agent' | 'service',
+                memberKind: sponsoredMemberKind(m.member),
+              }
+            : {}),
         };
       });
     },

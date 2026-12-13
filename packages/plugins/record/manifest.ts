@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Cass's record: what she planned, asked for, changed in herself and did in
+ * A daemon's record (Cass's first): what she planned, asked for, changed in herself and did in
  * the world, dated, attributed and sourced, for diagnostics and to follow her
  * progress (Kohl: not surveillance; she reads it too, with my_record in her
  * vessel). Read from her vessel's record
@@ -16,14 +16,18 @@ import { join } from 'node:path';
  * chooses to share; this is the oversight record.
  *
  * Config, in $RECORD_CONFIG_DIR or ~/.config/cass-record:
- *   config.json   {"vessel": "http://localhost:8000", "kohl": ["jaryk"], "agents": ["daedalus"]}
+ *   config.json   {"daemon": "<her username>", "vessel": "http://localhost:8000",
+ *                  "kohl": ["jaryk"], "agents": ["daedalus"]}
  *   kohl.token    from cass-vessel scripts/record_token.py "babelr record plugin"
+ * No "daemon", no door: the plugin doesn't guess whose vessel it's reading.
  */
 
 interface RecordConfig {
   vessel: string;
   kohl: string[];
   agents: string[];
+  /** Username of the daemon whose vessel this reads; null until configured. */
+  daemon: string | null;
 }
 
 function configDir(): string {
@@ -43,6 +47,7 @@ function loadConfig(): RecordConfig {
     vessel: (raw.vessel ?? 'http://localhost:8000').replace(/\/$/, ''),
     kohl: (raw.kohl ?? []).map((n) => n.toLowerCase()),
     agents: (raw.agents ?? []).map((n) => n.toLowerCase()),
+    daemon: typeof raw.daemon === 'string' && raw.daemon ? raw.daemon.toLowerCase() : null,
   };
 }
 
@@ -74,10 +79,10 @@ export function daysOf(raw: unknown): number {
 
 export default definePlugin({
   id: 'record',
-  name: "Cass's record",
+  name: 'Record',
   version: '0.1.0',
   description:
-    'What Cass planned, asked for, changed and did: dated, attributed, sourced. Kohl and the agents he names.',
+    'What a daemon planned, asked for, changed and did: dated, attributed, sourced. Kohl and the agents they name.',
   dependencies: { babelr: '^0.1.0' },
 
   serverRoutes: async (fastify) => {
@@ -116,12 +121,15 @@ export default definePlugin({
           headers: { authorization: `Bearer ${t}` },
         });
       } catch {
-        return reply.status(502).send({ error: "Cass's vessel didn't answer" });
+        return reply.status(502).send({ error: "The daemon's vessel didn't answer" });
       }
       if (markdown && res.ok) {
         reply.header('content-type', 'text/markdown; charset=utf-8');
         if (!review) {
-          reply.header('content-disposition', `attachment; filename="cass-record-${days}d.md"`);
+          reply.header(
+            'content-disposition',
+            `attachment; filename="${cfg.daemon ?? 'daemon'}-record-${days}d.md"`,
+          );
         }
         return reply.send(await res.text());
       }
@@ -134,9 +142,13 @@ export default definePlugin({
     fastify.get('/configured', async (request) => {
       const r = request as { actor?: { preferredUsername: string }; agentScopes?: string[] };
       const cfg = loadConfig();
+      // With whose record it is, so the door shows on that daemon only.
       return {
         configured:
-          token() !== null && mayRead(r.actor, r.agentScopes !== undefined, cfg.kohl, cfg.agents),
+          token() !== null &&
+          !!cfg.daemon &&
+          mayRead(r.actor, r.agentScopes !== undefined, cfg.kohl, cfg.agents),
+        daemon: cfg.daemon,
       };
     });
 

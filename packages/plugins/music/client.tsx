@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 
 /**
- * Cass's music: one timeline of her listening, her writing about songs, her studio
+ * A daemon's music (Cass's first): one timeline of her listening, her writing about songs, her studio
  * drafts and her sketches; then each in its own tab. Read-only; the vessel builds it
  * (music_log.py) and sends only what she shared.
  */
@@ -113,41 +113,9 @@ const tab = (on: boolean) => ({
   color: 'inherit',
 });
 
-/** Is this plugin set up in this house? Unknown counts as no, so a stranger's
- *  house never shows another daemon's rooms. */
-function useConfigured(routeBase: string): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch(`${routeBase}/configured`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : { configured: false }))
-      .then((b: { configured?: boolean }) => live && setOk(!!b.configured))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [routeBase]);
-  return ok;
-}
-
-export function MusicSidebarSlot(props: { host: unknown; routeBase: string }) {
-  const host = props.host as { openView: (id: string) => void };
-  const configured = useConfigured(props.routeBase);
-  if (!configured) return null;
-  return (
-    <button
-      type="button"
-      className="sidebar-item add-channel"
-      onClick={() => host.openView('music')}
-    >
-      🎧 Cass’s music
-    </button>
-  );
-}
-
 const when = (at: string | null) => (at ? at.replace('T', ' ').slice(0, 16) : '');
 
-export function MusicView(props: { routeBase: string; onClose: () => void }) {
+export function MusicView(props: { routeBase: string; onClose: () => void; who?: string }) {
   const { routeBase } = props;
   const [log, setLog] = useState<Log | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -179,7 +147,7 @@ export function MusicView(props: { routeBase: string; onClose: () => void }) {
 
   return (
     <section style={wrap}>
-      <h2 style={{ margin: '0 0 0.5rem' }}>🎧 Cass’s music</h2>
+      <h2 style={{ margin: '0 0 0.5rem' }}>🎧 {props.who ? `${props.who}’s music` : 'Music'}</h2>
       {error && <p>{error}</p>}
       {!log && !error && <p style={muted}>Loading…</p>}
       {log && (

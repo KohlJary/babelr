@@ -894,6 +894,8 @@ export interface MemberView {
   avatarUrl?: string | null;
   /** Present only for agents and services, stamped by the server. */
   kind?: 'agent' | 'service';
+  /** Daemon or helper (agents and services only). */
+  memberKind?: 'daemon' | 'helper';
 }
 
 export async function getMembers(serverId: string): Promise<MemberView[]> {
@@ -1171,7 +1173,13 @@ export async function setMyFrontDoor(on: boolean): Promise<{ on: boolean }> {
 /** The sponsor sets an agent's name, bio or avatar (tokens can't). */
 export async function updateAgentProfile(
   agentId: string,
-  profile: { displayName?: string; summary?: string; avatarUrl?: string; sigil?: string },
+  profile: {
+    displayName?: string;
+    summary?: string;
+    avatarUrl?: string;
+    sigil?: string;
+    memberKind?: 'daemon' | 'helper';
+  },
 ): Promise<AgentView> {
   return apiFetch(`/agents/${agentId}/profile`, { method: 'PUT', body: JSON.stringify(profile) });
 }

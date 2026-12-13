@@ -16,7 +16,7 @@ import { PERMISSIONS } from '@babelr/shared';
 import type { ServerAgentView, ServerAgentsResponse } from '@babelr/shared';
 import { hasPermission } from '../permissions.ts';
 import { writeAuditLog } from '../audit.ts';
-import { isSponsoredKind } from '../actor-kind.ts';
+import { isSponsoredKind, sponsoredMemberKind } from '../actor-kind.ts';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -198,6 +198,7 @@ export default async function serverAgentRoutes(fastify: FastifyInstance) {
         preferredUsername: a.preferredUsername,
         displayName: a.displayName,
         kind: a.kind as 'agent' | 'service',
+        memberKind: sponsoredMemberKind(a),
         sponsorUsername: names.get(a.sponsorId!) ?? null,
         suspended: !!a.suspendedAt,
       });

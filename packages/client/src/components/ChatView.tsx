@@ -43,7 +43,7 @@ import { useT } from '../i18n/I18nProvider';
 import { VerificationBanner } from './VerificationBanner';
 import { subscribeToPush } from '../push';
 import type { EmbedNavCtx } from '../embeds/registry';
-import { parseWikiRefs, type WikiRefKind } from '@babelr/shared';
+import { isDaemon, parseWikiRefs, type WikiRefKind } from '@babelr/shared';
 import { getEmbed } from '../embeds/registry';
 import { DaemonRoom, MemberHeader, useRoomOpen } from './DaemonRoom';
 import { getView, listViews, type ViewHostContext, type ViewState } from '../views/registry';
@@ -126,7 +126,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     // Someone who lives in or visits a house with daemons lands on the house.
     void loadHouse().then(() => {
       if (
-        currentHouse()?.agents.length &&
+        currentHouse()?.agents.some(isDaemon) &&
         !inviteLanding.current &&
         !deckLink.current &&
         !landedOnMessages.current
@@ -412,7 +412,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
   // The daemon whose DM is open, if it's a daemon's: her room sits beside it.
   const roomPeer =
     dmMode && selectedDM
-      ? (selectedDM.participants.find((p) => p.id !== actor.id && p.kind) ?? null)
+      ? (selectedDM.participants.find((p) => p.id !== actor.id && isDaemon(p)) ?? null)
       : null;
   const roomMember = roomPeer ? (house?.agents.find((a) => a.id === roomPeer.id) ?? null) : null;
   const [roomOpen, toggleRoom] = useRoomOpen(roomPeer?.preferredUsername ?? null);
@@ -686,7 +686,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
           }}
           onSelectDMs={() => setDmMode(true)}
           houseActive={dmMode}
-          houseMembers={house?.agents ?? []}
+          houseMembers={house?.agents.filter(isDaemon) ?? []}
           onOpenHouse={(member) => {
             // The House is the DM home: a member's face opens your conversation
             // with her; the house itself opens on its overview until you pick one.

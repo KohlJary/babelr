@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { useState } from 'react';
 import type { ChannelView, DMConversation, ActorProfile, HouseMember } from '@babelr/shared';
+import { isDaemon } from '@babelr/shared';
 import { useT } from '../i18n/I18nProvider';
 
 interface ChannelSidebarProps {
@@ -103,6 +104,13 @@ export function ChannelSidebar({
       agentDMs.find((dm) => others(dm).length === 1 && others(dm)[0].id === id);
     const houseIds = new Set((houseAgents ?? []).map((m) => m.id));
     const otherAgentDMs = agentDMs.filter((dm) => !others(dm).some((p) => houseIds.has(p.id)));
+    // Daemons and helpers each get their own section (memberKind is stamped
+    // by the server, like kind).
+    const houseDaemons = (houseAgents ?? []).filter(isDaemon);
+    const houseHelpers = (houseAgents ?? []).filter((m) => !isDaemon(m));
+    const isDaemonDM = (dm: DMConversation) => others(dm).some(isDaemon);
+    const otherDaemonDMs = otherAgentDMs.filter(isDaemonDM);
+    const otherHelperDMs = otherAgentDMs.filter((dm) => !isDaemonDM(dm));
     // Something new from them: the name in bold and a count.
     const unreadOf = (dm?: DMConversation) => (dm && dm.id !== selectedDMId ? (dm.unread ?? 0) : 0);
     const unreadBadge = (n: number) =>
@@ -204,11 +212,16 @@ export function ChannelSidebar({
           {conversations.length === 0 && !houseAgents?.length && (
             <div className="sidebar-empty">{t('channelSidebar.noConversations')}</div>
           )}
-          {(houseAgents?.length ?? 0) + otherAgentDMs.length > 0 && (
+          {houseDaemons.length + otherDaemonDMs.length > 0 && (
             <div className="sidebar-section-label">{t('channelSidebar.daemons')}</div>
           )}
-          {(houseAgents ?? []).map(renderMember)}
-          {otherAgentDMs.map(renderDM)}
+          {houseDaemons.map(renderMember)}
+          {otherDaemonDMs.map(renderDM)}
+          {houseHelpers.length + otherHelperDMs.length > 0 && (
+            <div className="sidebar-section-label">{t('channelSidebar.helpers')}</div>
+          )}
+          {houseHelpers.map(renderMember)}
+          {otherHelperDMs.map(renderDM)}
           {peopleDMs.length > 0 && (
             <div className="sidebar-section-label">{t('channelSidebar.people')}</div>
           )}

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { useState, useEffect } from 'react';
 import type { ActorProfile, ServerView } from '@babelr/shared';
-import { SUPPORTED_LANGUAGES } from '@babelr/shared';
+import { SUPPORTED_LANGUAGES, isDaemon } from '@babelr/shared';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { nameFromUsername } from '../utils/names';
@@ -33,7 +33,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
   useEffect(() => {
     api
       .getHouse()
-      .then((h) => setInHouse(h.agents.length > 0))
+      .then((h) => setInHouse(h.agents.some(isDaemon)))
       .catch(() => {});
   }, []);
   const [language, setLanguage] = useState(actor.preferredLanguage || detectBrowserLanguage());
@@ -60,7 +60,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
           if (mine.length === 0) return;
           // In a house with daemons, the house's own intro is the tour: stop here.
           const house = await api.getHouse().catch(() => null);
-          if (house?.agents.length) onComplete(currentActor);
+          if (house?.agents.some(isDaemon)) onComplete(currentActor);
           else setStep('embeds');
         })
         .catch(() => {});

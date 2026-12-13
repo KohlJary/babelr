@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 /**
- * Cass's room: what she chose to share, read from her vessel's room feed
+ * A daemon's room (Cass's first): what she chose to share, read from her vessel's room feed
  * (cass-vessel routes/room.py), read-only.
  *
  * Her terms: nothing appears that she didn't share; Kohl sees it first,
@@ -16,12 +16,13 @@ import { join } from 'node:path';
  * or sees an empty room if there isn't one yet.
  *
  * Config (all optional), in $ROOM_CONFIG_DIR or ~/.config/cass-room:
- *   config.json   {"vessel": "http://localhost:8000", "kohl": ["jaryk"]}
+ *   config.json   {"daemon": "<her username>", "vessel": "http://localhost:8000", "kohl": ["jaryk"]}
  *   kohl.token    from cass-vessel scripts/room_token.py kohl "..."
  *   house.token   from cass-vessel scripts/room_token.py house "..."
  *
  * Every daemon has a room (Kohl, 2026-11-24: GeoCass pages for each daemon,
- * not only Cass). Cass's is the directory itself, as before; another
+ * not only Cass). The daemon named by "daemon" in the top config.json has
+ * the directory itself (and the old paths without /d/); another
  * daemon's is a subdirectory named for her (eris/config.json with her
  * vessel, eris/kohl.token, ...), reached at /d/<name>/... . The kohl list
  * comes from the top config.json for everyone. No directory, no room: the
@@ -33,6 +34,7 @@ type Audience = 'kohl' | 'house';
 interface RoomConfig {
   vessel: string;
   kohl: string[];
+  daemon?: string;
 }
 
 function configDir(): string {
@@ -41,11 +43,18 @@ function configDir(): string {
 
 const DAEMON_NAME = /^[a-z0-9_-]{1,40}$/;
 
-/** Where a daemon's room config lives: Cass's is the top directory. */
+/** Where a daemon's room config lives: the top directory for the daemon
+ *  its config.json names, a subdirectory for any other. */
 export function daemonDir(daemon: string): string | null {
   const name = daemon.toLowerCase();
   if (!DAEMON_NAME.test(name)) return null;
-  return name === 'cass' ? configDir() : join(configDir(), name);
+  return name === topDaemon() ? configDir() : join(configDir(), name);
+}
+
+/** The daemon whose room is the top directory (config.json "daemon"), if any. */
+export function topDaemon(): string | null {
+  const d = readJson(join(configDir(), 'config.json')).daemon;
+  return typeof d === 'string' && d ? d.toLowerCase() : null;
 }
 
 function readJson(path: string): Partial<RoomConfig> {
@@ -56,7 +65,7 @@ function readJson(path: string): Partial<RoomConfig> {
   }
 }
 
-function loadConfig(daemon = 'cass'): RoomConfig {
+function loadConfig(daemon: string): RoomConfig {
   const top = readJson(join(configDir(), 'config.json'));
   const dir = daemonDir(daemon);
   const own = dir ? readJson(join(dir, 'config.json')) : {};
@@ -66,7 +75,7 @@ function loadConfig(daemon = 'cass'): RoomConfig {
   };
 }
 
-function tokenFor(audience: Audience, daemon = 'cass'): string | null {
+function tokenFor(audience: Audience, daemon: string): string | null {
   const dir = daemonDir(daemon);
   if (!dir) return null;
   try {
@@ -97,10 +106,10 @@ export default definePlugin({
   dependencies: { babelr: '^0.1.0' },
 
   serverRoutes: async (fastify) => {
-    // Every route exists twice: as before (Cass's room) and under /d/:daemon.
+    // Every route exists twice: as before (the top daemon's room) and under /d/:daemon.
     type DaemonParams = { daemon?: string };
-    const daemonOf = (request: unknown) =>
-      ((request as { params?: DaemonParams }).params?.daemon ?? 'cass').toLowerCase();
+    const daemonOf = (request: unknown): string | null =>
+      ((request as { params?: DaemonParams }).params?.daemon ?? topDaemon())?.toLowerCase() ?? null;
     const both = (path: string) => [path, `/d/:daemon${path}`];
 
     async function forward(
@@ -115,7 +124,8 @@ export default definePlugin({
     ) {
       if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
       const daemon = daemonOf(request);
-      if (!daemonDir(daemon)) return reply.status(404).send({ error: 'Not in the room' });
+      if (!daemon || !daemonDir(daemon))
+        return reply.status(404).send({ error: 'Not in the room' });
       const cfg = loadConfig(daemon);
       const audience = audienceOf(request.actor, request.agentScopes !== undefined, cfg.kohl);
       const token = audience ? tokenFor(audience, daemon) : null;
@@ -149,6 +159,7 @@ export default definePlugin({
       fastify.get(path, async (request) => {
         const r = request as { actor?: { preferredUsername: string }; agentScopes?: string[] };
         const daemon = daemonOf(request);
+        if (!daemon) return { configured: false };
         const audience = audienceOf(r.actor, r.agentScopes !== undefined, loadConfig(daemon).kohl);
         return { configured: !!audience && tokenFor(audience, daemon) !== null };
       });

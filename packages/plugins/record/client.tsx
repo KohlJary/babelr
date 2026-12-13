@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 
 /**
- * Cass's record: every entry dated, attributed and sourced, newest first,
+ * A daemon's record (Cass's first): every entry dated, attributed and sourced, newest first,
  * grouped by day, filterable by kind; the Markdown export downloads as is.
  * Read-only; the vessel builds it (record.py).
  */
@@ -61,43 +61,11 @@ const chip = (on: boolean) => ({
   color: 'inherit',
 });
 
-/** Is this plugin set up in this house? Unknown counts as no, so a stranger's
- *  house never shows another daemon's rooms. */
-function useConfigured(routeBase: string): boolean {
-  const [ok, setOk] = useState(false);
-  useEffect(() => {
-    let live = true;
-    fetch(`${routeBase}/configured`, { credentials: 'include' })
-      .then((r) => (r.ok ? r.json() : { configured: false }))
-      .then((b: { configured?: boolean }) => live && setOk(!!b.configured))
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
-  }, [routeBase]);
-  return ok;
-}
-
-export function RecordSidebarSlot(props: { host: unknown; routeBase: string }) {
-  const host = props.host as { openView: (id: string) => void };
-  const configured = useConfigured(props.routeBase);
-  if (!configured) return null;
-  return (
-    <button
-      type="button"
-      className="sidebar-item add-channel"
-      onClick={() => host.openView('record')}
-    >
-      📜 Cass’s record
-    </button>
-  );
-}
-
 function dayOf(at: string): string {
   return at ? at.slice(0, 10) : 'undated';
 }
 
-export function RecordView(props: { routeBase: string; onClose: () => void }) {
+export function RecordView(props: { routeBase: string; onClose: () => void; who?: string }) {
   const { routeBase, onClose } = props;
   const [days, setDays] = useState(30);
   const [record, setRecord] = useState<Record | null>(null);
@@ -148,7 +116,7 @@ export function RecordView(props: { routeBase: string; onClose: () => void }) {
   return (
     <section style={wrap}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>📜 Cass’s record</h2>
+        <h2 style={{ margin: 0 }}>📜 {props.who ? `${props.who}’s record` : 'Record'}</h2>
         <label>
           Last{' '}
           <select value={days} onChange={(e) => setDays(Number(e.target.value))}>

@@ -78,6 +78,8 @@ export interface AuthorView {
   /** Present only for agents and services (never for people). Set by
    *  the server from the actor row; clients can't claim it. */
   kind?: 'agent' | 'service';
+  /** Daemon or helper, alongside `kind` (agents and services only). */
+  memberKind?: 'daemon' | 'helper';
 }
 
 /**

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useMemo } from 'react';
-import type { HouseMember } from '@babelr/shared';
+import { isDaemon, type HouseMember } from '@babelr/shared';
 import type { ViewProps } from '../views/registry';
 import { useT } from '../i18n/I18nProvider';
 import { loadHouse, startIntro, useHouseStore } from './store';
@@ -137,11 +137,13 @@ function MemberPage({
       <div className="house-member-text">
         <h1 className="house-member-name">{nameOf(m)}</h1>
         <p className="house-card-kind">
-          {m.kind === 'person'
+          {m.memberKind === 'person'
             ? t('house.person')
             : m.sponsor
-              ? t('house.livesWith', { name: m.sponsor.displayName ?? m.sponsor.preferredUsername })
-              : t('agents.badgeAgent')}
+              ? t(isDaemon(m) ? 'house.livesWith' : 'house.helps', {
+                  name: m.sponsor.displayName ?? m.sponsor.preferredUsername,
+                })
+              : t(isDaemon(m) ? 'agents.badgeDaemon' : 'agents.badgeHelper')}
         </p>
         {m.summary && <p className="house-member-bio">{m.summary}</p>}
         <Now m={m} />
@@ -161,12 +163,14 @@ function MemberPage({
             </button>
           ))}
           {/* The same doors as her room (plugins register them once). */}
-          <DaemonDoors
-            name={m.preferredUsername}
-            label={nameOf(m)}
-            openView={host.navCtx.openView}
-            className="house-btn"
-          />
+          {isDaemon(m) && (
+            <DaemonDoors
+              name={m.preferredUsername}
+              label={nameOf(m)}
+              openView={host.navCtx.openView}
+              className="house-btn"
+            />
+          )}
         </div>
       </div>
     </section>
@@ -202,11 +206,13 @@ export function HouseView({ host, viewState }: ViewProps) {
     );
   }
 
+  // Daemons get the cards; helpers (agents working on someone's task) a row
+  // of their own, like the people.
+  const daemons = house.agents.filter(isDaemon);
+  const helpers = house.agents.filter((m) => !isDaemon(m));
   const sponsors = [
     ...new Set(
-      house.agents
-        .map((a) => a.sponsor?.displayName ?? a.sponsor?.preferredUsername)
-        .filter(Boolean),
+      daemons.map((a) => a.sponsor?.displayName ?? a.sponsor?.preferredUsername).filter(Boolean),
     ),
   ];
   // In exactly one server (a guest's view), the house goes by that server's
@@ -235,8 +241,8 @@ export function HouseView({ host, viewState }: ViewProps) {
         )}
         <h1 className="house-title">{title}</h1>
         <p className="house-lede">
-          {house.agents.length
-            ? t('house.lede', { daemons: house.agents.length, people: house.people.length })
+          {daemons.length
+            ? t('house.lede', { daemons: daemons.length, people: house.people.length })
             : t('house.ledeEmpty')}
         </p>
         <p className="house-lede house-lede-small">{t('house.whatIsDaemon')}</p>
@@ -261,9 +267,9 @@ export function HouseView({ host, viewState }: ViewProps) {
         )}
       </header>
 
-      {house.agents.length > 0 && (
+      {daemons.length > 0 && (
         <div className="house-cards">
-          {house.agents.map((m, i) => (
+          {daemons.map((m, i) => (
             <MemberCard
               key={m.id}
               m={m}
@@ -273,6 +279,25 @@ export function HouseView({ host, viewState }: ViewProps) {
             />
           ))}
         </div>
+      )}
+
+      {helpers.length > 0 && (
+        <section className="house-people" aria-label={t('house.helpersHere')}>
+          <h2 className="house-section-title">{t('house.helpersHere')}</h2>
+          <ul>
+            {helpers.map((m) => (
+              <li key={m.id}>
+                <button
+                  type="button"
+                  onClick={() => host.navCtx.openView('house', { member: m.preferredUsername })}
+                >
+                  <Face m={m} size="small" />
+                  <span>{nameOf(m)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {house.people.length > 0 && (

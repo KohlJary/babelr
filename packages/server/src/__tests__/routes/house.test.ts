@@ -4,6 +4,7 @@ import { createTestApp, createTestUser, cleanDb } from '../helpers.ts';
 import type Fastify from 'fastify';
 import type { createDb } from '../../db/index.ts';
 import type { FrontDoorView, HouseView } from '@babelr/shared';
+import { isDaemon, isHelper, memberKindOf } from '@babelr/shared';
 
 let app: ReturnType<typeof Fastify>;
 let db: ReturnType<typeof createDb>;
@@ -225,6 +226,7 @@ describe('The front door: cards before sign-in', () => {
       avatarUrl: null,
       summary: 'The one who counts.',
       kind: 'agent',
+      memberKind: 'helper',
       sigil: '⊖',
     });
     expect(f.house).toBeNull();
@@ -271,5 +273,76 @@ describe('The front door: cards before sign-in', () => {
     });
     expect(s.statusCode).toBeLessThan(300);
     expect((await front()).members).toEqual([]);
+  });
+});
+
+describe('Member kind: daemon or helper', () => {
+  it('a new agent is a helper until its sponsor says daemon, and only the sponsor can', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const robo = await agentWithToken(kohl.cookie, 'robo', ['status:write']);
+    let h = await house(kohl.cookie);
+    expect(h.agents[0].memberKind).toBe('helper');
+
+    const bad = await app.inject({
+      method: 'PUT',
+      url: `/agents/${robo.id}/profile`,
+      headers: { cookie: kohl.cookie },
+      payload: { memberKind: 'oracle' },
+    });
+    expect(bad.statusCode).toBe(400);
+
+    const set = await app.inject({
+      method: 'PUT',
+      url: `/agents/${robo.id}/profile`,
+      headers: { cookie: kohl.cookie },
+      payload: { memberKind: 'daemon' },
+    });
+    expect(set.statusCode).toBe(200);
+    expect(JSON.parse(set.body).memberKind).toBe('daemon');
+    h = await house(kohl.cookie);
+    expect(h.agents[0].memberKind).toBe('daemon');
+
+    // Its own token can't change what it is.
+    const self = await app.inject({
+      method: 'PUT',
+      url: `/agents/${robo.id}/profile`,
+      headers: bearer(robo.token),
+      payload: { memberKind: 'helper' },
+    });
+    expect(self.statusCode).toBeGreaterThanOrEqual(400);
+    expect((await house(kohl.cookie)).agents[0].memberKind).toBe('daemon');
+  });
+
+  it('a sponsor can create a daemon outright; people are people', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const res = await app.inject({
+      method: 'POST',
+      url: '/agents',
+      headers: { cookie: kohl.cookie },
+      payload: { username: 'wren', kind: 'agent', memberKind: 'daemon' },
+    });
+    expect(res.statusCode).toBe(201);
+    expect(JSON.parse(res.body).memberKind).toBe('daemon');
+    const bad = await app.inject({
+      method: 'POST',
+      url: '/agents',
+      headers: { cookie: kohl.cookie },
+      payload: { username: 'wren2', kind: 'agent', memberKind: 'person' },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+});
+
+describe('memberKindOf', () => {
+  it('reads older rows the way the house treated them: agents daemons, services helpers', () => {
+    expect(memberKindOf({ kind: 'person', properties: { memberKind: 'daemon' } })).toBe('person');
+    expect(memberKindOf({ kind: 'agent', properties: {} })).toBe('daemon');
+    expect(memberKindOf({ kind: 'agent', properties: null })).toBe('daemon');
+    expect(memberKindOf({ kind: 'service', properties: {} })).toBe('helper');
+    expect(memberKindOf({ kind: 'agent', properties: { memberKind: 'helper' } })).toBe('helper');
+    expect(memberKindOf({ kind: 'service', properties: { memberKind: 'daemon' } })).toBe('daemon');
+    expect(isDaemon({ memberKind: 'daemon' })).toBe(true);
+    expect(isHelper({ memberKind: 'daemon' })).toBe(false);
+    expect(isDaemon(undefined)).toBe(false);
   });
 });

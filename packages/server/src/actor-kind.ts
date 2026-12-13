@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { inArray, type Column } from 'drizzle-orm';
+import { memberKindOf } from '@babelr/shared';
 
 /**
  * Actor kinds. A person is a human; an agent is software acting as
@@ -34,6 +35,14 @@ export function actorLikeType(column: Column) {
 /** AS2 type stored for a local actor of the given kind. */
 export function as2TypeForKind(kind: ActorKind): 'Person' | 'Service' {
   return kind === 'service' ? 'Service' : 'Person';
+}
+
+/** Daemon or helper, for an agent or service row (see @babelr/shared member-kind). */
+export function sponsoredMemberKind(actor: {
+  kind: string | null | undefined;
+  properties?: unknown;
+}): 'daemon' | 'helper' {
+  return memberKindOf(actor) === 'daemon' ? 'daemon' : 'helper';
 }
 
 export function isSponsoredKind(kind: string | null | undefined): boolean {

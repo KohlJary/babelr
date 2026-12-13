@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { PluginClientApi, PluginManifest } from '@babelr/plugin-sdk';
 
-/** Client-only entry for Cass's room (kept apart from manifest.ts so the
- *  server's tsc never traces into JSX). */
 /** Browser-safe manifest: manifest.ts reads its config with node:fs, so
  *  the client takes this one instead (as blinds does). */
 export const clientManifest: PluginManifest = {
@@ -17,7 +15,7 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
   const { RoomView } = await import('./client.js');
   const routeBase = api.routeBase;
 
-  // Each daemon's room lives under /d/<name> (Cass's at the old paths too).
+  // Each daemon's room lives under /d/<name> (the top daemon's at the old paths too).
   const base = (name: string) => `${routeBase}/d/${encodeURIComponent(name)}`;
 
   api.registerView({
@@ -26,16 +24,12 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
     isAvailable: () => false, // opened from a daemon's door
     render: (props: unknown) => {
       const p = props as { host: { closeView: () => void }; viewState?: Record<string, unknown> };
-      const name = typeof p.viewState?.daemon === 'string' ? p.viewState.daemon : 'cass';
-      const who =
-        typeof p.viewState?.label === 'string'
-          ? p.viewState.label
-          : name === 'cass'
-            ? 'Cass'
-            : name;
+      // No daemon named: the old paths, which the server sends to its top daemon.
+      const name = typeof p.viewState?.daemon === 'string' ? p.viewState.daemon : null;
+      const who = typeof p.viewState?.label === 'string' ? p.viewState.label : (name ?? undefined);
       return createElement(RoomView as never, {
-        key: name,
-        routeBase: base(name),
+        key: name ?? '',
+        routeBase: name ? base(name) : routeBase,
         who,
         onClose: p.host.closeView,
       });
@@ -62,8 +56,8 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
         daemon?: { name: string; label?: string };
         host: { openView: (id: string, state?: Record<string, unknown>) => void };
       };
-      const name = p.daemon?.name ?? 'cass';
-      p.host.openView('room', { daemon: name, label: p.daemon?.label ?? name });
+      if (!p.daemon) return;
+      p.host.openView('room', { daemon: p.daemon.name, label: p.daemon.label ?? p.daemon.name });
     },
   });
 }

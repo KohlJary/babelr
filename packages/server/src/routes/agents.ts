@@ -12,7 +12,7 @@ import { serverAgentGrants } from '../db/schema/server-agent-grants.ts';
 import { checkChannelAccess } from '../serializers.ts';
 import { hasPermission } from '../permissions.ts';
 import { PERMISSIONS } from '@babelr/shared';
-import { as2TypeForKind, isSponsoredKind } from '../actor-kind.ts';
+import { as2TypeForKind, isSponsoredKind, sponsoredMemberKind } from '../actor-kind.ts';
 import { isValidScope } from '../agent-scopes.ts';
 import { defaultDmPolicy, isDmPolicy } from '../dm-consent.ts';
 import { dmAllowlist } from '../db/schema/dm-consent.ts';
@@ -128,6 +128,7 @@ export default async function agentRoutes(fastify: FastifyInstance) {
       avatarUrl: ((a.properties as Record<string, unknown> | null)?.avatarUrl as string) ?? null,
       sigil: ((a.properties as Record<string, unknown> | null)?.sigil as string) ?? null,
       kind: a.kind as 'agent' | 'service',
+      memberKind: sponsoredMemberKind(a),
       sponsorId: a.sponsorId!,
       suspendedAt: a.suspendedAt?.toISOString() ?? null,
       createdAt: a.createdAt.toISOString(),
@@ -248,6 +249,7 @@ export default async function agentRoutes(fastify: FastifyInstance) {
       username,
       displayName,
       kind,
+      memberKind,
       dmPolicy,
       dmAllowlist: allowIds,
     } = request.body ?? ({} as CreateAgentInput);
@@ -258,6 +260,9 @@ export default async function agentRoutes(fastify: FastifyInstance) {
     }
     if (kind !== 'agent' && kind !== 'service') {
       return reply.status(400).send({ error: "kind must be 'agent' or 'service'" });
+    }
+    if (memberKind !== undefined && memberKind !== 'daemon' && memberKind !== 'helper') {
+      return reply.status(400).send({ error: "memberKind must be 'daemon' or 'helper'" });
     }
     // DMs: 'members_of_shared_servers' unless the sponsor sets a different starting
     // policy here. After this the policy is the agent's own (its token
@@ -311,6 +316,8 @@ export default async function agentRoutes(fastify: FastifyInstance) {
         followersUri: `${baseUri}/followers`,
         followingUri: `${baseUri}/following`,
         local: true,
+        // A new agent is a helper unless its sponsor says it's a daemon.
+        properties: { memberKind: memberKind ?? 'helper' },
         dmPolicy: dmPolicy ?? defaultDmPolicy(kind),
         ...(dmPolicy !== undefined ? { dmPolicySetBy: me.id, dmPolicySetAt: new Date() } : {}),
       })
@@ -324,6 +331,7 @@ export default async function agentRoutes(fastify: FastifyInstance) {
 
     await audit(me, agent, 'agent.create', `Created ${kind} @${username}`, {
       kind,
+      memberKind: memberKind ?? 'helper',
       dmPolicy: agent.dmPolicy,
       dmPolicySetBy: dmPolicy !== undefined ? 'sponsor' : 'default',
       dmAllowlist: allowActors.map((a) => a.id),
@@ -473,12 +481,18 @@ export default async function agentRoutes(fastify: FastifyInstance) {
   // session, and it lands in the audit log.
   fastify.put<{
     Params: { agentId: string };
-    Body: { displayName?: unknown; summary?: unknown; avatarUrl?: unknown; sigil?: unknown };
+    Body: {
+      displayName?: unknown;
+      summary?: unknown;
+      avatarUrl?: unknown;
+      sigil?: unknown;
+      memberKind?: unknown;
+    };
   }>('/agents/:agentId/profile', async (request, reply) => {
     const ctx = await loadAgent(request, reply, true);
     if (!ctx) return reply;
     const { me, agent } = ctx;
-    const { displayName, summary, avatarUrl, sigil } = request.body ?? {};
+    const { displayName, summary, avatarUrl, sigil, memberKind } = request.body ?? {};
     const text = (v: unknown, max: number) =>
       v === undefined || (typeof v === 'string' && v.length <= max);
     if (
@@ -519,6 +533,15 @@ export default async function agentRoutes(fastify: FastifyInstance) {
       nextProps.sigil = (sigil as string).trim() || null;
       updates.properties = nextProps;
       changed.push('sigil');
+    }
+    // Daemon or helper: what it is in the house, the sponsor's call.
+    if (memberKind !== undefined) {
+      if (memberKind !== 'daemon' && memberKind !== 'helper') {
+        return reply.status(400).send({ error: "memberKind must be 'daemon' or 'helper'" });
+      }
+      nextProps.memberKind = memberKind;
+      updates.properties = nextProps;
+      changed.push('memberKind');
     }
     if (!changed.length) return toAgentView(agent);
     await db.update(actors).set(updates).where(eq(actors.id, agent.id));
