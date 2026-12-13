@@ -50,6 +50,10 @@ interface ChannelSidebarProps {
   onJoinVoice?: (channelId: string) => void;
   activeVoiceChannelId?: string | null;
   onLeaveServer?: () => void;
+  /** Daemons who are members of this server (server mode). */
+  serverDaemons?: Array<{ id: string; preferredUsername: string; displayName: string | null }>;
+  /** Open the Tools gallery (every tool, described). */
+  onOpenTools?: () => void;
 }
 
 export function ChannelSidebar({
@@ -82,6 +86,8 @@ export function ChannelSidebar({
   viewEntries,
   onOpenView,
   pluginSlots,
+  serverDaemons,
+  onOpenTools,
   onJoinVoice,
   activeVoiceChannelId,
   onLeaveServer,
@@ -90,6 +96,30 @@ export function ChannelSidebar({
   // Hooks stay above the DM-mode early return: switching from DMs to a
   // server must not change the number of hooks this component calls.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  // The sidebar is grouped: Daemons, Channels (in a server), Tools, Admin.
+  // Tools holds every view and plugin panel that fits here, with a link to
+  // the gallery that says what each one is.
+  const label = (text: string) => <div className="sidebar-section-label">{text}</div>;
+  const renderView = (v: NonNullable<ChannelSidebarProps['viewEntries']>[number]) => (
+    <button key={v.id} className="sidebar-item add-channel" onClick={() => onOpenView?.(v.id)}>
+      {v.icon && <span className="sidebar-view-icon">{v.icon}</span>}
+      {v.label}
+    </button>
+  );
+  const toolsSection = (views: NonNullable<ChannelSidebarProps['viewEntries']>) => (
+    <div className="sidebar-group sidebar-tools">
+      <div className="sidebar-section-label sidebar-section-row">
+        <span>{t('channelSidebar.tools')}</span>
+        {onOpenTools && (
+          <button type="button" className="sidebar-section-link" onClick={onOpenTools}>
+            {t('channelSidebar.allTools')}
+          </button>
+        )}
+      </div>
+      {views.map(renderView)}
+      {pluginSlots}
+    </div>
+  );
   if (mode === 'dms') {
     // Agents (daemons, builders) first: talking with them is half of what Babelr is for.
     // `kind` is stamped by the server from the actor row, so it can't be claimed.
@@ -194,21 +224,6 @@ export function ChannelSidebar({
               {t('channelSidebar.friends')}
             </button>
           )}
-          {(viewEntries ?? []).some((v) => v.everywhere) && (
-            <div className="sidebar-section-label">{t('channelSidebar.house')}</div>
-          )}
-          {viewEntries
-            ?.filter((v) => v.everywhere)
-            .map((v) => (
-              <button
-                key={v.id}
-                className="sidebar-item add-channel"
-                onClick={() => onOpenView?.(v.id)}
-              >
-                {v.icon && <span className="sidebar-view-icon">{v.icon}</span>}
-                {v.label}
-              </button>
-            ))}
           {conversations.length === 0 && !houseAgents?.length && (
             <div className="sidebar-empty">{t('channelSidebar.noConversations')}</div>
           )}
@@ -222,6 +237,7 @@ export function ChannelSidebar({
           )}
           {houseHelpers.map(renderMember)}
           {otherHelperDMs.map(renderDM)}
+          {toolsSection((viewEntries ?? []).filter((v) => v.everywhere))}
           {peopleDMs.length > 0 && (
             <div className="sidebar-section-label">{t('channelSidebar.people')}</div>
           )}
@@ -308,51 +324,55 @@ export function ChannelSidebar({
         {serverTagline && <span className="sidebar-header-tagline">{serverTagline}</span>}
       </div>
       <div className="sidebar-list">
-        {Array.from(categorized.entries()).map(([cat, chs]) => (
-          <div key={cat} className="channel-category">
-            <button className="category-header" onClick={() => toggleCategory(cat)}>
-              <span className="category-arrow">{collapsed.has(cat) ? '\u25B6' : '\u25BC'}</span>
-              <span className="category-name">{cat}</span>
-            </button>
-            {!collapsed.has(cat) && chs.map(renderChannel)}
+        {serverDaemons && serverDaemons.length > 0 && (
+          <div className="sidebar-group sidebar-daemons">
+            {label(t('channelSidebar.daemons'))}
+            {serverDaemons.map((d) => (
+              <button key={d.id} className="sidebar-item" onClick={() => onTalkTo?.(d.id)}>
+                <span className="sidebar-item-name">{d.displayName ?? d.preferredUsername}</span>
+              </button>
+            ))}
           </div>
-        ))}
-        {uncategorized.map(renderChannel)}
-        <button className="sidebar-item add-channel" onClick={onCreateChannel}>
-          {t('channelSidebar.createChannel')}
-        </button>
-        <button className="sidebar-item add-channel" onClick={onShowMembers}>
-          {t('channelSidebar.members')}
-        </button>
-        <button className="sidebar-item add-channel" onClick={onShowGlossary}>
-          {t('channelSidebar.glossary')}
-        </button>
-        {selectedChannelIsPrivate && onInviteToChannel && (
-          <button className="sidebar-item add-channel" onClick={onInviteToChannel}>
-            {t('channelSidebar.inviteToChannel')}
-          </button>
         )}
-        {viewEntries?.map((v) => (
-          <button
-            key={v.id}
-            className="sidebar-item add-channel"
-            onClick={() => onOpenView?.(v.id)}
-          >
-            {v.icon && <span className="sidebar-view-icon">{v.icon}</span>}
-            {v.label}
+        <div className="sidebar-group sidebar-channels">
+          {label(t('channelSidebar.channels'))}
+          {Array.from(categorized.entries()).map(([cat, chs]) => (
+            <div key={cat} className="channel-category">
+              <button className="category-header" onClick={() => toggleCategory(cat)}>
+                <span className="category-arrow">{collapsed.has(cat) ? '\u25B6' : '\u25BC'}</span>
+                <span className="category-name">{cat}</span>
+              </button>
+              {!collapsed.has(cat) && chs.map(renderChannel)}
+            </div>
+          ))}
+          {uncategorized.map(renderChannel)}
+          <button className="sidebar-item add-channel" onClick={onCreateChannel}>
+            {t('channelSidebar.createChannel')}
           </button>
-        ))}
-        {pluginSlots}
+          {selectedChannelIsPrivate && onInviteToChannel && (
+            <button className="sidebar-item add-channel" onClick={onInviteToChannel}>
+              {t('channelSidebar.inviteToChannel')}
+            </button>
+          )}
+          <button className="sidebar-item add-channel" onClick={onShowMembers}>
+            {t('channelSidebar.members')}
+          </button>
+          <button className="sidebar-item add-channel" onClick={onShowGlossary}>
+            {t('channelSidebar.glossary')}
+          </button>
+        </div>
+        {toolsSection(viewEntries ?? [])}
         {onShowServerSettings && (
-          <button className="sidebar-item add-channel" onClick={onShowServerSettings}>
-            {t('channelSidebar.serverSettings')}
-          </button>
+          <div className="sidebar-group sidebar-admin">
+            {label(t('channelSidebar.admin'))}
+            <button className="sidebar-item add-channel" onClick={onShowServerSettings}>
+              {t('channelSidebar.serverSettings')}
+            </button>
+          </div>
         )}
-        {/* Audit log is now a tab within server settings — no standalone button. */}
         {onLeaveServer && (
           <button
-            className="sidebar-item add-channel"
-            style={{ color: '#ef4444' }}
+            className="sidebar-item add-channel sidebar-leave"
             onClick={() => {
               if (window.confirm(t('channelSidebar.leaveConfirm'))) {
                 onLeaveServer();

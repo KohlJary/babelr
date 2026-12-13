@@ -21,6 +21,8 @@ interface SettingsPanelProps {
   actor: ActorProfile;
   onClose: () => void;
   onActorUpdate?: (actor: ActorProfile) => void;
+  /** Open on this tab (a link: /v/settings#tab=tools). */
+  initialTab?: string;
 }
 
 function AvatarDisplay({ actor }: { actor: ActorProfile }) {
@@ -456,10 +458,11 @@ function AccountTab({
   );
 }
 
-export function SettingsPanel({ actor, onClose, onActorUpdate }: SettingsPanelProps) {
+export function SettingsPanel({ actor, onClose, onActorUpdate, initialTab }: SettingsPanelProps) {
   const t = useT();
   const { settings, updateSettings } = useTranslationSettings();
 
+  const [tab, setTab] = useState(initialTab ?? 'profile');
   const tabs = [
     { id: 'profile', label: t('settings.tabProfile') },
     { id: 'translation', label: t('settings.tabTranslation') },
@@ -473,6 +476,8 @@ export function SettingsPanel({ actor, onClose, onActorUpdate }: SettingsPanelPr
     <TabbedView
       title={t('settings.title')}
       tabs={tabs}
+      activeTab={tab}
+      onTabChange={setTab}
       onClose={onClose}
       renderContent={(tabId) => {
         switch (tabId) {

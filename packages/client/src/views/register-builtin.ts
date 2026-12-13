@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { ToolsView } from './ToolsView';
 import { createElement, useEffect, useState } from 'react';
 import { registerView, type ViewProps } from './registry';
 import { HouseView } from '../house/HouseView';
@@ -149,11 +150,14 @@ function ChannelSettingsView({ host, viewState }: ViewProps) {
   });
 }
 
-function SettingsView({ host }: ViewProps) {
+function SettingsView({ host, viewState }: ViewProps) {
+  const tab = typeof viewState.tab === 'string' ? viewState.tab : undefined;
   return createElement(SettingsPanel, {
+    key: tab ?? 'settings',
     actor: host.actor,
     onClose: host.closeView,
     onActorUpdate: host.onActorUpdate,
+    initialTab: tab,
   });
 }
 
@@ -189,6 +193,16 @@ export function registerBuiltinViews(): void {
     icon: '📁',
     isAvailable: (host) => host.selectedServer !== null,
     View: FilesView,
+  });
+
+  // Every tool, described, with a way in (the sidebar's "All tools").
+  registerView({
+    id: 'tools',
+    label: 'Tools',
+    icon: '🧰',
+    isAvailable: () => false,
+    everywhere: true,
+    View: ToolsView,
   });
 
   registerView({

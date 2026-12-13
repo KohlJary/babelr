@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { PluginCatalogEntry } from '@babelr/shared';
 import { registeredPlugins } from './registered';
+import { notifyViewsChanged } from '../session';
 
 /**
  * What each plugin puts on screen, recorded as its setupClient registers
@@ -25,6 +26,8 @@ export function recordSlot(pluginId: string, slot: PluginSlot): void {
   if (!list.some((s) => s.kind === slot.kind && s.id === slot.id)) list.push(slot);
   slots.set(pluginId, list);
   owners.set(`${slot.kind}:${slot.id}`, pluginId);
+  // Some plugins finish setting up after the first render: redraw what lists them.
+  notifyViewsChanged();
 }
 
 /** The plugin that registered this view, panel, embed or section (none: built in). */

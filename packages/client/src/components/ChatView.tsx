@@ -760,12 +760,15 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             onOpenView={openView}
             onJoinVoice={joinVoice}
             activeVoiceChannelId={voice.state.channelId}
+            serverDaemons={dmMode ? [] : members.filter((m) => isDaemon(m) && m.id !== actor.id)}
+            onOpenTools={() => openView('tools')}
             pluginSlots={(() => {
+              // In DMs too: a plugin's panel shows wherever its isAvailable says.
               const sidebarHost: SidebarSlotHostContext = {
                 actor,
-                selectedServerId: selectedServer?.id ?? null,
-                selectedServerName: selectedServer?.name ?? null,
-                channels,
+                selectedServerId: dmMode ? null : (selectedServer?.id ?? null),
+                selectedServerName: dmMode ? null : (selectedServer?.name ?? null),
+                channels: dmMode ? [] : channels,
                 routeBase: '/api',
                 openView,
               };

@@ -18,7 +18,7 @@ import './tools.css';
  * server's (off hides it for everyone there; only MANAGE_SERVER changes it).
  */
 
-function SlotList({ slots }: { slots: PluginSlot[] }) {
+export function SlotList({ slots }: { slots: PluginSlot[] }) {
   const t = useT();
   if (slots.length === 0) return <p className="tools-adds">{t('tools.addsNothing')}</p>;
   const by = (kind: PluginSlot['kind']) => slots.filter((s) => s.kind === kind);
