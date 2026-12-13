@@ -1,18 +1,10 @@
 // SPDX-License-Identifier: MIT
-import {
-  createElement,
-  useEffect,
-  useMemo,
-  useState,
-  type CSSProperties,
-  type ReactNode,
-} from 'react';
+import { createElement, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { HouseMember } from '@babelr/shared';
 import { useResizableWidth } from '../hooks/useResizableWidth';
 import { usePluginSettings } from '../plugins/plugin-settings';
 import {
-  listDaemonSections,
-  onDaemonSectionsChange,
+  useDaemonDoors,
   type DaemonSectionDefinition,
   type DaemonSectionProps,
 } from '../plugins/daemon-registry';
@@ -65,35 +57,13 @@ export function useRoomOpen(name: string | null): [boolean, () => void] {
   return [open, toggle];
 }
 
-export function useSections(daemon: string): DaemonSectionDefinition[] {
+export function useSections(
+  daemon: string,
+  place?: DaemonSectionDefinition['place'],
+): DaemonSectionDefinition[] {
   // Sections from plugins you turned off for yourself aren't shown.
   const { mineOff } = usePluginSettings();
-  const [registered, setAll] = useState(listDaemonSections);
-  const all = useMemo(
-    () => registered.filter((s) => !mineOff.has(s.pluginId)),
-    [registered, mineOff],
-  );
-  const [ok, setOk] = useState<Set<string>>(new Set());
-  useEffect(() => onDaemonSectionsChange(() => setAll(listDaemonSections())), []);
-  useEffect(() => {
-    let live = true;
-    setOk(new Set());
-    void Promise.all(
-      all.map(async (s) => {
-        try {
-          return (await (s.isAvailable?.({ name: daemon }) ?? true))
-            ? `${s.pluginId}:${s.id}`
-            : null;
-        } catch {
-          return null;
-        }
-      }),
-    ).then((keys) => live && setOk(new Set(keys.filter((k): k is string => !!k))));
-    return () => {
-      live = false;
-    };
-  }, [all, daemon]);
-  return all.filter((s) => ok.has(`${s.pluginId}:${s.id}`));
+  return useDaemonDoors(daemon, mineOff, place);
 }
 
 function ago(at: string): string {
@@ -217,7 +187,7 @@ export function DaemonDoors({
   openView: (id: string, state?: Record<string, unknown>) => void;
   className?: string;
 }) {
-  const doors = useSections(name).filter((s) => s.place === 'door');
+  const doors = useSections(name, 'door');
   return (
     <>
       {doors.map((d) => (

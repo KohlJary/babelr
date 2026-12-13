@@ -9,7 +9,11 @@ import type {
 import { registerEmbed, type EmbedDefinition } from '../embeds/registry';
 import { registerView, type ViewDefinition } from '../views/registry';
 import { registerSidebarSlot, type SidebarSlotDefinition } from './sidebar-registry';
-import { registerDaemonSection, type DaemonSectionDefinition } from './daemon-registry';
+import {
+  registerDaemonSection,
+  daemonAvailabilityChanged,
+  type DaemonSectionDefinition,
+} from './daemon-registry';
 import { registeredPlugins } from './registered';
 import { recordSlot } from './catalog';
 import { isSignedIn, onSessionChange, notifyViewsChanged } from '../session';
@@ -99,7 +103,11 @@ export async function initPlugins(): Promise<void> {
       routeBase: `/api/plugins/${manifest.id}`,
       dm: pluginDM,
       session: { isSignedIn, onChange: onSessionChange },
-      availabilityChanged: notifyViewsChanged,
+      // Views, panels and this plugin's doors all ask again.
+      availabilityChanged: () => {
+        daemonAvailabilityChanged(manifest.id);
+        notifyViewsChanged();
+      },
     };
     try {
       await setup(api);

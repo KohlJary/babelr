@@ -5,7 +5,6 @@ import { isDaemon, type HouseMember } from '@babelr/shared';
 import type { ViewProps } from '../views/registry';
 import { useT } from '../i18n/I18nProvider';
 import { loadHouse, startIntro, useHouseStore } from './store';
-import { doorsFor } from './doors';
 import { DaemonDoors } from '../components/DaemonRoom';
 import './house.css';
 
@@ -170,7 +169,6 @@ function MemberPage({
   host: ViewProps['host'];
 }) {
   const t = useT();
-  const doors = doorsFor(m, host);
   return (
     <section
       className="house-member"
@@ -205,12 +203,7 @@ function MemberPage({
           ) : (
             <Meet m={m} />
           )}
-          {doors.map((d) => (
-            <button key={d.id} type="button" className="house-btn" onClick={() => d.open(m, host)}>
-              {d.label}
-            </button>
-          ))}
-          {/* The same doors as her room (plugins register them once). */}
+          {/* The same doors as her room: one registry (plugins/daemon-registry). */}
           {isDaemon(m) && (
             <DaemonDoors
               name={m.preferredUsername}
