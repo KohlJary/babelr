@@ -47,6 +47,7 @@ import { usePresence } from '../hooks/usePresence';
 import { useReactions } from '../hooks/useReactions';
 import { useAgentStatus } from '../hooks/useAgentStatus';
 import { useShellState } from '../shell/shellState';
+import { parseRoute, pathFor, routeForShell, type Route } from '../shell/routes';
 import { useVoiceJoin } from '../hooks/useVoiceJoin';
 import { usePins } from '../hooks/usePins';
 import { useDmPreviews } from '../hooks/useDmPreviews';
@@ -105,13 +106,11 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     setShowChannelInvite,
     setNotice,
   } = shellActions;
-  // Set while an /invite/ link is being handled, so the house home doesn't
-  // take over the landing from the server that was just joined.
-  const inviteLanding = useRef(/^\/invite\/\w+$/.test(window.location.pathname));
-  // A /deck/<slug> link: the deck is where they meant to land.
-  const deckLink = useRef(
-    window.location.pathname.match(/^\/deck\/([a-z0-9][a-z0-9-]{0,63})(?:\/(\d{1,3}))?\/?$/),
-  );
+  // The link the app was opened with (shell/routes.ts): a daemon's page, a
+  // DM, a view, a deck or an invite. Anything but home chooses the landing,
+  // so neither the house nor a welcome takes the screen from it.
+  const initialRoute = useRef<Route>(parseRoute(window.location.pathname, window.location.hash));
+  const linked = initialRoute.current.kind !== 'home';
   // A plugin's isAvailable answer changed (e.g. Review has something
   // waiting): redraw the view list now, not on some later render.
   const [, bumpViews] = useReducer((n: number) => n + 1, 0);
@@ -132,7 +131,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     // Everyone lands on the house, daemons or not (an empty house says what
     // to do next), unless a link or a welcome already chose the landing.
     const land = () => {
-      if (inviteLanding.current || deckLink.current || landedOnMessages.current) return;
+      if (linked || landedOnMessages.current) return;
       landHouse(); // only onto an empty screen
     };
     void loadHouse().then(land, land);
@@ -202,7 +201,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
   useEffect(() => {
     if (landingChecked.current || !arrivalsSettled || dmsLoading) return;
     landingChecked.current = true;
-    if (deckLink.current) return;
+    if (linked) return;
     const fresh = conversations.filter((c) => c.welcome && (c.unread || !c.lastMessage));
     if (fresh.length === 0) return;
     landedOnMessages.current = true;
@@ -363,31 +362,6 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     return () => clearTimeout(id);
   }, [notice]);
 
-  // Handle invite links (/invite/:code)
-  useEffect(() => {
-    const path = window.location.pathname;
-    const match = path.match(/^\/invite\/(\w+)$/);
-    if (match) {
-      const code = match[1];
-      window.history.replaceState(null, '', '/');
-      api
-        .joinViaInvite(code)
-        .then(async (res) => {
-          if (!res.ok) throw new Error('invite failed');
-          // Land on the server that was just joined, without a reload.
-          await refreshServers(res.server.id);
-          setDmMode(false);
-          setActiveViewId(null);
-          setViewState({});
-          setNotice({ kind: 'ok', text: t('invite.joined', { name: res.server.name }) });
-        })
-        .catch(() => {
-          setNotice({ kind: 'error', text: t('invite.invalid') });
-        });
-    }
-    // Runs once on mount: the invite is in the URL the app was opened with.
-  }, []);
-
   // A plugin opening one of its views from outside the view (an embed
   // card: [[deck:slug#3]] opens the deck at slide 3).
   useEffect(() => {
@@ -401,15 +375,109 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     return () => window.removeEventListener('babelr:open-view', onOpen);
   }, []);
 
-  // Deck links (/deck/:slug, /deck/:slug/:n) open the deck at that slide.
-  // The deck plugin checks who may see it; the link itself grants nothing.
+  // Links (shell/routes.ts). The route the app opened on is applied once;
+  // after that the address bar follows the shell, and Back/Forward walk it.
+  // A link only says where to look: the House, the DM, the view or the
+  // invite each check who may see or use it.
+  const pendingDM = useRef<string | null>(null);
+  const routed = useRef(false);
+  const replaceNext = useRef(true); // the landing replaces the entry it landed on
+  const shellPath = useRef<string | null>(null); // where the shell is, as a path
+  const applyRoute = (route: Route) => {
+    switch (route.kind) {
+      case 'home':
+        closeView();
+        setDmMode(false);
+        return;
+      case 'house':
+        openView('house');
+        return;
+      case 'member':
+        openView('house', { member: route.username });
+        return;
+      case 'dm':
+        setDmMode(true);
+        closeView();
+        setDrawerClosed(true);
+        pendingDM.current = route.dmId;
+        selectDM(route.dmId);
+        return;
+      case 'deck':
+        openView('deck', { slug: route.slug, n: route.n });
+        return;
+      case 'view': {
+        if (getView(route.id)) {
+          openView(route.id, route.state);
+          return;
+        }
+        // A plugin's view may not be registered yet: the house meanwhile,
+        // then the view if it turns up.
+        landHouse();
+        const onViews = () => {
+          if (!getView(route.id)) return;
+          window.removeEventListener(VIEWS_CHANGED_EVENT, onViews);
+          openView(route.id, route.state);
+        };
+        window.addEventListener(VIEWS_CHANGED_EVENT, onViews);
+        setTimeout(() => window.removeEventListener(VIEWS_CHANGED_EVENT, onViews), 10_000);
+        return;
+      }
+      case 'invite':
+        window.history.replaceState(null, '', '/');
+        api
+          .joinViaInvite(route.code)
+          .then(async (res) => {
+            if (!res.ok) throw new Error('invite failed');
+            // Land on the server that was just joined, without a reload.
+            await refreshServers(res.server.id);
+            setDmMode(false);
+            setActiveViewId(null);
+            setViewState({});
+            setNotice({ kind: 'ok', text: t('invite.joined', { name: res.server.name }) });
+          })
+          .catch(() => {
+            setNotice({ kind: 'error', text: t('invite.invalid') });
+          });
+        return;
+    }
+  };
   useEffect(() => {
-    const m = deckLink.current;
-    if (!m) return;
-    window.history.replaceState(null, '', '/');
-    openView('deck', { slug: m[1], n: m[2] ? Number(m[2]) : 1 });
+    if (linked) applyRoute(initialRoute.current);
+    routed.current = true;
+    const onPop = () => {
+      replaceNext.current = false;
+      const route = parseRoute(window.location.pathname, window.location.hash);
+      // A phone sheet's own history entry (useSheetBack) pops back to the
+      // same place: nothing to change.
+      if (pathFor(route) === shellPath.current) return;
+      applyRoute(route);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
     // Runs once on mount: the link is the URL the app was opened with.
   }, []);
+  // A linked DM is selected before the list loads; once it has, a DM that
+  // isn't yours (or is gone) says so and goes home.
+  useEffect(() => {
+    const id = pendingDM.current;
+    if (!id || dmsLoading) return;
+    pendingDM.current = null;
+    if (!conversations.some((c) => c.id === id)) {
+      setNotice({ kind: 'error', text: t('route.dmMissing') });
+      landHouse();
+    }
+  }, [dmsLoading, conversations]);
+  const selectedDMId = selectedDM?.id ?? null;
+  useEffect(() => {
+    if (!routed.current || pendingDM.current) return;
+    const path = pathFor(routeForShell({ dmMode, activeViewId, viewState, selectedDMId }));
+    shellPath.current = path;
+    const here = window.location.pathname + window.location.hash;
+    if (path === here) return;
+    if (replaceNext.current) window.history.replaceState(null, '', path);
+    else window.history.pushState(null, '', path);
+    replaceNext.current = false;
+  }, [dmMode, activeViewId, viewState, selectedDMId]);
 
   // Initialize preferredLanguage from actor profile
   useEffect(() => {

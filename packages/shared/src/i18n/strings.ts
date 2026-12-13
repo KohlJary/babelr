@@ -857,6 +857,7 @@ export const UI_STRINGS = {
   // Invite links
   'invite.joined': 'You joined {name}.',
   'invite.invalid': 'That invite link is invalid or has expired.',
+  'route.dmMissing': "That conversation isn't one of yours, or it's gone.",
 
   // Email verification
   'verification.banner': "Your email address isn't verified yet. Check your inbox for the link.",
