@@ -25,6 +25,8 @@ import type {
   ArrivalConsentView,
   DmPolicy,
   BlockView,
+  PluginCatalog,
+  ServerPluginSettings,
 } from '@babelr/shared';
 
 const API_BASE =
@@ -1229,5 +1231,32 @@ export async function addServerAgent(serverId: string, agentId: string): Promise
   await apiFetch(`/servers/${serverId}/agents`, {
     method: 'POST',
     body: JSON.stringify({ agentId }),
+  });
+}
+
+// The plugin catalog, and which plugins are on for you and in a server.
+export async function getPluginCatalog(): Promise<PluginCatalog> {
+  return apiFetch('/plugin-catalog');
+}
+
+export async function setMyPlugin(pluginId: string, enabled: boolean): Promise<void> {
+  await apiFetch(`/me/plugins/${encodeURIComponent(pluginId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export async function getServerPlugins(serverId: string): Promise<ServerPluginSettings> {
+  return apiFetch(`/servers/${serverId}/plugins`);
+}
+
+export async function setServerPlugin(
+  serverId: string,
+  pluginId: string,
+  enabled: boolean,
+): Promise<void> {
+  await apiFetch(`/servers/${serverId}/plugins/${encodeURIComponent(pluginId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ enabled }),
   });
 }

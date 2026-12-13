@@ -169,7 +169,7 @@ async function serverFollowersUri(fastify: FastifyInstance, serverId: string) {
   return server?.followersUri ?? null;
 }
 
-async function isServerMember(
+export async function isServerMember(
   fastify: FastifyInstance,
   actor: { uri: string },
   serverId: string,

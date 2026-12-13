@@ -11,6 +11,7 @@ import { registerView, type ViewDefinition } from '../views/registry';
 import { registerSidebarSlot, type SidebarSlotDefinition } from './sidebar-registry';
 import { registerDaemonSection, type DaemonSectionDefinition } from './daemon-registry';
 import { registeredPlugins } from './registered';
+import { recordSlot } from './catalog';
 import { isSignedIn, onSessionChange, notifyViewsChanged } from '../session';
 
 /**
@@ -34,6 +35,7 @@ export async function initPlugins(): Promise<void> {
     if (!setup) continue;
     const api: PluginClientApi = {
       registerEmbed: (def: ClientEmbedDefinition) => {
+        recordSlot(manifest.id, { kind: 'embed', id: def.kind, label: def.label });
         // The SDK's loose types (props: unknown) -> unknown map 1:1 to
         // component functions that return ReactNode. Cast to the
         // client's strict ComponentType shape — shapes are compatible,
@@ -48,6 +50,7 @@ export async function initPlugins(): Promise<void> {
         });
       },
       registerView: (def: ClientViewDefinition) => {
+        recordSlot(manifest.id, { kind: 'view', id: def.id, label: def.label });
         registerView({
           id: def.id,
           label: def.label,
@@ -58,6 +61,7 @@ export async function initPlugins(): Promise<void> {
         });
       },
       registerSidebarSlot: (def: ClientSidebarSlotDefinition) => {
+        recordSlot(manifest.id, { kind: 'panel', id: def.id, label: def.id });
         // Wrap the plugin's Component so the sidebar host context it
         // receives has THIS plugin's routeBase, not the generic one
         // ChatView passes. Each plugin registers its own slot with its
@@ -78,6 +82,7 @@ export async function initPlugins(): Promise<void> {
         });
       },
       registerDaemonSection: (def) => {
+        recordSlot(manifest.id, { kind: 'daemon-section', id: def.id, label: def.label });
         registerDaemonSection({
           id: def.id,
           pluginId: manifest.id,

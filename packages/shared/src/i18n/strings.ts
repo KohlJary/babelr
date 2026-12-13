@@ -740,6 +740,19 @@ export const UI_STRINGS = {
 
   // DM consent: who can message me, requests, leave, block
   'settings.tabMessages': 'Messages',
+  'tools.title': 'Tools',
+  'tools.tab': 'Tools',
+  'tools.mineHint':
+    "The tools installed here. Turn one off and its views and panels go away for you, everywhere; its embeds in other people's messages still show. Nothing is deleted.",
+  'tools.serverHint':
+    'Turn a tool off and its views and panels go away for everyone in this server. Nothing is deleted, and anyone can still turn a tool off for themselves.',
+  'tools.serverReadOnly': "The tools on in this server. The server's admins choose these.",
+  'tools.addsViews': 'Views: {names}',
+  'tools.addsPanel': 'A sidebar panel',
+  'tools.addsEmbeds': 'Embeds: {kinds}',
+  'tools.addsRoom': "In a daemon's room: {names}",
+  'tools.addsNothing': 'Nothing on screen yet.',
+  'tools.saveFailed': "That didn't save. Try again.",
   'dmConsent.title': 'Who can message me',
   'dmConsent.hint':
     'Message requests from people outside this wait until you accept them. Blocking someone stops their messages, requests and mentions.',

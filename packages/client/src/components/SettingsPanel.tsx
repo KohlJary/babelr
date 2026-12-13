@@ -13,6 +13,7 @@ import { NewPasswordField } from './NewPasswordField';
 import { TabbedView } from './TabbedView';
 import { AgentsTab } from './AgentsTab';
 import { DMSettingsTab } from './DMSettingsTab';
+import { MyToolsTab } from '../plugins/ToolsSettings';
 
 import { useTranslationSettings } from '../hooks/useTranslationSettings';
 
@@ -465,6 +466,7 @@ export function SettingsPanel({ actor, onClose, onActorUpdate }: SettingsPanelPr
     { id: 'account', label: t('settings.tabAccount') },
     { id: 'messages', label: t('settings.tabMessages') },
     { id: 'agents', label: t('settings.tabAgents') },
+    { id: 'tools', label: t('tools.tab') },
   ];
 
   return (
@@ -490,6 +492,8 @@ export function SettingsPanel({ actor, onClose, onActorUpdate }: SettingsPanelPr
             return <DMSettingsTab />;
           case 'agents':
             return <AgentsTab />;
+          case 'tools':
+            return <MyToolsTab />;
           default:
             return null;
         }

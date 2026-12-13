@@ -48,6 +48,13 @@ import { useReactions } from '../hooks/useReactions';
 import { useAgentStatus } from '../hooks/useAgentStatus';
 import { useShellState } from '../shell/shellState';
 import { parseRoute, pathFor, routeForShell, type Route } from '../shell/routes';
+import { pluginOf } from '../plugins/catalog';
+import {
+  loadPluginCatalog,
+  loadServerPlugins,
+  shownHere,
+  usePluginSettings,
+} from '../plugins/plugin-settings';
 import { useVoiceJoin } from '../hooks/useVoiceJoin';
 import { usePins } from '../hooks/usePins';
 import { useDmPreviews } from '../hooks/useDmPreviews';
@@ -223,6 +230,14 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     reload: reloadMembers,
     kick,
   } = useMembers(dmMode ? null : (selectedServer?.id ?? null));
+  // Which plugins are on, for you and in the open server (Settings > Tools).
+  usePluginSettings();
+  useEffect(() => {
+    void loadPluginCatalog();
+  }, []);
+  useEffect(() => {
+    if (selectedServer?.id) void loadServerPlugins(selectedServer.id);
+  }, [selectedServer?.id]);
   const { unreadCounts } = useUnreadBadges();
   const { presenceStatus } = usePresence(!!actor);
   const callerRole = members.find((m) => m.id === actor.id)?.role ?? 'member';
@@ -407,6 +422,10 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
         return;
       case 'view': {
         if (getView(route.id)) {
+          if (!shownHere(pluginOf('view', route.id), null)) {
+            landHouse(); // you turned it off
+            return;
+          }
           openView(route.id, route.state);
           return;
         }
@@ -730,6 +749,11 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             viewEntries={listViews()
               .filter((v) => {
                 if (!v.isAvailable) return false;
+                // A plugin's view, turned off by you or by this server.
+                if (
+                  !shownHere(pluginOf('view', v.id), dmMode ? null : (selectedServer?.id ?? null))
+                )
+                  return false;
                 return v.isAvailable(viewHost);
               })
               .map((v) => ({ id: v.id, label: v.label, icon: v.icon, everywhere: v.everywhere }))}

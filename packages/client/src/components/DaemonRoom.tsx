@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: MIT
-import { createElement, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import {
+  createElement,
+  useEffect,
+  useMemo,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react';
 import type { HouseMember } from '@babelr/shared';
 import { useResizableWidth } from '../hooks/useResizableWidth';
+import { usePluginSettings } from '../plugins/plugin-settings';
 import {
   listDaemonSections,
   onDaemonSectionsChange,
@@ -58,7 +66,13 @@ export function useRoomOpen(name: string | null): [boolean, () => void] {
 }
 
 export function useSections(daemon: string): DaemonSectionDefinition[] {
-  const [all, setAll] = useState(listDaemonSections);
+  // Sections from plugins you turned off for yourself aren't shown.
+  const { mineOff } = usePluginSettings();
+  const [registered, setAll] = useState(listDaemonSections);
+  const all = useMemo(
+    () => registered.filter((s) => !mineOff.has(s.pluginId)),
+    [registered, mineOff],
+  );
   const [ok, setOk] = useState<Set<string>>(new Set());
   useEffect(() => onDaemonSectionsChange(() => setAll(listDaemonSections())), []);
   useEffect(() => {

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { listSidebarSlots, type SidebarSlotHostContext } from './sidebar-registry';
+import { pluginOf } from './catalog';
+import { shownHere, usePluginSettings } from './plugin-settings';
 
 interface PluginSidebarSlotsProps {
   host: SidebarSlotHostContext;
@@ -12,7 +14,12 @@ interface PluginSidebarSlotsProps {
  * channels, plugin routeBase).
  */
 export function PluginSidebarSlots({ host }: PluginSidebarSlotsProps) {
-  const slots = listSidebarSlots().filter((slot) => slot.isAvailable?.(host) !== false);
+  usePluginSettings();
+  const slots = listSidebarSlots().filter(
+    (slot) =>
+      shownHere(pluginOf('panel', slot.id), host.selectedServerId) &&
+      slot.isAvailable?.(host) !== false,
+  );
   if (slots.length === 0) return null;
   return (
     <div className="plugin-sidebar-slots">

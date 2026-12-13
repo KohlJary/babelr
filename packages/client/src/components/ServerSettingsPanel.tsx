@@ -8,6 +8,7 @@ import { RolesPanel } from './RolesPanel';
 import { TabbedView } from './TabbedView';
 import { LittleGuysTab } from './LittleGuysTab';
 import { GuestCardsTab } from './GuestCardsTab';
+import { ServerToolsTab } from '../plugins/ToolsSettings';
 
 interface ServerSettingsPanelProps {
   server: ServerView;
@@ -23,6 +24,7 @@ export function ServerSettingsPanel({ server, onClose, onUpdated }: ServerSettin
     { id: 'invites', label: t('serverSettings.tabInvites') },
     { id: 'guests', label: t('guests.tab') },
     { id: 'littleGuys', label: t('serverSettings.tabLittleGuys') },
+    { id: 'tools', label: t('tools.tab') },
     { id: 'roles', label: t('serverSettings.tabRoles') },
     { id: 'audit', label: t('serverSettings.tabAudit') },
   ];
@@ -42,6 +44,8 @@ export function ServerSettingsPanel({ server, onClose, onUpdated }: ServerSettin
             return <GuestCardsTab serverId={server.id} />;
           case 'littleGuys':
             return <LittleGuysTab serverId={server.id} />;
+          case 'tools':
+            return <ServerToolsTab serverId={server.id} />;
           case 'roles':
             return <RolesPanel serverId={server.id} />;
           case 'audit':
