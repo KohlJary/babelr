@@ -12,10 +12,17 @@ import { loadKeyPair } from './store';
 import * as api from '../api';
 
 const shared = new Map<string, Promise<CryptoKey | null>>();
+const fetchedAt = new Map<string, number>();
+const KEY_TTL_MS = 5 * 60 * 1000; // a partner's key can change; see useE2E
 
-function keyFor(partnerId: string): Promise<CryptoKey | null> {
+function keyFor(partnerId: string, fresh = false): Promise<CryptoKey | null> {
   let k = shared.get(partnerId);
+  if (k && (fresh || Date.now() - (fetchedAt.get(partnerId) ?? 0) > KEY_TTL_MS)) {
+    shared.delete(partnerId);
+    k = undefined;
+  }
   if (!k) {
+    fetchedAt.set(partnerId, Date.now());
     k = (async () => {
       const pair = await loadKeyPair();
       if (!pair) return null;
@@ -39,7 +46,13 @@ export const pluginDM = {
     try {
       return await decryptMessage(content, iv, key);
     } catch {
-      return null;
+      const fresh = await keyFor(partnerId, true); // the partner's key may have changed
+      if (!fresh) return null;
+      try {
+        return await decryptMessage(content, iv, fresh);
+      } catch {
+        return null;
+      }
     }
   },
   /** The body to POST to /dms/:id/messages; throws when it can't encrypt. */
@@ -47,7 +60,7 @@ export const pluginDM = {
     plaintext: string,
     partnerId: string,
   ): Promise<{ content: string; properties: { encrypted: true; iv: string } }> {
-    const key = await keyFor(partnerId);
+    const key = await keyFor(partnerId, true);
     if (!key) throw new Error("can't encrypt: no key for this DM yet (open it once in Babelr)");
     const { ciphertext, iv } = await encryptMessage(plaintext, key);
     return { content: ciphertext, properties: { encrypted: true, iv } };

@@ -26,11 +26,19 @@ export interface E2EContext {
   decryptMsgs: (msgs: MessageWithAuthor[], partnerId?: string) => Promise<MessageWithAuthor[]>;
 }
 
+const KEY_TTL_MS = 5 * 60 * 1000;
+
+function sameKey(a: JsonWebKey, b: JsonWebKey): boolean {
+  return a.x === b.x && a.y === b.y && a.crv === b.crv;
+}
+
 export function useE2E(): E2EContext {
   const [ready, setReady] = useState(false);
   const privateKeyRef = useRef<CryptoKey | null>(null);
-  const sharedKeyCache = useRef<Map<string, CryptoKey>>(new Map());
-  const publicKeyCache = useRef<Map<string, JsonWebKey>>(new Map());
+  // A partner's key can change (republished after drift), so a cached one is good for KEY_TTL_MS at most,
+  // sending always re-checks it, and a message that won't decrypt retries once with a fresh fetch. Caching
+  // forever left an open tab encrypting to a stale key until reload: undecryptable DMs for weeks.
+  const sharedKeyCache = useRef<Map<string, { key: CryptoKey; jwk: JsonWebKey; at: number }>>(new Map());
 
   // Initialize keypair on mount
   useEffect(() => {
@@ -62,30 +70,29 @@ export function useE2E(): E2EContext {
     })();
   }, []);
 
-  const getSharedKey = useCallback(async (partnerId: string): Promise<CryptoKey | null> => {
-    const cached = sharedKeyCache.current.get(partnerId);
-    if (cached) return cached;
+  const getSharedKey = useCallback(
+    async (partnerId: string, fresh = false): Promise<CryptoKey | null> => {
+      const cached = sharedKeyCache.current.get(partnerId);
+      if (cached && !fresh && Date.now() - cached.at < KEY_TTL_MS) return cached.key;
+      if (!privateKeyRef.current) return null;
 
-    if (!privateKeyRef.current) return null;
-
-    // Fetch partner's public key
-    let jwk = publicKeyCache.current.get(partnerId);
-    if (!jwk) {
       const res = await api.getUserPublicKey(partnerId);
       if (!res.publicKey) return null;
-      jwk = res.publicKey;
-      publicKeyCache.current.set(partnerId, jwk);
-    }
-
-    const partnerKey = await importPublicKeyJWK(jwk);
-    const shared = await deriveSharedKey(privateKeyRef.current, partnerKey);
-    sharedKeyCache.current.set(partnerId, shared);
-    return shared;
-  }, []);
+      const jwk = res.publicKey;
+      if (cached && sameKey(cached.jwk, jwk)) {
+        cached.at = Date.now();
+        return cached.key;
+      }
+      const shared = await deriveSharedKey(privateKeyRef.current, await importPublicKeyJWK(jwk));
+      sharedKeyCache.current.set(partnerId, { key: shared, jwk, at: Date.now() });
+      return shared;
+    },
+    [],
+  );
 
   const encrypt = useCallback(
     async (plaintext: string, recipientId: string) => {
-      const sharedKey = await getSharedKey(recipientId);
+      const sharedKey = await getSharedKey(recipientId, true); // always the key the server has now
       if (!sharedKey) throw new Error('Cannot encrypt: recipient has no public key');
       return encryptMessage(plaintext, sharedKey);
     },
@@ -105,8 +112,9 @@ export function useE2E(): E2EContext {
     async (msg: MessageWithAuthor, partnerId?: string): Promise<MessageWithAuthor> => {
       if (!msg.message.properties?.encrypted) return msg;
 
+      const partner = partnerId || msg.message.authorId;
       try {
-        const sharedKey = await getSharedKey(partnerId || msg.message.authorId);
+        const sharedKey = await getSharedKey(partner);
         if (!sharedKey) {
           return {
             ...msg,
@@ -114,11 +122,15 @@ export function useE2E(): E2EContext {
           };
         }
 
-        const plaintext = await decryptMessage(
-          msg.message.content,
-          msg.message.properties.iv as string,
-          sharedKey,
-        );
+        let plaintext: string;
+        try {
+          plaintext = await decryptMessage(msg.message.content, msg.message.properties.iv as string, sharedKey);
+        } catch {
+          // Maybe the partner's key changed since we cached it: once more with the server's current key.
+          const freshKey = await getSharedKey(partner, true);
+          if (!freshKey || freshKey === sharedKey) throw new Error('undecryptable');
+          plaintext = await decryptMessage(msg.message.content, msg.message.properties.iv as string, freshKey);
+        }
 
         return {
           ...msg,
