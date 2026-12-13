@@ -10,6 +10,7 @@ import { hasPermission } from '../permissions.ts';
 import { checkChannelAccess } from '../serializers.ts';
 import { verifyVoiceFederationToken } from '../voice/federation-jwt.ts';
 import { actors } from '../db/schema/actors.ts';
+import { socketMayFollow } from '../agent-scopes.ts';
 import {
   joinRoom as sfuJoinRoom,
   createTransport as sfuCreateTransport,
@@ -69,6 +70,10 @@ export default async function wsRoutes(fastify: FastifyInstance) {
     if (federationScope) {
       socketFederationScope.set(socket, federationScope);
     }
+    // An agent token's socket (events:read let it in) follows only what
+    // the token could read over REST.
+    const tokenScopes = request.agentScopes;
+    if (tokenScopes) fastify.wsSetTokenScopes(socket, tokenScopes);
 
     // Register the connection for presence tracking
     fastify.wsRegisterActorConnection(socket, actor.id);
@@ -84,6 +89,9 @@ export default async function wsRoutes(fastify: FastifyInstance) {
       try {
         const msg = JSON.parse(raw.toString()) as WsClientMessage;
 
+        // Agents don't do voice.
+        if (tokenScopes && msg.type.startsWith('voice:')) return;
+
         switch (msg.type) {
           case 'channel:subscribe': {
             // Only channels this actor may read. (This used to subscribe
@@ -94,6 +102,14 @@ export default async function wsRoutes(fastify: FastifyInstance) {
             if (federationScope) {
               if (federationScope.channelId === channelId) fastify.wsSubscribe(socket, channelId);
               break;
+            }
+            if (tokenScopes) {
+              const [ch] = await fastify.db
+                .select({ belongsTo: objects.belongsTo })
+                .from(objects)
+                .where(eq(objects.id, channelId))
+                .limit(1);
+              if (!ch || !socketMayFollow(tokenScopes, channelId, !ch.belongsTo)) break;
             }
             const { allowed } = await checkChannelAccess(fastify.db, channelId, actor.uri);
             if (allowed) fastify.wsSubscribe(socket, channelId);

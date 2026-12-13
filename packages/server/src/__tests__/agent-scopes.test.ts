@@ -10,6 +10,8 @@ import {
   checkScopes,
   isValidScope,
   ruleForRoute,
+  socketGetsActorEvents,
+  socketMayFollow,
 } from '../agent-scopes.ts';
 import { isActorLike } from '../actor-kind.ts';
 
@@ -69,7 +71,7 @@ describe('agent scope map', () => {
     expect(ruleForRoute('GET', '/agent-invites')?.scope).not.toBe('agents:manage');
   });
 
-  it('never maps admin, account or socket routes', () => {
+  it('never maps admin or account routes', () => {
     for (const key of [
       'GET /servers/:serverId/audit-log',
       'PUT /servers/:serverId',
@@ -77,7 +79,6 @@ describe('agent scope map', () => {
       'PUT /auth/profile',
       'PUT /auth/password',
       'POST /auth/login',
-      'GET /ws',
     ]) {
       const [m, u] = key.split(' ');
       expect(ruleForRoute(m, u), key).toBeNull();
@@ -204,7 +205,24 @@ describe('every mounted route, walked with an all-scopes token', () => {
     expect(mapped).toBeGreaterThan(15);
     // Every exact entry in the map names a route that exists.
     for (const key of Object.keys(ROUTE_SCOPES)) {
+      // The socket route isn't mounted in this app; ws-agent-token.test.ts
+      // walks it with real sockets.
+      if (key === 'GET /ws') continue;
       expect(seen.has(key), key).toBe(true);
     }
+  });
+
+  it('the socket needs events:read, and follows only what REST reads would allow', () => {
+    expect(ruleForRoute('GET', '/ws')?.scope).toBe('events:read');
+    const dm = '11111111-1111-1111-1111-111111111111';
+    const ch = '22222222-2222-2222-2222-222222222222';
+    expect(socketMayFollow(['events:read', 'dms:read'], dm, true)).toBe(true);
+    expect(socketMayFollow(['events:read', 'dms:read'], ch, false)).toBe(false);
+    expect(socketMayFollow(['events:read', `dms:read:${dm}`], dm, true)).toBe(true);
+    expect(socketMayFollow(['events:read', `dms:read:${dm}`], '33333333-3333-3333-3333-333333333333', true)).toBe(false);
+    expect(socketMayFollow(['events:read', 'channels:read'], dm, true)).toBe(false);
+    expect(socketMayFollow(['events:read', `channels:read:${ch}`], ch, false)).toBe(true);
+    expect(socketGetsActorEvents(['events:read', 'dms:read'])).toBe(true);
+    expect(socketGetsActorEvents(['events:read', `dms:read:${dm}`])).toBe(false);
   });
 });

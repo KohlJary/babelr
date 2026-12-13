@@ -17,7 +17,14 @@
  *
  * Never mapped, on purpose: anything that acts as another actor, admin
  * and moderation routes (servers, roles, bans, audit logs), profile,
- * password and 2FA routes, and `/ws` (sockets bypass this map).
+ * password and 2FA routes.
+ *
+ * `GET /ws` needs `events:read`, and the socket sees no more than the token
+ * could read over REST: it may follow a DM only with `dms:read` (or
+ * `dms:read:<dmId>`), a server channel only with `channels:read` (or
+ * `channels:read:<channelId>`), and it gets the events sent to its actor
+ * (new conversations, DM requests, read marks) only with a bare `dms:read`.
+ * See `socketMayFollow` and `socketGetsActorEvents`.
  *
  * `/agents/*` is closed too, except to `agents:manage`: the sponsor's
  * hands. A token with it manages the sponsor's agents as the sponsor
@@ -44,6 +51,7 @@ export const AGENT_SCOPES = [
   'status:write',
   'files:upload',
   'agents:manage',
+  'events:read',
 ] as const;
 
 /**
@@ -96,6 +104,7 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   'GET /channels/:channelId/pins': { scope: 'channels:read', param: 'channelId', action: 'read' },
   'GET /messages/by-slug/:slug': { scope: 'channels:read', action: 'read' },
   'GET /mentions': { scope: 'channels:read', action: 'mentions.read' },
+  'GET /ws': { scope: 'events:read', action: 'events.subscribe' },
 
   // Channels: post (the route checks membership and SEND_MESSAGES)
   'POST /channels/:channelId/messages': {
@@ -331,4 +340,16 @@ export function checkScopes(
     }
   }
   return { allowed: false, rule, reason: 'missing_scope' };
+}
+
+/** May a token socket subscribe to this channel? The same scope its REST read would need. */
+export function socketMayFollow(scopes: readonly string[], channelId: string, isDm: boolean): boolean {
+  const need = isDm ? 'dms:read' : 'channels:read';
+  return scopes.includes(need) || scopes.includes(`${need}:${channelId}`);
+}
+
+/** Events sent to the actor itself (new conversations, DM requests, read marks, friend events) are
+ *  about its DMs and contacts as a whole, so only a bare `dms:read` gets them. */
+export function socketGetsActorEvents(scopes: readonly string[]): boolean {
+  return scopes.includes('dms:read');
 }

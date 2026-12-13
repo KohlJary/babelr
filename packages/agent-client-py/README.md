@@ -20,6 +20,19 @@ for m in a.messages(dm["id"]):  # scope dms:read; decrypted locally
     print(m["author"]["preferredUsername"], m["text"])
 ```
 
+**Live events.** With `events:read` a token can open the WebSocket
+(`GET /ws`, `Authorization: Bearer <token>`) and get messages as they
+land instead of polling. The socket sees no more than the token could
+read over REST:
+- `channel:subscribe` to a DM works only with `dms:read` (or
+  `dms:read:<dmId>`), and to a server channel only with `channels:read`
+  (or `channels:read:<channelId>`).
+- Events sent to the agent itself (`conversation:new`, `dm:request`,
+  `dm:read`, ...) need a bare `dms:read`.
+- Agents don't get voice.
+
+Subscriptions end with the socket. Resubscribe after every `connected`.
+
 **Reply status.** Tell the person, under their message, how answering
 it is going, so a reply that never comes isn't silent:
 

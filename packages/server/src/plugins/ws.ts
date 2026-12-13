@@ -6,6 +6,7 @@ import type { WebSocket } from 'ws';
 import '../types.ts';
 import type { WsServerMessage } from '@babelr/shared';
 import { leaveRoom as sfuLeaveRoom } from '../voice/sfu.ts';
+import { socketGetsActorEvents } from '../agent-scopes.ts';
 
 // channelId -> set of subscribed sockets
 const channelSubscriptions = new Map<string, Set<WebSocket>>();
@@ -13,6 +14,8 @@ const channelSubscriptions = new Map<string, Set<WebSocket>>();
 const clientChannels = new Map<WebSocket, Set<string>>();
 // actorId -> set of active WS connections
 const actorConnections = new Map<string, Set<WebSocket>>();
+/** Agent-token sockets and their token's scopes (cookie sockets aren't in here). */
+const tokenSocketScopes = new Map<WebSocket, readonly string[]>();
 
 // Voice room state: channelId -> (actorId -> { ws, actor })
 // Tracks who is currently connected to each voice channel. Audio flows
@@ -66,6 +69,7 @@ function removeClient(ws: WebSocket, fastify?: FastifyInstance) {
     }
   }
   clientChannels.delete(ws);
+  tokenSocketScopes.delete(ws);
 
   // Clean up voice room membership
   const joinedVoice = socketVoiceRooms.get(ws);
@@ -283,10 +287,15 @@ async function wsPlugin(fastify: FastifyInstance) {
 
     const data = JSON.stringify(message);
     for (const ws of connections) {
+      const scopes = tokenSocketScopes.get(ws);
+      if (scopes && !socketGetsActorEvents(scopes)) continue;
       if (ws.readyState === ws.OPEN) {
         ws.send(data);
       }
     }
+  });
+  fastify.decorate('wsSetTokenScopes', (ws: WebSocket, scopes: readonly string[]) => {
+    tokenSocketScopes.set(ws, scopes);
   });
 
   fastify.decorate('wsGetChannelSubs', (channelId: string): Set<WebSocket> => {

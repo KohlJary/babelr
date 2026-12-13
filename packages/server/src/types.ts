@@ -22,6 +22,8 @@ declare module 'fastify' {
     wsUnsubscribe: (ws: WebSocket, channelId: string) => void;
     wsUnsubscribeActor: (actorId: string, channelId: string) => void;
     wsRemoveClient: (ws: WebSocket) => void;
+    /** Mark a socket as an agent token's, so actor events follow its scopes. */
+    wsSetTokenScopes: (ws: WebSocket, scopes: readonly string[]) => void;
     wsGetChannelSubs: (channelId: string) => Set<WebSocket>;
     wsRegisterActorConnection: (ws: WebSocket, actorId: string) => void;
     voiceJoin: (channelId: string, participant: VoiceParticipant) => VoiceParticipant[] | null;
