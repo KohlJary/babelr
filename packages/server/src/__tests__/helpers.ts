@@ -31,6 +31,7 @@ import auditRoutes from '../routes/audit.ts';
 import searchRoutes from '../routes/search.ts';
 import agentRoutes from '../routes/agents.ts';
 import houseRoutes from '../routes/house.ts';
+import locationRoutes from '../routes/location.ts';
 import serverAgentRoutes from '../routes/server-agents.ts';
 import actorRoutes from '../federation/actor.ts';
 import embedRoutes from '../routes/embeds.ts';
@@ -166,6 +167,7 @@ export async function createTestApp(
   await app.register(auditRoutes);
   await app.register(searchRoutes);
   await app.register(houseRoutes);
+  await app.register(locationRoutes);
   await app.register(agentRoutes);
   await app.register(serverAgentRoutes);
   if (opts.actorProfiles) {

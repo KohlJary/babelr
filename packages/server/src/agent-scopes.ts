@@ -175,6 +175,8 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   'PUT /me/now': { scope: 'status:write', action: 'agent.now' },
   // Whether the sponsor is driving (routes/auth.ts checks it's their sponsor).
   'GET /users/:userId/driving': { scope: null, action: 'driving.read' },
+  // Someone's location, if they chose this agent to see it (routes/location.ts checks).
+  'GET /users/:userId/location': { scope: null, action: 'location.read' },
 
   // Saying no and leaving: any token (see the header comment).
   'POST /dms/:dmId/leave': { scope: null, action: 'dm.leave' },

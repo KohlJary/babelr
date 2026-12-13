@@ -134,6 +134,13 @@
       "when": 1795700000000,
       "tag": "0018_agent_dm_default",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797164062279,
+      "tag": "0019_location_points",
+      "breakpoints": true
     }
   ]
 }
