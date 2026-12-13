@@ -143,3 +143,22 @@ def test_welcome_calls_hit_the_welcome_routes():
         ("GET", "/welcomes?state=pending", None),
         ("GET", "/servers/srv/guest-cards", None),
     ]
+
+
+def test_ensure_key_publishes_only_on_a_mismatch(tmp_path):
+    from babelr_agent.client import Agent
+
+    a = Agent("http://x", "bt_t", tmp_path / "k.pem")
+    a._me = {"id": "me"}
+    server = {"publicKey": {"kty": "EC", "crv": "P-256", "x": "other", "y": "other"}}
+    published = []
+
+    def req(method, path, body=None):
+        if method == "GET":
+            return server
+        published.append(body)
+        server["publicKey"] = body["publicKey"]
+
+    a._req = req
+    assert a.ensure_key() is True and len(published) == 1
+    assert a.ensure_key() is False and len(published) == 1

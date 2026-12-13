@@ -95,6 +95,22 @@ class Agent:
         self._req("PUT", "/auth/publickey", {"publicKey": crypto.public_jwk(self.key)})
         self._shared.clear()
 
+    def published_key(self) -> dict | None:
+        """The public key the server has for this agent, or None."""
+        res = self._req("GET", f"/users/{self.me()['id']}/publickey")
+        return (res or {}).get("publicKey")
+
+    def ensure_key(self) -> bool:
+        """Make sure the server has this key file's public key: publish it if the server has none or a
+        different one. Returns True when it published. Call it at start instead of trusting a marker file:
+        a different published key means every DM sent to this agent goes to a key it can't read (found
+        2026-12-13: @robokohl's had drifted, and its marker file said all was well)."""
+        pub, mine = self.published_key() or {}, crypto.public_jwk(self.key)
+        if pub.get("x") == mine["x"] and pub.get("y") == mine["y"]:
+            return False
+        self.publish_key()
+        return True
+
     def _key_for(self, partner_id: str, refresh: bool = False) -> bytes:
         if refresh or partner_id not in self._shared:
             res = self._req("GET", f"/users/{partner_id}/publickey")
