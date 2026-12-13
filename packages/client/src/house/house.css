@@ -729,3 +729,12 @@ body:has(.tour-guide) .house {
   border: 1px solid var(--house-line);
   background: rgba(255, 255, 255, 0.03);
 }
+
+/* No daemon here yet: where to go next. */
+.house-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  max-width: 44rem;
+  align-items: flex-start;
+}

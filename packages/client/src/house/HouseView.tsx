@@ -267,6 +267,37 @@ export function HouseView({ host, viewState }: ViewProps) {
         )}
       </header>
 
+      {daemons.length === 0 && (
+        // No daemon where you are (yet): never a dead end. Who you can talk to
+        // is listed below; these are the ways on.
+        <section className="house-empty" aria-labelledby="house-empty-title">
+          <h2 id="house-empty-title" className="house-section-title">
+            {t('house.emptyTitle')}
+          </h2>
+          <p className="house-own-text">
+            {helpers.length || house.people.length
+              ? t('house.emptyTextSomeone')
+              : t('house.emptyText')}
+          </p>
+          <div className="house-mast-actions">
+            {host.findServers && (
+              <button
+                type="button"
+                className="house-btn house-btn-solid"
+                onClick={host.findServers}
+              >
+                {t('house.findServer')}
+              </button>
+            )}
+            {host.startConversation && (
+              <button type="button" className="house-btn" onClick={host.startConversation}>
+                {t('house.startConversation')}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+
       {daemons.length > 0 && (
         <div className="house-cards">
           {daemons.map((m, i) => (

@@ -8,7 +8,7 @@ import { useChannels } from '../hooks/useChannels';
 import { useDMs } from '../hooks/useDMs';
 import { ArrivalConsent } from './ArrivalConsent';
 import { IntroOverlay } from '../house/IntroOverlay';
-import { currentHouse, loadHouse, maybeAutoplay, useHouseStore } from '../house/store';
+import { loadHouse, maybeAutoplay, useHouseStore } from '../house/store';
 import { useChat } from '../hooks/useChat';
 import { useTranslationSettings } from '../hooks/useTranslationSettings';
 import { useTranslation } from '../hooks/useTranslation';
@@ -67,7 +67,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
   }, []);
 
   const [dmMode, setDmMode] = useState(false);
-  const [showCreateServer, setShowCreateServer] = useState(false);
+  // Open, and on which side: making a server or finding one to join.
+  const [showCreateServer, setShowCreateServer] = useState<false | 'create' | 'join'>(false);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const [showNewDM, setShowNewDM] = useState(false);
   const [showGlossary, setShowGlossary] = useState(false);
@@ -108,6 +109,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
   const [activeViewId, setActiveViewId] = useState<string | null>(null);
   const [viewState, setViewState] = useState<ViewState>({});
   const openView = (id: string, state: ViewState = {}) => {
+    // The House is the DM home: whatever opens it, the sidebar shows DMs.
+    if (id === 'house') setDmMode(true);
     setActiveViewId(id);
     setViewState(state);
     // Phones: a view opened from the drawer takes the screen.
@@ -122,19 +125,25 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
   // Set once a newcomer has been landed on her welcome messages, so the
   // house overview doesn't take the screen back from them.
   const landedOnMessages = useRef(false);
+  // What's open now, for effects that only take over an empty screen.
+  const activeViewRef = useRef(activeViewId);
+  activeViewRef.current = activeViewId;
   useEffect(() => {
-    // Someone who lives in or visits a house with daemons lands on the house.
-    void loadHouse().then(() => {
+    // Everyone lands on the house, daemons or not (an empty house says what
+    // to do next), unless a link or a welcome already chose the landing.
+    const land = () => {
       if (
-        currentHouse()?.agents.some(isDaemon) &&
-        !inviteLanding.current &&
-        !deckLink.current &&
-        !landedOnMessages.current
-      ) {
-        setActiveViewId((v) => v ?? 'house');
-        setDrawerClosed(true);
-      }
-    });
+        inviteLanding.current ||
+        deckLink.current ||
+        landedOnMessages.current ||
+        activeViewRef.current
+      )
+        return;
+      setDmMode(true);
+      setActiveViewId('house');
+      setDrawerClosed(true);
+    };
+    void loadHouse().then(land, land);
     void maybeAutoplay();
     const id = setInterval(() => void loadHouse(true), 60_000);
     return () => clearInterval(id);
@@ -690,7 +699,6 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
           onOpenHouse={(member) => {
             // The House is the DM home: a member's face opens your conversation
             // with her; the house itself opens on its overview until you pick one.
-            setDmMode(true);
             const m = member ? house?.agents.find((a) => a.preferredUsername === member) : null;
             if (m) {
               openDMWith(m.id);
@@ -699,7 +707,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             openView('house', {});
             setDrawerClosed(true);
           }}
-          onCreateServer={() => setShowCreateServer(true)}
+          onCreateServer={() => setShowCreateServer('create')}
           onOpenManual={() => openView('manual')}
         />
         <ChannelSidebar
@@ -774,6 +782,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
                 onActorUpdate,
                 startDM: openDMWith,
                 openDrawer: () => setDrawerClosed(false),
+                startConversation: () => setShowNewDM(true),
+                findServers: () => setShowCreateServer('join'),
               };
               return v.isAvailable(hostCheck);
             })
@@ -822,6 +832,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
               onActorUpdate,
               startDM: openDMWith,
               openDrawer: () => setDrawerClosed(false),
+              startConversation: () => setShowNewDM(true),
+              findServers: () => setShowCreateServer('join'),
             };
             return createElement(def.View, { host: hostCtx, viewState });
           })()}
@@ -1108,6 +1120,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
          register-builtin.ts SettingsView. */}
         {showCreateServer && (
           <CreateServerModal
+            initialMode={showCreateServer}
             onCreateServer={async (name, desc) => {
               await createServer({ name, description: desc });
               setDmMode(false);

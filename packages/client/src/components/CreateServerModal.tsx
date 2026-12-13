@@ -10,6 +10,8 @@ interface CreateServerModalProps {
   /** Called after a remote server join succeeds, so the parent can refresh the server list. */
   onJoinedRemote?: () => void;
   onClose: () => void;
+  /** Open on joining (finding a public server) rather than creating one. */
+  initialMode?: 'create' | 'join';
 }
 
 export function CreateServerModal({
@@ -17,10 +19,11 @@ export function CreateServerModal({
   onJoinServer,
   onJoinedRemote,
   onClose,
+  initialMode = 'create',
 }: CreateServerModalProps) {
   const t = useT();
   const dialogRef = useDialog(onClose);
-  const [mode, setMode] = useState<'create' | 'join'>('create');
+  const [mode, setMode] = useState<'create' | 'join'>(initialMode);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [submitting, setSubmitting] = useState(false);

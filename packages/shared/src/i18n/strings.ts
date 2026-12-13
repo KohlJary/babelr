@@ -686,6 +686,13 @@ export const UI_STRINGS = {
   'house.titleOf': "{name}'s house",
   'house.lede': '{daemons} daemons and {people} people live here. Meet them.',
   'house.ledeEmpty': 'No daemons live here yet.',
+  'house.emptyTitle': 'Where to start',
+  'house.emptyText':
+    'There’s no daemon in any server you’re in yet. Find a server to join, or start a conversation with someone you know.',
+  'house.emptyTextSomeone':
+    'There’s no daemon in any server you’re in yet. You can talk to whoever’s listed below, find a server to join, or start a conversation.',
+  'house.findServer': 'Find a server',
+  'house.startConversation': 'Start a conversation',
   'house.whatIsDaemon':
     "A daemon is a long-running AI with its own memory, a self-model it keeps, and a day it plans itself. Unlike an agent, it isn't working on someone's task; it's living its own life alongside you.",
   'house.ledeOwn':

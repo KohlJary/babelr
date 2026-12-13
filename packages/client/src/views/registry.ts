@@ -49,6 +49,10 @@ export interface ViewHostContext {
   startDM?: (actorId: string) => void;
   /** On phones: open the channel drawer (views have no header of their own). */
   openDrawer?: () => void;
+  /** Open the new-conversation picker. */
+  startConversation?: () => void;
+  /** Open the server picker on its "join" side (public servers to find). */
+  findServers?: () => void;
 }
 
 /**
