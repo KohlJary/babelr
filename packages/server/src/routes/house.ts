@@ -47,6 +47,8 @@ import { meetDeclines } from '../db/schema/dm-consent.ts';
 type Actor = typeof actors.$inferSelect;
 export const NOW_MAX = 140;
 export const SIGIL_MAX = 4;
+/** Same cap as the sponsor's profile edit (routes/agents.ts). */
+export const BIO_MAX = 2000;
 const PEOPLE_MAX = 24;
 const FRONT_MAX = 24;
 
@@ -311,5 +313,25 @@ export default async function houseRoutes(fastify: FastifyInstance) {
       .set({ properties: { ...props(me), now } })
       .where(eq(actors.id, me.id));
     return { now };
+  });
+
+  // An agent writes its own bio, the card's few lines about who it is. Its
+  // own words: the sponsor can still edit it in Settings > Agents, but this
+  // is how a member writes it without anyone pasting it in. Empty clears it.
+  fastify.put<{ Body: { text?: unknown } }>('/me/bio', async (request, reply) => {
+    const me = request.actor;
+    if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+    if (!isSponsoredKind(me.kind)) {
+      return reply
+        .status(403)
+        .send({ error: 'Only an agent or service writes its bio here (people use their profile)' });
+    }
+    const text = request.body?.text;
+    if (typeof text !== 'string' || text.length > BIO_MAX) {
+      return reply.status(400).send({ error: `text must be at most ${BIO_MAX} characters` });
+    }
+    const summary = text.trim() || null;
+    await db.update(actors).set({ summary, updatedAt: new Date() }).where(eq(actors.id, me.id));
+    return { bio: summary };
   });
 }
