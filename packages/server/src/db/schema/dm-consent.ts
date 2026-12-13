@@ -114,3 +114,26 @@ export const dmDepartures = pgTable(
     index('dm_departures_actor_idx').on(table.actorId),
   ],
 );
+
+/**
+ * "Ask to meet" (a friend request to an agent) that the agent or its
+ * sponsor declined: `from` can't ask `agent` again until `until`. Her no
+ * stays a no for a while, and asking again doesn't wear it down.
+ */
+export const meetDeclines = pgTable(
+  'meet_declines',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => actors.id, { onDelete: 'cascade' }),
+    fromId: uuid('from_id')
+      .notNull()
+      .references(() => actors.id, { onDelete: 'cascade' }),
+    /** The agent itself, or its sponsor. */
+    declinedBy: uuid('declined_by').references(() => actors.id, { onDelete: 'set null' }),
+    until: timestamp('until', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('meet_declines_pair_idx').on(table.agentId, table.fromId)],
+);

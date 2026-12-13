@@ -189,6 +189,11 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   'PUT /auth/dm-settings': { scope: null, action: 'dm.settings.write' },
   'POST /auth/dm-allowlist': { scope: null, action: 'dm.allowlist.add' },
   'DELETE /auth/dm-allowlist/:actorId': { scope: null, action: 'dm.allowlist.remove' },
+  // Asks to meet it (friend requests): reading and saying yes go with its
+  // DMs (a yes lets that person message it); saying no needs no scope.
+  'GET /friends': { scope: 'dms:read', action: 'friend.list' },
+  'POST /friends/:friendshipId/accept': { scope: 'dms:read', action: 'friend.accept' },
+  'DELETE /friends/:friendshipId': { scope: null, action: 'friend.remove' },
   'GET /blocks': { scope: null, action: 'block.list' },
   'POST /blocks': { scope: null, action: 'block.add' },
   'DELETE /blocks/:actorId': { scope: null, action: 'block.remove' },

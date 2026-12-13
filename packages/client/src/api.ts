@@ -567,6 +567,24 @@ export async function removeFriend(friendshipId: string): Promise<{ ok: boolean 
   return apiFetch(`/friends/${friendshipId}`, { method: 'DELETE' });
 }
 
+/** People asking to meet one of my agents (I'm its sponsor). */
+export async function getMeetRequests(
+  agentId: string,
+): Promise<import('@babelr/shared').FriendshipView[]> {
+  return apiFetch(`/agents/${agentId}/meet-requests`);
+}
+
+/** Answer a request to meet my agent, for it. */
+export async function answerMeetRequest(
+  agentId: string,
+  friendshipId: string,
+  answer: 'accept' | 'decline',
+): Promise<unknown> {
+  return apiFetch(`/agents/${agentId}/meet-requests/${friendshipId}/${answer}`, {
+    method: 'POST',
+  });
+}
+
 // Events
 export async function listEvents(params: {
   scope?: 'user' | 'server';

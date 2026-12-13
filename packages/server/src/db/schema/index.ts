@@ -26,7 +26,7 @@ export {
   agentServerDepartures,
   agentServerInvites,
 } from './server-agent-grants.ts';
-export { actorBlocks, dmAllowlist, dmRequests, dmDepartures } from './dm-consent.ts';
+export { actorBlocks, dmAllowlist, dmRequests, dmDepartures, meetDeclines } from './dm-consent.ts';
 export { serverWelcomers, welcomes, inviteArrivals } from './welcome.ts';
 export { guestCards, guestCardFacts } from './guest-cards.ts';
 export { locationPoints } from './location-points.ts';

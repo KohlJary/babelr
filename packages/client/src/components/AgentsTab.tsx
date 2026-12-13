@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useCallback, useEffect, useState } from 'react';
-import type { ActorProfile, AgentView } from '@babelr/shared';
+import type { ActorProfile, AgentView, FriendshipView } from '@babelr/shared';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { ProfilePanel } from './ProfilePanel';
@@ -20,6 +20,74 @@ function asProfile(a: AgentView): ActorProfile {
     totpEnabled: false,
     createdAt: new Date(a.createdAt),
   };
+}
+
+/** People asking to meet one agent, answered here by its sponsor. Hidden
+ *  when nobody's waiting. */
+function MeetRequests({ agent }: { agent: AgentView }) {
+  const t = useT();
+  const [requests, setRequests] = useState<FriendshipView[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    api
+      .getMeetRequests(agent.id)
+      .then(setRequests)
+      .catch(() => {});
+  }, [agent.id]);
+  if (requests.length === 0) return null;
+  const name = agent.displayName ?? agent.preferredUsername;
+  const answer = async (r: FriendshipView, a: 'accept' | 'decline') => {
+    setBusy(r.id);
+    setError(null);
+    try {
+      await api.answerMeetRequest(agent.id, r.id, a);
+      setRequests((list) => list.filter((x) => x.id !== r.id));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="agents-meet">
+      <h4>{t('agents.meetRequests', { name })}</h4>
+      <p className="settings-hint">{t('agents.meetHint', { name })}</p>
+      {error && (
+        <p className="agents-error" role="alert">
+          {error}
+        </p>
+      )}
+      <ul className="agents-list">
+        {requests.map((r) => (
+          <li key={r.id} className="agents-row">
+            <div className="agents-info">
+              <span className="agents-name">
+                {r.other.displayName ?? r.other.preferredUsername}
+              </span>
+              <span className="agents-meta">@{r.other.preferredUsername}</span>
+            </div>
+            <button
+              type="button"
+              className="agents-edit"
+              disabled={busy === r.id}
+              onClick={() => void answer(r, 'accept')}
+            >
+              {t('agents.meetYes')}
+            </button>
+            <button
+              type="button"
+              className="agents-suspend"
+              disabled={busy === r.id}
+              onClick={() => void answer(r, 'decline')}
+            >
+              {t('agents.meetNo')}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /**
@@ -127,6 +195,9 @@ export function AgentsTab() {
           </li>
         ))}
       </ul>
+      {agents?.map((a) => (
+        <MeetRequests key={`meet-${a.id}`} agent={a} />
+      ))}
       {editing && (
         <ProfilePanel
           actor={asProfile(editing)}

@@ -24,6 +24,7 @@ const member = (over: Partial<HouseMember>): HouseMember => ({
   sigil: null,
   now: null,
   canTalk: true,
+  meet: null,
   sponsor: null,
   ...over,
 });
@@ -77,5 +78,35 @@ describe('The House when no daemon is around', () => {
     const html = render();
     expect(html).not.toContain('Where to start');
     expect(html).toContain('Wren');
+  });
+});
+
+describe('Ask to meet, on the House', () => {
+  it("offers it on the card of a daemon who isn't taking messages from you", () => {
+    house = {
+      agents: [
+        member({ preferredUsername: 'wren', displayName: 'Wren', canTalk: false, meet: 'can-ask' }),
+      ],
+      people: [],
+      hasIntro: false,
+      invited: true,
+    };
+    const html = render();
+    expect(html).toContain('Ask to meet Wren');
+    expect(html).not.toContain('Talk to Wren');
+  });
+
+  it('says yours is waiting once you asked', () => {
+    house = {
+      agents: [
+        member({ preferredUsername: 'wren', displayName: 'Wren', canTalk: false, meet: 'asked' }),
+      ],
+      people: [],
+      hasIntro: false,
+      invited: true,
+    };
+    const html = render();
+    expect(html).not.toContain('Ask to meet');
+    expect(html).toContain('You asked to meet. Waiting for an answer.');
   });
 });

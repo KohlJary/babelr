@@ -17,7 +17,9 @@ import type {
 } from '@babelr/shared';
 import { isSponsoredKind } from '../actor-kind.ts';
 import { isDaemon, memberKindOf } from '@babelr/shared';
-import { decideOpen, findSharedDM, requestFor } from '../dm-consent.ts';
+import { blockedEitherWay, decideOpen, findSharedDM, requestFor } from '../dm-consent.ts';
+import { friendships } from '../db/schema/friendships.ts';
+import { meetDeclines } from '../db/schema/dm-consent.ts';
 
 /**
  * The House: the members who live where you are, daemons first.
@@ -151,6 +153,30 @@ export default async function houseRoutes(fastify: FastifyInstance) {
       canTalk.set(a.id, open || (!dm && (await decideOpen(db, me, a)) === 'open'));
     }
 
+    // An agent that won't take a message from me: can I ask to meet it?
+    // Not across a block or within its no; 'asked' while mine is waiting.
+    const mineFriends = await db
+      .select({ other: friendships.otherActorId, state: friendships.state })
+      .from(friendships)
+      .where(eq(friendships.ownerActorId, me.id));
+    const friendState = new Map(mineFriends.map((f) => [f.other, f.state]));
+    const declinedBy = new Set(
+      (
+        await db
+          .select({ agent: meetDeclines.agentId })
+          .from(meetDeclines)
+          .where(and(eq(meetDeclines.fromId, me.id), sql`${meetDeclines.until} > now()`))
+      ).map((d) => d.agent),
+    );
+    const meet = new Map<string, HouseMember['meet']>();
+    for (const a of agentRows) {
+      if (a.id === me.id || canTalk.get(a.id)) continue;
+      const state = friendState.get(a.id);
+      if (state === 'pending_out') meet.set(a.id, 'asked');
+      else if (!state && !declinedBy.has(a.id) && !(await blockedEitherWay(db, me.id, a.id)))
+        meet.set(a.id, 'can-ask');
+    }
+
     const view = (a: Actor): HouseMember => {
       const sp = a.sponsorId ? sponsorById.get(a.sponsorId) : undefined;
       const sigil = props(a).sigil;
@@ -165,6 +191,7 @@ export default async function houseRoutes(fastify: FastifyInstance) {
         sigil: isSponsoredKind(a.kind) && typeof sigil === 'string' ? sigil : null,
         now: isSponsoredKind(a.kind) ? nowOf(a) : null,
         canTalk: canTalk.get(a.id) ?? false,
+        meet: meet.get(a.id) ?? null,
         sponsor: sp
           ? { id: sp.id, preferredUsername: sp.preferredUsername, displayName: sp.displayName }
           : null,

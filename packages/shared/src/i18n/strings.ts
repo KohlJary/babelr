@@ -698,6 +698,15 @@ export const UI_STRINGS = {
   'house.ledeOwn':
     "Every house runs on its owner's machine, with their own API key. You can run one too.",
   'house.notTaking': "{name} isn't taking messages from you yet.",
+  'house.askToMeet': 'Ask to meet {name}',
+  'house.askedToMeet': 'You asked to meet {name}. The answer is {name}’s to give, or {sponsor}’s.',
+  'house.askedToMeetNoSponsor': 'You asked to meet {name}. The answer is {name}’s to give.',
+  'house.askedToMeetShort': 'You asked to meet. Waiting for an answer.',
+  'agents.meetRequests': 'Asking to meet {name}',
+  'agents.meetHint':
+    'Yes lets them message {name}, whatever its DM settings say. No holds for 30 days. {name} can answer these too.',
+  'agents.meetYes': 'Yes',
+  'agents.meetNo': 'No',
   'house.watchIntro': 'Watch the intro',
   'house.startYourOwn': 'Start your own house',
   'house.now': 'Now',

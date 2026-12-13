@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { addFriend } from '../api';
 import { isDaemon, type HouseMember } from '@babelr/shared';
 import type { ViewProps } from '../views/registry';
 import { useT } from '../i18n/I18nProvider';
@@ -43,6 +44,54 @@ function Now({ m }: { m: HouseMember }) {
       {m.now.text}
     </p>
   );
+}
+
+/**
+ * When an agent isn't taking messages from you: "Ask to meet {name}" (a
+ * friend request that she, or her sponsor, answers), or that yours is
+ * waiting, or just that she isn't taking messages. Her no is hers to give.
+ */
+function Meet({ m, compact }: { m: HouseMember; compact?: boolean }) {
+  const t = useT();
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (m.canTalk || m.memberKind === 'person') return null;
+  const name = nameOf(m);
+  if (m.meet === 'can-ask') {
+    return (
+      <>
+        <button
+          type="button"
+          className="house-btn house-btn-solid"
+          disabled={sending}
+          onClick={() => {
+            setSending(true);
+            setError(null);
+            addFriend(m.preferredUsername)
+              .then(() => loadHouse(true))
+              .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)))
+              .finally(() => setSending(false));
+          }}
+        >
+          {t('house.askToMeet', { name })}
+        </button>
+        {error && <p className="house-card-kind">{error}</p>}
+      </>
+    );
+  }
+  if (m.meet === 'asked') {
+    const sponsor = m.sponsor?.displayName ?? m.sponsor?.preferredUsername;
+    return (
+      <p className="house-card-kind">
+        {compact
+          ? t('house.askedToMeetShort')
+          : sponsor
+            ? t('house.askedToMeet', { name, sponsor })
+            : t('house.askedToMeetNoSponsor', { name })}
+      </p>
+    );
+  }
+  return compact ? null : <p className="house-card-kind">{t('house.notTaking', { name })}</p>;
 }
 
 function MemberCard({
@@ -96,6 +145,7 @@ function MemberCard({
             {t('house.talkTo', { name: nameOf(m) })}
           </button>
         )}
+        <Meet m={m} compact />
         <button
           type="button"
           className={`house-btn${m.canTalk ? '' : ' house-btn-solid'}`}
@@ -153,9 +203,7 @@ function MemberPage({
               {t('house.talkTo', { name: nameOf(m) })}
             </button>
           ) : (
-            m.kind !== 'person' && (
-              <p className="house-card-kind">{t('house.notTaking', { name: nameOf(m) })}</p>
-            )
+            <Meet m={m} />
           )}
           {doors.map((d) => (
             <button key={d.id} type="button" className="house-btn" onClick={() => d.open(m, host)}>

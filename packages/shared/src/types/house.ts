@@ -30,6 +30,11 @@ export interface HouseMember {
   /** Would a DM from you reach them now (a DM already open, or their policy
    *  allows it)? False for yourself. */
   canTalk: boolean;
+  /** When an agent isn't taking messages from you: 'can-ask' offers "Ask to
+   *  meet" (a friend request it or its sponsor answers), 'asked' means yours
+   *  is waiting. Null otherwise (you can talk, it's a person, or asking
+   *  isn't possible right now). */
+  meet: 'can-ask' | 'asked' | null;
   /** The person responsible for an agent. */
   sponsor: { id: string; preferredUsername: string; displayName: string | null } | null;
 }
