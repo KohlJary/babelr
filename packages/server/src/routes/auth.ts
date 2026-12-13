@@ -453,6 +453,55 @@ export default async function authRoutes(fastify: FastifyInstance) {
     };
   });
 
+  // Driving: whether the person's phone is connected to their car (the
+  // house car app reports Android Auto's connection state; no location).
+  // The app refreshes it while connected; a report older than
+  // DRIVING_TTL_MS counts as not driving, so a phone that died in the car
+  // doesn't leave it on. Only the person sets it, with their own session.
+  fastify.put<{ Body: { driving?: unknown } }>('/auth/driving', async (request, reply) => {
+    if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
+    if (request.agentScopes) return reply.status(403).send({ error: 'Only the person sets this' });
+    const { driving } = request.body ?? {};
+    if (typeof driving !== 'boolean') {
+      return reply.status(400).send({ error: 'driving must be true or false' });
+    }
+    const [fresh] = await db
+      .select({ properties: actors.properties })
+      .from(actors)
+      .where(eq(actors.id, request.actor.id))
+      .limit(1);
+    const props = (fresh?.properties as Record<string, unknown>) ?? {};
+    const prev = props.driving as { on?: boolean; since?: string } | undefined;
+    const now = new Date().toISOString();
+    // `since` is when this state began; `at` is the latest report.
+    const since = prev?.on === driving && prev.since ? prev.since : now;
+    await db
+      .update(actors)
+      .set({
+        properties: { ...props, driving: { on: driving, since, at: now } },
+        updatedAt: new Date(),
+      })
+      .where(eq(actors.id, request.actor.id));
+    return { driving, since };
+  });
+
+  // Read by the person and by the agents they sponsor (their house), so a
+  // daemon or a Daedalus session can hold a pitch until a drive. Nobody else.
+  fastify.get<{ Params: { userId: string } }>('/users/:userId/driving', async (request, reply) => {
+    if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
+    const { userId } = request.params;
+    if (request.actor.id !== userId && request.actor.sponsorId !== userId) {
+      return reply.status(404).send({ error: 'Not found' });
+    }
+    const [user] = await db
+      .select({ properties: actors.properties })
+      .from(actors)
+      .where(eq(actors.id, userId))
+      .limit(1);
+    if (!user) return reply.status(404).send({ error: 'Not found' });
+    return drivingView((user.properties as Record<string, unknown>)?.driving);
+  });
+
   // Look up a user by handle (supports remote via WebFinger)
   fastify.post<{ Body: { handle: string } }>('/users/lookup', async (request, reply) => {
     if (!request.actor) {
@@ -975,4 +1024,18 @@ export default async function authRoutes(fastify: FastifyInstance) {
 
     return { disabled: true };
   });
+}
+
+/** A report older than this counts as not driving. The app refreshes every 10 minutes. */
+export const DRIVING_TTL_MS = 30 * 60 * 1000;
+
+export function drivingView(
+  raw: unknown,
+  now = Date.now(),
+): { driving: boolean; since: string | null; stale: boolean } {
+  const d = raw as { on?: unknown; since?: unknown; at?: unknown } | undefined;
+  if (!d || typeof d.at !== 'string') return { driving: false, since: null, stale: false };
+  const stale = now - Date.parse(d.at) > DRIVING_TTL_MS;
+  const on = d.on === true && !stale;
+  return { driving: on, since: on && typeof d.since === 'string' ? d.since : null, stale };
 }

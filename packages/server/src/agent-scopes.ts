@@ -173,6 +173,8 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   'PUT /auth/publickey': { scope: 'keys:write', action: 'key.publish' },
   // What the agent says it's doing now, in its own words (routes/house.ts).
   'PUT /me/now': { scope: 'status:write', action: 'agent.now' },
+  // Whether the sponsor is driving (routes/auth.ts checks it's their sponsor).
+  'GET /users/:userId/driving': { scope: null, action: 'driving.read' },
 
   // Saying no and leaving: any token (see the header comment).
   'POST /dms/:dmId/leave': { scope: null, action: 'dm.leave' },
@@ -343,7 +345,11 @@ export function checkScopes(
 }
 
 /** May a token socket subscribe to this channel? The same scope its REST read would need. */
-export function socketMayFollow(scopes: readonly string[], channelId: string, isDm: boolean): boolean {
+export function socketMayFollow(
+  scopes: readonly string[],
+  channelId: string,
+  isDm: boolean,
+): boolean {
   const need = isDm ? 'dms:read' : 'channels:read';
   return scopes.includes(need) || scopes.includes(`${need}:${channelId}`);
 }
