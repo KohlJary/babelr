@@ -5,7 +5,7 @@ import { parseRoute, pathFor, routeForShell, type Route } from './routes';
 describe('routes', () => {
   it('reads every kind of link', () => {
     expect(parseRoute('/')).toEqual({ kind: 'home' });
-    expect(parseRoute('/house/')).toEqual({ kind: 'house' });
+    expect(parseRoute('/home/')).toEqual({ kind: 'house' });
     expect(parseRoute('/@cass')).toEqual({ kind: 'member', username: 'cass' });
     expect(parseRoute('/dm/3f2a-9b')).toEqual({ kind: 'dm', dmId: '3f2a-9b' });
     expect(parseRoute('/v/plans', '#slug=babelr-daemon-first&tab=2')).toEqual({
@@ -42,6 +42,33 @@ describe('routes', () => {
     for (const r of routes) {
       const [path, hash = ''] = pathFor(r).split('#');
       expect(parseRoute(path, hash ? `#${hash}` : '')).toEqual(r);
+    }
+  });
+
+  it('never writes a path the server answers itself (a reload must get the app)', () => {
+    // API routes are mounted at the root too: GET /house is the House API.
+    const api = [
+      '/house',
+      '/auth/',
+      '/servers',
+      '/channels',
+      '/dms',
+      '/users/',
+      '/agents',
+      '/plugins/',
+    ];
+    const kinds: Route[] = [
+      { kind: 'house' },
+      { kind: 'member', username: 'cass' },
+      { kind: 'dm', dmId: 'x' },
+      { kind: 'view', id: 'servers', state: { a: 1 } },
+      { kind: 'deck', slug: 'd', n: 2 },
+    ];
+    for (const r of kinds) {
+      const p = pathFor(r);
+      expect(p.includes('?')).toBe(false);
+      for (const a of api)
+        expect(p === a || p.startsWith(a + (a.endsWith('/') ? '' : '/'))).toBe(false);
     }
   });
 

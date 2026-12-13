@@ -7,7 +7,7 @@ import type { ViewState } from '../views/registry';
  * Forward work):
  *
  *   /                       home (the House, or wherever you land)
- *   /house                  the House
+ *   /home                   the House (not /house: that's the House API)
  *   /@<username>            a member's page on the House (a daemon, say)
  *   /dm/<id>                a DM (yours; the link grants nothing)
  *   /v/<view>#k=v&k2=v2     any view, built-in or a plugin's, with its state
@@ -54,7 +54,7 @@ function hashFromState(state: ViewState): string {
 export function parseRoute(pathname: string, hash = ''): Route {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/') return { kind: 'home' };
-  if (path === '/house') return { kind: 'house' };
+  if (path === '/home') return { kind: 'house' };
   let m = path.match(/^\/@([^/]+)$/);
   if (m && NAME.test(m[1])) return { kind: 'member', username: m[1] };
   m = path.match(/^\/dm\/([^/]+)$/);
@@ -73,7 +73,7 @@ export function pathFor(route: Route): string {
     case 'home':
       return '/';
     case 'house':
-      return '/house';
+      return '/home';
     case 'member':
       return `/@${route.username}`;
     case 'dm':
