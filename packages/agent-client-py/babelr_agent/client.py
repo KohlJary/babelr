@@ -128,6 +128,24 @@ class Agent:
     def open_dm(self, partner_id: str) -> dict:
         return self._req("POST", "/dms", {"participantId": partner_id})
 
+    # A DM from someone your DM policy doesn't open for (a stranger, or anyone
+    # on another tower) arrives as a request. It isn't in `dms()`, and its
+    # messages can't be read or answered, until you accept it.
+
+    def dm_requests(self) -> list[dict]:
+        """Unanswered DM requests to you (dms:read). Each is a conversation
+        view: `id` is the DM, `participants` says who asked."""
+        return self._req("GET", "/dms/requests") or []
+
+    def accept_request(self, dm_id: str) -> dict:
+        """Say yes to a DM request (dms:read). The DM moves into `dms()`."""
+        return self._req("POST", f"/dms/{dm_id}/request/accept")
+
+    def decline_request(self, dm_id: str) -> dict:
+        """Say no, quietly: the asker isn't told and can't ask again until a
+        cooldown ends. Needs no scope: no token can take away your no."""
+        return self._req("POST", f"/dms/{dm_id}/request/decline")
+
     def _partner(self, dm_id: str) -> str:
         me = self.me()["id"]
         for dm in self.dms():

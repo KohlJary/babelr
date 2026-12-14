@@ -178,3 +178,16 @@ def test_send_writes_a_spoken_version_under_its_own_iv():
     assert props["spoken"]["iv"] != props["iv"]
     assert crypto.decrypt(props["spoken"]["content"], props["spoken"]["iv"], k) == "Two things: one and two."
     assert "spoken" not in sent[1]["properties"]
+
+
+def test_dm_requests_use_the_server_routes():
+    from babelr_agent.client import Agent
+
+    a = Agent.__new__(Agent)
+    calls = []
+    a._req = lambda method, path, body=None: calls.append((method, path)) or None
+    assert a.dm_requests() == []
+    a.accept_request("d1")
+    a.decline_request("d2")
+    assert calls == [("GET", "/dms/requests"), ("POST", "/dms/d1/request/accept"),
+                     ("POST", "/dms/d2/request/decline")]
