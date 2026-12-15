@@ -44,6 +44,17 @@ declare module 'fastify' {
      *  Use it instead of broadcastToAllSubscribers for anything scoped
      *  to a server, so non-members never receive it. */
     broadcastToServerMembers: (serverId: string, message: WsServerMessage) => Promise<void>;
+    /** Threads on things (`[[kind:slug]]`): post into one as a member, made on
+     *  first use. A plugin checks the actor's access before calling. */
+    thingThreads?: {
+      post: (
+        actor: unknown,
+        serverId: string,
+        kind: string,
+        slug: string,
+        content: string,
+      ) => Promise<unknown>;
+    };
     /** Membership and role checks, implemented by the Tower. Plugins
      *  normally call canAccess / requireMember / canManage instead. */
     pluginAccess: {

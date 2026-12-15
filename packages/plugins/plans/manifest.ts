@@ -2857,12 +2857,24 @@ export default definePlugin({
             throw new PlanError('itemId must be an item of this plan', 400);
           itemId = item.id;
         }
+        // The plan's own thread is its discussion now (61201de1): a comment made
+        // through the API (plans-work, the TUI, agents) lands there too, and the
+        // event says so, so the plan page doesn't show it twice.
+        let threaded = false;
+        if (fastify.thingThreads) {
+          try {
+            await fastify.thingThreads.post(actor, plan.serverId, 'plan', plan.slug, body);
+            threaded = true;
+          } catch (err) {
+            request.log.warn({ err }, 'plans: comment not posted to the plan thread');
+          }
+        }
         await log(
           plan,
           actor,
           surfaceOf(request.headers, actor),
           'comment',
-          { body },
+          threaded ? { body, threaded } : { body },
           {
             phaseId,
             itemId,

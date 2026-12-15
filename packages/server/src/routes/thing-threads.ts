@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: MIT
 import type { FastifyInstance } from 'fastify';
+import type { MessageWithAuthor } from '@babelr/shared';
+import type { actors } from '../db/schema/actors.ts';
+import { createMessageInChannel } from './channels.ts';
 import { eq } from 'drizzle-orm';
 import { objects } from '../db/schema/objects.ts';
 import { isServerMember } from '../plugins/plugin-loader.ts';
@@ -23,9 +26,55 @@ export function thingThreadUri(base: string, serverId: string, kind: string, slu
   return `${base}/servers/${serverId}/things/${kind}/${encodeURIComponent(slug)}/thread`;
 }
 
-export default async function thingThreadRoutes(fastify: FastifyInstance) {
-  const db = fastify.db;
+/** The thread's channel id, made if it doesn't exist yet. No access check here:
+ *  callers check membership first. */
+export async function openThingThread(
+  fastify: FastifyInstance,
+  serverId: string,
+  kind: string,
+  slug: string,
+): Promise<string> {
+  if (!KIND_RE.test(kind) || !SLUG_RE.test(slug)) throw new Error('bad kind or slug');
+  const cfg = fastify.config;
+  const base = `${cfg.secureCookies ? 'https' : 'http'}://${cfg.domain}`;
+  const uri = thingThreadUri(base, serverId, kind, slug);
+  await fastify.db
+    .insert(objects)
+    .values({
+      uri,
+      type: 'OrderedCollection',
+      belongsTo: serverId,
+      properties: {
+        name: `${kind}:${slug}`,
+        isThingThread: true,
+        thingKind: kind,
+        thingSlug: slug,
+      },
+    })
+    .onConflictDoNothing({ target: objects.uri });
+  const [row] = await fastify.db
+    .select({ id: objects.id })
+    .from(objects)
+    .where(eq(objects.uri, uri))
+    .limit(1);
+  return row!.id;
+}
 
+/** Post into a thing's thread as `actor` (a member: callers check). For plugins:
+ *  a plan's comment posted through its API lands in the plan's thread too. */
+export async function postToThingThread(
+  fastify: FastifyInstance,
+  actor: typeof actors.$inferSelect,
+  serverId: string,
+  kind: string,
+  slug: string,
+  content: string,
+): Promise<MessageWithAuthor> {
+  const chatId = await openThingThread(fastify, serverId, kind, slug);
+  return createMessageInChannel(fastify, chatId, content, actor);
+}
+
+export default async function thingThreadRoutes(fastify: FastifyInstance) {
   fastify.post<{ Params: { serverId: string; kind: string; slug: string } }>(
     '/servers/:serverId/things/:kind/:slug/thread',
     async (request, reply) => {
@@ -37,20 +86,7 @@ export default async function thingThreadRoutes(fastify: FastifyInstance) {
       if (!(await isServerMember(fastify, request.actor, serverId))) {
         return reply.status(403).send({ error: 'Not a member of this server' });
       }
-      const cfg = fastify.config;
-      const base = `${cfg.secureCookies ? 'https' : 'http'}://${cfg.domain}`;
-      const uri = thingThreadUri(base, serverId, kind, slug);
-      await db
-        .insert(objects)
-        .values({
-          uri,
-          type: 'OrderedCollection',
-          belongsTo: serverId,
-          properties: { name: `${kind}:${slug}`, isThingThread: true, thingKind: kind, thingSlug: slug },
-        })
-        .onConflictDoNothing({ target: objects.uri });
-      const [row] = await db.select({ id: objects.id }).from(objects).where(eq(objects.uri, uri)).limit(1);
-      return { chatId: row!.id, kind, slug };
+      return { chatId: await openThingThread(fastify, serverId, kind, slug), kind, slug };
     },
   );
 }

@@ -271,4 +271,14 @@ export interface PluginClientApi {
   /** Tell the host an `isAvailable` answer changed, so the sidebar
    *  re-renders now rather than whenever something else redraws it. */
   availabilityChanged?: () => void;
+  /** Host components a plugin can render. `ThingThread` is the thread on a
+   *  `[[kind:slug]]` (made on first open): a full chat, members only. */
+  components?: {
+    ThingThread?: (props: {
+      serverId: string;
+      kind: string;
+      slug: string;
+      actor: unknown;
+    }) => unknown;
+  };
 }

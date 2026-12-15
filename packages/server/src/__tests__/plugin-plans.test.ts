@@ -175,9 +175,12 @@ describe('plans', () => {
     expect(events[3]).toMatchObject({
       actor: { name: 'cass' },
       surface: 'babelr-organ',
-      detail: { body: 'I want this.' },
+      detail: { body: 'I want this.', threaded: true },
     });
-    expect(wsSent).toEqual([]);
+    // Plans broadcasts nothing itself. The one message is the comment in the plan's
+    // own thread (61201de1), sent only to that thread's channel (members only).
+    expect(wsSent).toHaveLength(1);
+    expect(wsSent[0].to).toMatch(/^channel:/);
   });
 
   it('only the owner approves; build work waits for approval; done needs a resolution', async () => {
@@ -1432,5 +1435,37 @@ describe('pitches: a session asks Kohl to pick, by voice or on a screen', () => 
         (await call('PATCH', `/plans/${slug}`, h.carol, { needsYesFrom: ['cass'] })).status,
       ).toBe(200);
     });
+  });
+});
+
+describe('a plan discussion is the plan thread (61201de1)', () => {
+  it('a comment made through the API lands in the plan thread, and its event says so', async () => {
+    const h = await house();
+    const { slug } = await planWithPhase(h);
+    await call('POST', `/plans/${slug}/comments`, h.cass, { body: 'Thread me.' }, 'babelr-organ');
+    const open = await app.inject({
+      method: 'POST',
+      url: `/servers/${h.serverId}/things/plan/${slug}/thread`,
+      headers: { cookie: h.kohl.cookie },
+    });
+    const { chatId } = JSON.parse(open.body);
+    const msgs = await app.inject({
+      method: 'GET',
+      url: `/channels/${chatId}/messages`,
+      headers: { cookie: h.carol.cookie },
+    });
+    expect(msgs.body).toContain('Thread me.');
+    const events = (await call('GET', `/plans/${slug}/events`, h.kohl)).json();
+    expect(events.at(-1)).toMatchObject({
+      action: 'comment',
+      detail: { body: 'Thread me.', threaded: true },
+    });
+    // Bob isn't in the server: the thread is closed to him.
+    const bob = await app.inject({
+      method: 'GET',
+      url: `/channels/${chatId}/messages`,
+      headers: { cookie: h.bob.cookie },
+    });
+    expect(bob.statusCode).toBe(403);
   });
 });

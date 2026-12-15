@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  createElement,
 } from 'react';
 import type { ReactNode } from 'react';
 import { marked } from 'marked';
@@ -81,14 +82,25 @@ const PHASE_LABEL: Record<PlanPhase['status'], string> = {
   declined: 'Declined',
 };
 
+type ThreadComponent = (props: {
+  serverId: string;
+  kind: string;
+  slug: string;
+  actor: unknown;
+}) => unknown;
+
 export function PlansView({
   routeBase,
   onClose,
   serverId,
   initialSlug,
   dm,
+  Thread,
+  actor,
 }: {
   routeBase: string;
+  Thread?: ThreadComponent;
+  actor?: unknown;
   onClose: () => void;
   serverId: string | null;
   initialSlug?: string | null;
@@ -301,7 +313,11 @@ export function PlansView({
           {chat ? (
             <ChatPane routeBase={routeBase} agent="robokohl" dm={dm} />
           ) : (
-            plan && !creating && !onYou && <History plan={plan} events={events} act={act} />
+            plan &&
+            !creating &&
+            !onYou && (
+              <History plan={plan} events={events} act={act} Thread={Thread} actor={actor} />
+            )
           )}
         </div>
       </OpenedItem.Provider>
@@ -2032,12 +2048,34 @@ function describe(e: PlanEvent, plan: PlanDetail): string {
   }
 }
 
-function History({ plan, events, act }: { plan: PlanDetail; events: PlanEvent[]; act: Act }) {
+function History({
+  plan,
+  events,
+  act,
+  Thread,
+  actor,
+}: {
+  plan: PlanDetail;
+  events: PlanEvent[];
+  act: Act;
+  Thread?: ThreadComponent;
+  actor?: unknown;
+}) {
   const [text, setText] = useState('');
   const [tab, setTab] = useState<'talk' | 'all'>('talk');
+  // With the host's thread (61201de1) the discussion is the plan's own thread;
+  // comments from before it (not posted there) show above it as earlier discussion.
+  const threaded = !!Thread && !!actor;
   const shown = useMemo(
-    () => (tab === 'talk' ? events.filter((e) => e.action === 'comment') : events),
-    [events, tab],
+    () =>
+      tab === 'talk'
+        ? events.filter(
+            (e) =>
+              e.action === 'comment' &&
+              !(threaded && (e.detail as { threaded?: boolean }).threaded),
+          )
+        : events,
+    [events, tab, threaded],
   );
   return (
     <aside className="plans-history" aria-label="Discussion and history">
@@ -2059,8 +2097,13 @@ function History({ plan, events, act }: { plan: PlanDetail; events: PlanEvent[];
           Everything ({events.length})
         </button>
       </div>
+      {threaded && tab === 'talk' && shown.length > 0 && (
+        <div className="plans-hint">Earlier discussion</div>
+      )}
       <ol className="plans-events">
-        {shown.length === 0 && <li className="plans-hint">Nothing yet.</li>}
+        {shown.length === 0 && !(threaded && tab === 'talk') && (
+          <li className="plans-hint">Nothing yet.</li>
+        )}
         {shown.map((e) =>
           e.action === 'comment' ? (
             <li key={e.seq} className="plans-comment">
@@ -2086,32 +2129,44 @@ function History({ plan, events, act }: { plan: PlanDetail; events: PlanEvent[];
           ),
         )}
       </ol>
-      <div className="plans-compose">
-        <textarea
-          rows={3}
-          placeholder="Say something about this plan"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={async (e) => {
-            if (e.key === 'Enter' && !e.shiftKey && text.trim()) {
-              e.preventDefault();
+      {threaded && tab === 'talk' ? (
+        <div className="plans-thread">
+          {createElement(Thread as never, {
+            key: plan.slug,
+            serverId: plan.serverId,
+            kind: 'plan',
+            slug: plan.slug,
+            actor,
+          })}
+        </div>
+      ) : (
+        <div className="plans-compose">
+          <textarea
+            rows={3}
+            placeholder="Say something about this plan"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={async (e) => {
+              if (e.key === 'Enter' && !e.shiftKey && text.trim()) {
+                e.preventDefault();
+                if (await act(`/plans/${plan.slug}/comments`, 'POST', { body: text.trim() }))
+                  setText('');
+              }
+            }}
+          />
+          <button
+            type="button"
+            className="plans-primary"
+            disabled={!text.trim()}
+            onClick={async () => {
               if (await act(`/plans/${plan.slug}/comments`, 'POST', { body: text.trim() }))
                 setText('');
-            }
-          }}
-        />
-        <button
-          type="button"
-          className="plans-primary"
-          disabled={!text.trim()}
-          onClick={async () => {
-            if (await act(`/plans/${plan.slug}/comments`, 'POST', { body: text.trim() }))
-              setText('');
-          }}
-        >
-          Send
-        </button>
-      </div>
+            }}
+          >
+            Send
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

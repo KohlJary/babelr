@@ -44,9 +44,12 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
       const host = props.host as {
         closeView: () => void;
         selectedServer: { id: string; name: string } | null;
+        actor?: unknown;
       };
       return createElement(PlansView as never, {
         routeBase,
+        Thread: api.components?.ThingThread,
+        actor: host.actor,
         onClose: host.closeView,
         serverId: host.selectedServer?.id ?? null,
         initialSlug: (props.viewState?.slug as string | undefined) ?? null,

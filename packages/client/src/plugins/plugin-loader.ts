@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { ThingThread } from '../components/ThingThread';
 import { pluginDM } from '../crypto/dm';
 import type {
   PluginClientApi,
@@ -103,6 +104,7 @@ export async function initPlugins(): Promise<void> {
       routeBase: `/api/plugins/${manifest.id}`,
       dm: pluginDM,
       session: { isSignedIn, onChange: onSessionChange },
+      components: { ThingThread: ThingThread as never },
       // Views, panels and this plugin's doors all ask again.
       availabilityChanged: () => {
         daemonAvailabilityChanged(manifest.id);

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import { postToThingThread } from '../routes/thing-threads.ts';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
 import { sql } from 'drizzle-orm';
@@ -212,6 +213,12 @@ function decorateAccess(fastify: FastifyInstance): void {
         if (!actor?.id || typeof serverId !== 'string' || !UUID_RE.test(serverId)) return false;
         return hasPermission(fastify.db, serverId, actor.id, PERMISSIONS.MANAGE_SERVER);
       },
+    });
+  }
+  if (!fastify.hasDecorator('thingThreads')) {
+    fastify.decorate('thingThreads', {
+      post: (actor: unknown, serverId: string, kind: string, slug: string, content: string) =>
+        postToThingThread(fastify, actor as never, serverId, kind, slug, content),
     });
   }
   if (!fastify.hasDecorator('broadcastToServerMembers')) {
