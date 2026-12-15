@@ -53,6 +53,13 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
         onClose: host.closeView,
         serverId: host.selectedServer?.id ?? null,
         initialSlug: (props.viewState?.slug as string | undefined) ?? null,
+        // Deep links (/v/plans#slug=…&phase=…, #goal=…): the view follows the
+        // URL, and writes where it goes back to it.
+        viewState: props.viewState ?? {},
+        nav: (state: Record<string, string>) =>
+          (
+            host as { navCtx?: { openView: (id: string, s?: Record<string, unknown>) => void } }
+          ).navCtx?.openView('plans', state),
         dm: api.dm,
       });
     },

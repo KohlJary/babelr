@@ -110,6 +110,24 @@ export type { Queued as QueuedPitch } from './pitch.js';
  * refetch.
  */
 
+/**
+ * A stable link into the Plans view, as the app routes it: /v/plans#k=v.
+ * Agents paste it with the title whenever they ask for a yes (Kohl,
+ * 2026-12-14: "phase 2 and 3 of *what fucking plan*").
+ */
+export function planLink(at: {
+  slug?: string;
+  phase?: string;
+  item?: string;
+  goal?: string;
+}): string {
+  const q = new URLSearchParams();
+  for (const k of ['goal', 'slug', 'phase', 'item'] as const) {
+    if (at[k]) q.set(k, at[k] as string);
+  }
+  return `/v/plans#${q.toString()}`;
+}
+
 export type ItemKind = 'build' | 'outreach' | 'research' | 'decision' | 'ask';
 export const ITEM_KINDS: readonly ItemKind[] = ['build', 'outreach', 'research', 'decision', 'ask'];
 /** How a phase's yes was given: a click on the phase, the whole plan's yes, or silence. */
@@ -137,7 +155,8 @@ export interface Goal {
   createdBy: Who;
   createdAt: string;
   updatedAt: string;
-  plans: { slug: string; title: string; status: PlanStatus }[];
+  plans: { slug: string; title: string; status: PlanStatus; link: string }[];
+  link: string;
   /** Whether the caller can give or revoke its go (the server's owner, as a person). */
   canGo: boolean;
 }
@@ -213,6 +232,8 @@ export interface PlanPhase {
   proposedAt: string | null;
   /** Usernames still to say yes, while proposed. */
   awaiting: string[];
+  /** Its stable link (planLink). */
+  link: string;
   /** Every item is an outreach draft: each gets its own send yes, and the
    * phase is never proposed or approved as a whole (an inbox, not a step). */
   holdingPen: boolean;
@@ -237,6 +258,7 @@ export interface Plan {
 }
 
 export interface PlanDetail extends Plan {
+  link: string;
   /** The goal it's filed under: while that has a go, the goal approves its phases. */
   underGoal: { slug: string; title: string; status: GoalStatus; owner: string } | null;
   phases: PlanPhase[];
@@ -258,12 +280,14 @@ export interface PlanDetail extends Plan {
 }
 
 export interface PlanSummary extends Plan {
+  link: string;
   phaseCounts: Record<PhaseStatus, number>;
   itemCounts: { total: number; done: number };
   awaitingMe: number;
 }
 
 export interface OnYouEntry {
+  link: string;
   item: PlanItem;
   planSlug: string;
   planTitle: string;
@@ -277,6 +301,8 @@ export interface OnYouEntry {
 
 export interface OnYouPhase {
   phase: PlanPhase;
+  /** The phase's link (same as phase.link). */
+  link: string;
   planSlug: string;
   planTitle: string;
 }
@@ -1320,6 +1346,7 @@ export default definePlugin({
       }
       return {
         ...plan,
+        link: planLink({ slug: plan.slug }),
         underGoal: goal
           ? { slug: goal.slug, title: goal.title, status: goal.status, owner: goal.owner }
           : null,
@@ -1335,6 +1362,7 @@ export default definePlugin({
           const pen = isPen(items, f.id);
           const its = own.get(f.id) ?? approvers;
           return {
+            link: planLink({ slug: plan.slug, phase: f.id }),
             needsYesFrom: phaseNeeds(f),
             approvers: its,
             id: f.id,
@@ -1395,6 +1423,7 @@ export default definePlugin({
           const mine = actor.preferredUsername.toLowerCase();
           out.push({
             ...plan,
+            link: planLink({ slug: plan.slug }),
             phaseCounts,
             itemCounts: {
               total: d.items.filter((i) => i.status !== 'declined').length,
@@ -1870,7 +1899,8 @@ export default definePlugin({
         createdBy: { id: g.created_by, name: g.created_by_name },
         createdAt: iso(g.created_at),
         updatedAt: iso(g.updated_at),
-        plans,
+        plans: plans.map((p) => ({ ...p, link: planLink({ slug: p.slug }) })),
+        link: planLink({ goal: g.slug }),
         canGo: await isServerOwner(g.server_id, actor),
       };
     }
@@ -2842,10 +2872,10 @@ export default definePlugin({
           // A plan under a goal isn't on Kohl's list: the goal is (Kohl, 2026-12-14).
           for (const f of plan.goalId ? [] : d.phases) {
             if (f.awaiting.some((n) => n.toLowerCase() === owner)) {
-              phases.push({ phase: f, planSlug: plan.slug, planTitle: plan.title });
+              phases.push({ phase: f, link: f.link, planSlug: plan.slug, planTitle: plan.title });
             }
             if (f.unseen && d.approvers.some((n) => n.toLowerCase() === owner)) {
-              unseen.push({ phase: f, planSlug: plan.slug, planTitle: plan.title });
+              unseen.push({ phase: f, link: f.link, planSlug: plan.slug, planTitle: plan.title });
             }
           }
           for (const it of d.items) {
@@ -2878,6 +2908,7 @@ export default definePlugin({
         const entry = (p: Placed): OnYouEntry => {
           const w = where.get(p.id)!;
           return {
+            link: planLink({ slug: w.plan.slug, item: w.item.id }),
             item: w.item,
             planSlug: w.plan.slug,
             planTitle: w.plan.title,

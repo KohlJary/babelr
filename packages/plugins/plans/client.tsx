@@ -24,6 +24,8 @@ import type {
   PlanPhase,
   PlanSummary,
   Unseen,
+  Goal,
+  GoalStatus,
 } from './manifest.js';
 
 /**
@@ -97,6 +99,8 @@ export function PlansView({
   dm,
   Thread,
   actor,
+  viewState,
+  nav,
 }: {
   routeBase: string;
   Thread?: ThreadComponent;
@@ -105,6 +109,8 @@ export function PlansView({
   serverId: string | null;
   initialSlug?: string | null;
   dm?: DMCrypto;
+  viewState?: Record<string, unknown>;
+  nav?: (state: Record<string, string>) => void;
 }) {
   const [plans, setPlans] = useState<PlanSummary[] | null>(null);
   const [slug, setSlug] = useState<string | null>(initialSlug ?? null);
@@ -114,7 +120,40 @@ export function PlansView({
   const [creating, setCreating] = useState(false);
   // Land on what's on Kohl unless a link named a plan: the filter is the point.
   const [onYou, setOnYou] = useState(!initialSlug);
-  const [focus, setFocus] = useState<string | null>(null);
+  const vs = (k: string) => (typeof viewState?.[k] === 'string' ? (viewState[k] as string) : null);
+  const [focus, setFocus] = useState<string | null>(vs('item'));
+  const [phaseFocus, setPhaseFocus] = useState<string | null>(vs('phase'));
+  const [goalSlug, setGoalSlug] = useState<string | null>(vs('goal'));
+  // The URL is where we are: follow it (a pasted link, Back, Forward).
+  const here = JSON.stringify([vs('goal'), vs('slug'), vs('phase'), vs('item')]);
+  useEffect(() => {
+    const [g, sl, ph, it] = JSON.parse(here) as (string | null)[];
+    if (!g && !sl && !ph && !it && !viewState) return;
+    setGoalSlug(g);
+    if (sl) setSlug(sl);
+    setPhaseFocus(ph);
+    setFocus(it);
+    setOnYou(!g && !sl);
+    setCreating(false);
+  }, [here]);
+  /** Go somewhere in Plans, through the URL when the host gives one. */
+  const go = useCallback(
+    (to: { slug?: string; phase?: string; item?: string; goal?: string }) => {
+      const state: Record<string, string> = {};
+      for (const [k, v] of Object.entries(to)) if (v) state[k] = v;
+      if (nav) {
+        nav(state);
+        return;
+      }
+      setGoalSlug(to.goal ?? null);
+      if (to.slug) setSlug(to.slug);
+      setPhaseFocus(to.phase ?? null);
+      setFocus(to.item ?? null);
+      setOnYou(!to.goal && !to.slug);
+      setCreating(false);
+    },
+    [nav],
+  );
   const [chat, setChat] = useState(() => {
     try {
       return localStorage.getItem('plans:chat') === '1';
@@ -243,6 +282,7 @@ export function PlansView({
               className={`plans-list-item plans-onyou-tab${onYou ? ' plans-current' : ''}`}
               aria-current={onYou ? 'true' : undefined}
               onClick={() => {
+                go({});
                 setOnYou(true);
                 setCreating(false);
               }}
@@ -256,13 +296,9 @@ export function PlansView({
                 <li key={p.id}>
                   <button
                     type="button"
-                    className={`plans-list-item${!onYou && p.slug === slug ? ' plans-current' : ''}`}
-                    aria-current={!onYou && p.slug === slug ? 'true' : undefined}
-                    onClick={() => {
-                      setSlug(p.slug);
-                      setCreating(false);
-                      setOnYou(false);
-                    }}
+                    className={`plans-list-item${!onYou && !goalSlug && p.slug === slug ? ' plans-current' : ''}`}
+                    aria-current={!onYou && !goalSlug && p.slug === slug ? 'true' : undefined}
+                    onClick={() => go({ slug: p.slug })}
                   >
                     <span className="plans-list-title">{p.title}</span>
                     <span className="plans-list-meta">
@@ -285,7 +321,7 @@ export function PlansView({
                 serverId={serverId}
                 onCreated={(s) => {
                   setCreating(false);
-                  setSlug(s);
+                  go({ slug: s });
                   void loadList();
                 }}
                 onCancel={() => setCreating(false)}
@@ -294,16 +330,27 @@ export function PlansView({
               <OnYouView
                 routeBase={routeBase}
                 decides={plan?.decidesSends ?? false}
-                onOpen={(s, itemId) => {
-                  setSlug(s);
-                  setFocus(itemId ?? null);
-                  setOnYou(false);
-                }}
+                onOpen={(s, itemId, phaseId) => go({ slug: s, item: itemId, phase: phaseId })}
+                onGoal={(g) => go({ goal: g })}
                 onViewing={report}
+              />
+            ) : goalSlug ? (
+              <GoalBody
+                routeBase={routeBase}
+                slug={goalSlug}
+                onPlan={(s) => go({ slug: s })}
+                onChanged={() => void loadList()}
               />
             ) : plan ? (
               <FocusItem.Provider value={focus}>
-                <PlanBody plan={plan} events={events} act={act} routeBase={routeBase} />
+                <PlanBody
+                  plan={plan}
+                  events={events}
+                  act={act}
+                  routeBase={routeBase}
+                  phaseFocus={phaseFocus}
+                  onGoal={(g) => go({ goal: g })}
+                />
               </FocusItem.Provider>
             ) : (
               <p className="plans-hint">Pick a plan, or start one.</p>
@@ -315,7 +362,8 @@ export function PlansView({
           ) : (
             plan &&
             !creating &&
-            !onYou && (
+            !onYou &&
+            !goalSlug && (
               <History plan={plan} events={events} act={act} Thread={Thread} actor={actor} />
             )
           )}
@@ -327,15 +375,149 @@ export function PlansView({
 
 // ── on you: the next step on every path ───────────────────────────────
 
+const firstLine = (t: string) =>
+  (t || '')
+    .split('\n')
+    .find((l) => l.trim())
+    ?.replace(/^[#*\s-]+/, '') ?? '';
+
+/** Copy an absolute link to something in Plans. */
+function CopyLink({ link, label = 'Copy link' }: { link: string; label?: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <button
+      type="button"
+      className="plans-link"
+      title={link}
+      onClick={() => {
+        void navigator.clipboard?.writeText(`${window.location.origin}${link}`).then(() => {
+          setDone(true);
+          setTimeout(() => setDone(false), 1500);
+        });
+      }}
+    >
+      {done ? 'Copied' : label}
+    </button>
+  );
+}
+
+/**
+ * Waiting on you, at the top of Plans: one row per thing that needs Kohl,
+ * with its action on the row. Goals waiting on a go, phases (of plans
+ * outside any goal) waiting on a yes, and what's Kohl's by identity:
+ * decisions that are Kohl's, and outreach drafts waiting on a send yes.
+ * A plan under a goal is never here: the goal is (Kohl, 2026-12-14).
+ */
+function Waiting({
+  data,
+  act,
+  onOpen,
+  onGoal,
+}: {
+  data: OnYou;
+  act: Act;
+  onOpen: (slug: string, itemId?: string, phaseId?: string) => void;
+  onGoal: (slug: string) => void;
+}) {
+  const mine = [...data.next, ...data.more, ...data.blocked];
+  const identity = mine.filter(
+    (e) =>
+      (e.item.kind === 'decision' && e.item.status === 'open') ||
+      (!!e.item.outreach && ['pending', 'edited'].includes(e.item.outreach.sendStatus)),
+  );
+  const n = data.goals.length + data.phases.length + identity.length;
+  return (
+    <section className="plans-phase plans-waiting">
+      <h3>Waiting on you{n ? ` (${n})` : ''}</h3>
+      {n === 0 && <p className="plans-hint">Nothing needs your yes.</p>}
+      <ul>
+        {data.goals.map((g) => (
+          <li key={g.id} className="plans-onyou-row plans-waiting-row">
+            <span className="plans-chip">Goal</span>
+            <button type="button" className="plans-onyou-open" onClick={() => onGoal(g.slug)}>
+              <span className="plans-item-title">{g.title}</span>
+              <span className="plans-onyou-where">
+                carried by {g.owner} · {firstLine(g.doneMeans || g.summary)}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="plans-approve"
+              title="Every plan filed under this goal is approved, now and as it's filed; revoke any time"
+              onClick={() => void act(`/goals/${g.slug}/go`, 'POST')}
+            >
+              Go
+            </button>
+          </li>
+        ))}
+        {data.phases.map((p) => (
+          <li key={p.phase.id} className="plans-onyou-row plans-waiting-row">
+            <span className="plans-chip">Phase</span>
+            <button
+              type="button"
+              className="plans-onyou-open"
+              onClick={() => onOpen(p.planSlug, undefined, p.phase.id)}
+            >
+              <span className="plans-item-title">
+                {p.planTitle} → {p.phase.title}
+              </span>
+              <span className="plans-onyou-where">{firstLine(p.phase.goal)}</span>
+            </button>
+            <button
+              type="button"
+              className="plans-approve"
+              onClick={() => void act(`/phases/${p.phase.id}/approve`, 'POST')}
+            >
+              Approve
+            </button>
+            <button
+              type="button"
+              className="plans-secondary"
+              onClick={() => void act(`/phases/${p.phase.id}/hold`, 'POST', {})}
+            >
+              Hold
+            </button>
+          </li>
+        ))}
+        {identity.map((e) => (
+          <li key={e.item.id} className="plans-onyou-row plans-waiting-row">
+            <span className="plans-chip">{e.item.outreach ? 'Send' : 'Decision'}</span>
+            <button
+              type="button"
+              className="plans-onyou-open"
+              onClick={() => onOpen(e.planSlug, e.item.id)}
+            >
+              <span className="plans-item-title">{e.item.title}</span>
+              <span className="plans-onyou-where">
+                {e.planTitle}
+                {e.item.why ? ` · ${e.item.why}` : ''}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="plans-secondary"
+              onClick={() => onOpen(e.planSlug, e.item.id)}
+            >
+              {e.item.outreach ? 'Read and decide' : 'Decide'}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
 function OnYouView({
   routeBase,
   decides,
   onOpen,
+  onGoal,
   onViewing,
 }: {
   routeBase: string;
   decides: boolean;
-  onOpen: (slug: string, itemId?: string) => void;
+  onOpen: (slug: string, itemId?: string, phaseId?: string) => void;
+  onGoal: (slug: string) => void;
   onViewing: (v: ViewingIn) => void;
 }) {
   const [data, setData] = useState<OnYou | null>(null);
@@ -457,7 +639,7 @@ function OnYouView({
   const entryOf = (n: MapNode): OnYouEntry =>
     [...data.next, ...data.more, ...data.blocked, ...data.stuck].find(
       (e) => e.item.id === n.item.id,
-    ) ?? { ...n, unlocks: 0 };
+    ) ?? { ...n, unlocks: 0, link: `/v/plans#slug=${n.planSlug}&item=${n.item.id}` };
 
   const row = (e: OnYouEntry, i?: number, openFirst = false) => (
     <li key={e.item.id} className="plans-onyou-row">
@@ -527,15 +709,6 @@ function OnYouView({
     </li>
   );
 
-  const phaseRow = (p: OnYou['phases'][number]) => (
-    <li key={p.phase.id} className="plans-onyou-row">
-      <button type="button" className="plans-onyou-open" onClick={() => onOpen(p.planSlug)}>
-        <span className="plans-item-title">{p.phase.title}</span>
-        <span className="plans-onyou-where">{p.planTitle}</span>
-      </button>
-    </li>
-  );
-
   const fold = (label: string, xs: OnYouEntry[], offset?: number) =>
     xs.length > 0 && (
       <details className="plans-onyou-fold">
@@ -571,67 +744,7 @@ function OnYouView({
         )}
       </div>
       {error && <div className="plans-error">{error}</div>}
-      {data.goals?.length > 0 && (
-        <section className="plans-phase">
-          <h3>Goals waiting on your go</h3>
-          <ul>
-            {data.goals.map((g) => (
-              <li key={g.id} className="plans-onyou-row plans-goal-row">
-                <details>
-                  <summary>
-                    <span className="plans-item-title">{g.title}</span>
-                    <span className="plans-onyou-where">
-                      {' '}
-                      · carried by {g.owner} · {g.plans.length} plan
-                      {g.plans.length === 1 ? '' : 's'}
-                    </span>
-                  </summary>
-                  {g.summary && (
-                    <div className="plans-md" dangerouslySetInnerHTML={{ __html: md(g.summary) }} />
-                  )}
-                  {g.doneMeans && (
-                    <p>
-                      <strong>Done means:</strong> {g.doneMeans}
-                    </p>
-                  )}
-                  {g.escalation && (
-                    <>
-                      <strong>Still comes to you:</strong>
-                      <div
-                        className="plans-md"
-                        dangerouslySetInnerHTML={{ __html: md(g.escalation) }}
-                      />
-                    </>
-                  )}
-                  {g.plans.length > 0 && (
-                    <ul>
-                      {g.plans.map((p) => (
-                        <li key={p.slug}>
-                          <button
-                            type="button"
-                            className="plans-link"
-                            onClick={() => onOpen(p.slug)}
-                          >
-                            {p.title}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </details>
-                <button
-                  type="button"
-                  className="plans-approve"
-                  title="Every plan filed under this goal is approved, now and as it's filed; revoke any time"
-                  onClick={() => void act(`/goals/${g.slug}/go`, 'POST')}
-                >
-                  Go
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <Waiting data={data} act={act} onOpen={onOpen} onGoal={onGoal} />
       {data.unseen?.length > 0 && (
         <section className="plans-phase">
           <h3>Moved under your yes</h3>
@@ -665,22 +778,6 @@ function OnYouView({
               </li>
             ))}
           </ul>
-        </section>
-      )}
-      {data.phasesNext.length > 0 && (
-        <section className="plans-phase">
-          <h3>Phases waiting on your yes</h3>
-          <ul>{data.phasesNext.map(phaseRow)}</ul>
-          {data.phases.length > data.phasesNext.length && (
-            <details className="plans-onyou-fold">
-              <summary>{data.phases.length - data.phasesNext.length} more phases waiting</summary>
-              <ul>
-                {data.phases
-                  .filter((p) => !data.phasesNext.some((q) => q.phase.id === p.phase.id))
-                  .map(phaseRow)}
-              </ul>
-            </details>
-          )}
         </section>
       )}
       {showMap && shown ? (
@@ -1058,6 +1155,135 @@ function ChatPane({
 
 // ── a new plan ────────────────────────────────────────────────────────
 
+/** A goal's page: what it is, its plans, Kohl's go, and its history. */
+function GoalBody({
+  routeBase,
+  slug,
+  onPlan,
+  onChanged,
+}: {
+  routeBase: string;
+  slug: string;
+  onPlan: (slug: string) => void;
+  onChanged: () => void;
+}) {
+  type GoalPage = Goal & { events: PlanEvent[] };
+  const [g, setG] = useState<GoalPage | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    try {
+      setG(await call<GoalPage>(`${routeBase}/goals/${slug}`));
+      setError(null);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }, [routeBase, slug]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  const act = async (url: string, body?: unknown) => {
+    try {
+      await call(`${routeBase}${url}`, 'POST', body);
+      await load();
+      onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  if (error) return <div className="plans-error">{error}</div>;
+  if (!g) return <p className="plans-hint">Loading…</p>;
+  const label: Record<GoalStatus, string> = {
+    proposed: "waiting on Kohl's go",
+    approved: 'go',
+    done: 'done',
+    dropped: 'dropped',
+  };
+  return (
+    <article className="plans-plan plans-goal">
+      <div className="plans-plan-top">
+        <h2>{g.title}</h2>
+        <span
+          className={`plans-chip plans-chip-${g.status === 'approved' ? 'approved' : g.status === 'proposed' ? 'proposed' : 'done'}`}
+        >
+          Goal · {label[g.status]}
+        </span>
+        <CopyLink link={g.link} />
+      </div>
+      <div className="plans-meta">
+        carried by {g.owner}
+        {g.go ? ` · go from ${g.go.by}, ${new Date(g.go.at).toLocaleString()}` : ''}
+      </div>
+      {g.canGo && (
+        <div className="plans-row">
+          {g.status === 'proposed' && (
+            <button
+              type="button"
+              className="plans-approve"
+              title="Every plan filed under this goal is approved, now and as it's filed"
+              onClick={() => void act(`/goals/${g.slug}/go`)}
+            >
+              Go
+            </button>
+          )}
+          {g.status === 'approved' && (
+            <button
+              type="button"
+              className="plans-secondary"
+              title="Every unfinished plan under it goes back to proposed"
+              onClick={() => {
+                const reason = window.prompt('Revoke the go? Why (optional):');
+                if (reason !== null) void act(`/goals/${g.slug}/revoke`, { reason });
+              }}
+            >
+              Revoke go
+            </button>
+          )}
+        </div>
+      )}
+      {g.doneMeans && (
+        <p>
+          <strong>Done means:</strong> {g.doneMeans}
+        </p>
+      )}
+      {g.summary && (
+        <div className="plans-md" dangerouslySetInnerHTML={{ __html: md(g.summary) }} />
+      )}
+      {g.escalation && (
+        <section>
+          <h3>What still comes to Kohl</h3>
+          <div className="plans-md" dangerouslySetInnerHTML={{ __html: md(g.escalation) }} />
+        </section>
+      )}
+      <section>
+        <h3>Plans under it</h3>
+        {g.plans.length === 0 && <p className="plans-hint">None filed yet.</p>}
+        <ul>
+          {g.plans.map((p) => (
+            <li key={p.slug}>
+              <button type="button" className="plans-link" onClick={() => onPlan(p.slug)}>
+                {p.title}
+              </button>{' '}
+              <span className="plans-meta">{p.status}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section>
+        <h3>History</h3>
+        <ul className="plans-events">
+          {g.events.map((e) => (
+            <li key={e.seq}>
+              <span className="plans-meta">{new Date(e.at).toLocaleString()}</span> {e.actor.name}{' '}
+              {e.action.replace(/^goal-/, '').replace('-', ' ')}
+              {e.detail?.reason ? `: ${String(e.detail.reason)}` : ''}
+            </li>
+          ))}
+        </ul>
+      </section>
+    </article>
+  );
+}
+
 function NewPlan({
   routeBase,
   serverId,
@@ -1321,13 +1547,23 @@ function PlanBody({
   events,
   act,
   routeBase,
+  phaseFocus = null,
+  onGoal,
 }: {
   plan: PlanDetail;
   events: PlanEvent[];
   act: Act;
   routeBase: string;
+  phaseFocus?: string | null;
+  onGoal?: (slug: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
+  // A link to a phase lands on it.
+  const phasesLoaded = plan.phases.length;
+  useEffect(() => {
+    if (!phaseFocus) return;
+    document.getElementById(`plans-phase-${phaseFocus}`)?.scrollIntoView({ block: 'start' });
+  }, [phaseFocus, plan.slug, phasesLoaded]);
   const [goal, setGoal] = useState(plan.goal);
   const [narrative, setNarrative] = useState(plan.narrative);
   const [newPhase, setNewPhase] = useState('');
@@ -1344,6 +1580,7 @@ function PlanBody({
     <article className="plans-plan">
       <div className="plans-plan-top">
         <h2>{plan.title}</h2>
+        <CopyLink link={plan.link} />
         <select
           aria-label="Plan status"
           value={plan.status}
@@ -1363,7 +1600,15 @@ function PlanBody({
       </div>
       {plan.underGoal && (
         <div className="plans-meta">
-          Under goal “{plan.underGoal.title}” ({plan.underGoal.owner}):{' '}
+          Under goal{' '}
+          <button
+            type="button"
+            className="plans-link"
+            onClick={() => plan.underGoal && onGoal?.(plan.underGoal.slug)}
+          >
+            “{plan.underGoal.title}”
+          </button>{' '}
+          ({plan.underGoal.owner}):{' '}
           {plan.underGoal.status === 'approved'
             ? "it has Kohl's go, so this plan's phases are approved as they're filed"
             : plan.underGoal.status === 'proposed'
@@ -1457,6 +1702,7 @@ function PlanBody({
           items={plan.items.filter((i) => i.phaseId === f.id)}
           events={events}
           act={act}
+          focused={f.id === phaseFocus}
         />
       ))}
 
@@ -1497,12 +1743,14 @@ function PhaseCard({
   items,
   events,
   act,
+  focused,
 }: {
   plan: PlanDetail;
   phase: PlanPhase;
   items: PlanItem[];
   events: PlanEvent[];
   act: Act;
+  focused?: boolean;
 }) {
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
@@ -1517,12 +1765,16 @@ function PhaseCard({
   const drafts = items.filter((i) => i.kind === 'outreach').length;
 
   return (
-    <section className={`plans-phase plans-phase-${phase.status}`}>
+    <section
+      id={`plans-phase-${phase.id}`}
+      className={`plans-phase plans-phase-${phase.status}${focused ? ' plans-focused' : ''}`}
+    >
       <div className="plans-phase-top">
         <h3>
           <span className="plans-phase-n">Phase {phase.position + 1}</span> {phase.title}
         </h3>
         <span className={`plans-chip plans-chip-${phase.status}`}>{PHASE_LABEL[phase.status]}</span>
+        <CopyLink link={phase.link} />
       </div>
       {phase.goal && <p className="plans-phase-goal">{phase.goal}</p>}
       {phase.holdingPen && (

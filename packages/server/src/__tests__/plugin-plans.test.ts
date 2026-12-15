@@ -1727,4 +1727,33 @@ describe('a plan discussion is the plan thread (61201de1)', () => {
       expect(d.phases[1]).toMatchObject({ needsYesFrom: null, approvers: ['kohl', 'cass'] });
     });
   });
+
+  describe('deep links (agents cite links, never "phase 2")', () => {
+    it('every plan, phase, item, goal and waiting row carries its stable link', async () => {
+      const h = await house();
+      const { slug, phaseId, itemId } = await planWithPhase(h);
+      await call('POST', `/phases/${phaseId}/propose`, h.carol);
+      const d = (await call('GET', `/plans/${slug}`, h.kohl)).json();
+      expect(d.link).toBe(`/v/plans#slug=${slug}`);
+      expect(d.phases[0].link).toBe(`/v/plans#slug=${slug}&phase=${phaseId}`);
+      const list = (await call('GET', '/plans', h.kohl)).json();
+      expect(list[0].link).toBe(`/v/plans#slug=${slug}`);
+      const g = (
+        await call('POST', '/goals', h.cass, {
+          serverId: h.serverId,
+          title: 'A goal',
+          owner: 'cass',
+        })
+      ).json();
+      expect(g.link).toBe(`/v/plans#goal=${g.slug}`);
+      await call('PATCH', `/items/${itemId}`, h.carol, { owner: 'kohl' });
+      const onYou = (await call('GET', '/on-you', h.kohl)).json();
+      expect(onYou.phases[0].link).toBe(`/v/plans#slug=${slug}&phase=${phaseId}`);
+      expect(onYou.goals[0].link).toBe(`/v/plans#goal=${g.slug}`);
+      const mine = [...onYou.next, ...onYou.more, ...onYou.blocked].find(
+        (e: { item: { id: string } }) => e.item.id === itemId,
+      );
+      expect(mine.link).toBe(`/v/plans#slug=${slug}&item=${itemId}`);
+    });
+  });
 });
