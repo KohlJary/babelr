@@ -10863,6 +10863,7 @@ textarea.modal-input {
 }
 .plans-work code {
   word-break: break-all;
+}
 
 /* === The right column as a stack (shell/RightColumn.tsx) ===================
    Every open panel keeps a tab; one shows at a time. A view can open here,
