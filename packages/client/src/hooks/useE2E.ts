@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: MIT
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { publishIfMissing } from '@babelr/shared';
 import type { MessageWithAuthor } from '@babelr/shared';
 import {
   generateKeyPair,
@@ -11,7 +10,10 @@ import {
   decryptMessage,
   saveKeyPair,
   loadKeyPair,
+  importKeyBackup,
+  keySetup,
 } from '../crypto';
+import type { KeySetup } from '../crypto';
 import * as api from '../api';
 
 export interface E2EContext {
@@ -24,7 +26,19 @@ export interface E2EContext {
    *  own messages too. Without it, the author's key is used. */
   decryptMsg: (msg: MessageWithAuthor, partnerId?: string) => Promise<MessageWithAuthor>;
   decryptMsgs: (msgs: MessageWithAuthor[], partnerId?: string) => Promise<MessageWithAuthor[]>;
+  /** 'missing': the account's key is on another device. 'mismatch': this device
+   *  holds an older key than the account's. Either way, DMs won't all open here. */
+  keyState: 'loading' | 'ready' | 'missing' | 'mismatch' | 'failed';
+  /** Bring the account's key here from a backup line made on the other device. */
+  restoreBackup: (line: string, passphrase: string) => Promise<void>;
+  /** Make this device's key the account's (a new one if it has none). Older DMs
+   *  won't open here, and the device that held the old key stops opening new ones. */
+  claimKeyHere: () => Promise<void>;
 }
+
+/** What a DM that won't decrypt shows instead of its text. */
+export const UNDECRYPTABLE =
+  "[Can't open this message on this device: it was encrypted for a DM key this device doesn't have]";
 
 const KEY_TTL_MS = 5 * 60 * 1000;
 
@@ -38,37 +52,76 @@ export function useE2E(): E2EContext {
   // A partner's key can change (republished after drift), so a cached one is good for KEY_TTL_MS at most,
   // sending always re-checks it, and a message that won't decrypt retries once with a fresh fetch. Caching
   // forever left an open tab encrypting to a stale key until reload: undecryptable DMs for weeks.
-  const sharedKeyCache = useRef<Map<string, { key: CryptoKey; jwk: JsonWebKey; at: number }>>(new Map());
+  const sharedKeyCache = useRef<Map<string, { key: CryptoKey; jwk: JsonWebKey; at: number }>>(
+    new Map(),
+  );
 
-  // Initialize keypair on mount
+  const [keyState, setKeyState] = useState<E2EContext['keyState']>('loading');
+
+  const adopt = useCallback((pair: CryptoKeyPair) => {
+    privateKeyRef.current = pair.privateKey;
+    sharedKeyCache.current.clear();
+    setKeyState('ready');
+    setReady(true);
+  }, []);
+
+  // On mount: decide what to do with this device's key (crypto/setup.ts).
+  // The account's key is never replaced without asking.
   useEffect(() => {
     (async () => {
       try {
-        let keyPair = await loadKeyPair();
-        if (!keyPair) {
-          keyPair = await generateKeyPair();
-          await saveKeyPair(keyPair);
-          const publicJwk = await exportPublicKeyJWK(keyPair.publicKey);
-          await api.setPublicKey(publicJwk);
+        const local = await loadKeyPair();
+        const me = await api.getMe();
+        const { publicKey: onServer } = await api.getUserPublicKey(me.id);
+        const setup: KeySetup = keySetup(
+          local ? await exportPublicKeyJWK(local.publicKey) : null,
+          onServer ?? null,
+        );
+        if (setup === 'generate') {
+          const pair = await generateKeyPair();
+          await saveKeyPair(pair);
+          await api.setPublicKey(await exportPublicKeyJWK(pair.publicKey));
+          adopt(pair);
+        } else if (setup === 'publish' && local) {
+          await api.setPublicKey(await exportPublicKeyJWK(local.publicKey));
+          adopt(local);
+        } else if (setup === 'ready' && local) {
+          adopt(local);
+        } else if (setup === 'mismatch' && local) {
+          // Keep reading with what we have (older DMs may open), but say so.
+          privateKeyRef.current = local.privateKey;
+          setReady(true);
+          setKeyState('mismatch');
         } else {
-          // The keypair lives in this browser, not in the account: a second account
-          // here, or an account on a re-created server, has no key on the server yet,
-          // and nobody (a daemon included) can encrypt a reply to it. Publish ours
-          // then. Never replace a key that's there: another device may hold it.
-          await publishIfMissing(keyPair.publicKey, {
-            getMe: api.getMe,
-            getUserPublicKey: api.getUserPublicKey,
-            setPublicKey: api.setPublicKey,
-            exportJwk: exportPublicKeyJWK,
-          });
+          setKeyState('missing');
         }
-        privateKeyRef.current = keyPair.privateKey;
-        setReady(true);
       } catch (err) {
         console.error('E2E initialization failed:', err);
+        setKeyState('failed');
       }
     })();
-  }, []);
+  }, [adopt]);
+
+  const restoreBackup = useCallback(
+    async (line: string, passphrase: string) => {
+      const pair = await importKeyBackup(line, passphrase);
+      await saveKeyPair(pair);
+      const jwk = await exportPublicKeyJWK(pair.publicKey);
+      const me = await api.getMe();
+      const { publicKey: onServer } = await api.getUserPublicKey(me.id);
+      // The backup is the account's key unless it's older than a replacement: then it becomes it again.
+      if (keySetup(jwk, onServer ?? null) !== 'ready') await api.setPublicKey(jwk);
+      adopt(pair);
+    },
+    [adopt],
+  );
+
+  const claimKeyHere = useCallback(async () => {
+    const pair = (await loadKeyPair()) ?? (await generateKeyPair());
+    await saveKeyPair(pair);
+    await api.setPublicKey(await exportPublicKeyJWK(pair.publicKey));
+    adopt(pair);
+  }, [adopt]);
 
   const getSharedKey = useCallback(
     async (partnerId: string, fresh = false): Promise<CryptoKey | null> => {
@@ -124,12 +177,20 @@ export function useE2E(): E2EContext {
 
         let plaintext: string;
         try {
-          plaintext = await decryptMessage(msg.message.content, msg.message.properties.iv as string, sharedKey);
+          plaintext = await decryptMessage(
+            msg.message.content,
+            msg.message.properties.iv as string,
+            sharedKey,
+          );
         } catch {
           // Maybe the partner's key changed since we cached it: once more with the server's current key.
           const freshKey = await getSharedKey(partner, true);
           if (!freshKey || freshKey === sharedKey) throw new Error('undecryptable');
-          plaintext = await decryptMessage(msg.message.content, msg.message.properties.iv as string, freshKey);
+          plaintext = await decryptMessage(
+            msg.message.content,
+            msg.message.properties.iv as string,
+            freshKey,
+          );
         }
 
         return {
@@ -139,7 +200,7 @@ export function useE2E(): E2EContext {
       } catch {
         return {
           ...msg,
-          message: { ...msg.message, content: '[Decryption failed]' },
+          message: { ...msg.message, content: UNDECRYPTABLE },
         };
       }
     },
@@ -153,5 +214,14 @@ export function useE2E(): E2EContext {
     [decryptMsg],
   );
 
-  return { ready, encrypt, decrypt, decryptMsg, decryptMsgs };
+  return {
+    ready,
+    encrypt,
+    decrypt,
+    decryptMsg,
+    decryptMsgs,
+    keyState,
+    restoreBackup,
+    claimKeyHere,
+  };
 }

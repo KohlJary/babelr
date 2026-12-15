@@ -149,7 +149,8 @@ DMs use ECDH P-256 key exchange with AES-256-GCM, all via the Web Crypto API:
 
 - Each user generates an ECDH keypair on first use
 - Public keys stored on the server in `actors.properties.publicKey` (JWK)
-- Private keys stored in the browser's IndexedDB (never leave the device)
+- Private keys stored in the browser's IndexedDB (never sent to the server; a passphrase-encrypted backup line can carry one to another device, `crypto/backup.ts`)
+- A device never replaces the account's public key on its own: with no local key while the account has one, or a local key that differs, it shows `E2EKeyBanner` (restore a backup, or make this device's key the account's) (`crypto/setup.ts`)
 - Shared secret derived: `ECDH(myPrivateKey, theirPublicKey) -> AES-GCM key`
 - ECDH is symmetric: both parties derive the same shared key
 - Each message gets a random 12-byte IV

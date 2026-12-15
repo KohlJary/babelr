@@ -35,6 +35,7 @@ import { SidePanel } from './SidePanel';
 import { PhoneViewBar } from './PhoneViewBar';
 import { useT } from '../i18n/I18nProvider';
 import { VerificationBanner } from './VerificationBanner';
+import { E2EKeyBanner } from './E2EKeyBanner';
 import { subscribeToPush } from '../push';
 import type { EmbedNavCtx } from '../embeds/registry';
 import { isDaemon, parseWikiRefs, type WikiRefKind } from '@babelr/shared';
@@ -649,6 +650,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     <EmbedHostProvider host={{ actor, onPreviewEmbed: openEmbedPreview }}>
       <ViewHostProvider host={viewHost}>
         {!actor.emailVerified && <VerificationBanner />}
+        <E2EKeyBanner e2e={e2e} />
         {notice && (
           <div className={`app-notice app-notice-${notice.kind}`} role="status">
             <span className="app-notice-text">{notice.text}</span>

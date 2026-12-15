@@ -4,6 +4,7 @@ import type { ActorProfile, AuthorView, MessageWithAuthor, WsServerMessage } fro
 import * as api from '../api';
 import { showDesktopNotification } from '../push';
 import { useWebSocket } from './useWebSocket';
+import { UNDECRYPTABLE } from './useE2E';
 import type { E2EContext } from './useE2E';
 
 interface E2EOptions {
@@ -97,7 +98,7 @@ export function useChat(
         if (isDM && msg.payload.encrypted && msg.payload.iv && e2e?.e2e.ready) {
           e2e.e2e
             .decrypt(msg.payload.content, msg.payload.iv, e2e.recipientId)
-            .then(applyUpdate, () => applyUpdate('[Decryption failed]'));
+            .then(applyUpdate, () => applyUpdate(UNDECRYPTABLE));
         } else {
           applyUpdate(msg.payload.content);
         }

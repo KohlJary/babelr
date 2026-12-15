@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: MIT
+import { useState } from 'react';
+import type { E2EContext } from '../hooks/useE2E';
+import { useT } from '../i18n/I18nProvider';
+
+/**
+ * Shown when this device can't open the account's DMs: the key is on another
+ * device ('missing'), or another device replaced it ('mismatch'). Offers the
+ * two ways out: bring the key here from a backup, or make this device's key
+ * the account's, which costs the older DMs here and the newer ones there.
+ */
+export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
+  const t = useT();
+  const [restoring, setRestoring] = useState(false);
+  const [line, setLine] = useState('');
+  const [passphrase, setPassphrase] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (e2e.keyState !== 'missing' && e2e.keyState !== 'mismatch') return null;
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startOver = () => {
+    if (window.confirm(t('e2eKey.startOverConfirm'))) void run(e2e.claimKeyHere);
+  };
+
+  return (
+    <div className="verification-banner" role="status">
+      <span className="verification-banner-text">
+        {t(e2e.keyState === 'missing' ? 'e2eKey.missing' : 'e2eKey.mismatch')}
+      </span>
+      {restoring ? (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void run(() => e2e.restoreBackup(line, passphrase));
+          }}
+        >
+          <input
+            type="text"
+            value={line}
+            onChange={(e) => setLine(e.target.value)}
+            placeholder={t('e2eKey.backupPlaceholder')}
+            aria-label={t('e2eKey.backupPlaceholder')}
+            autoComplete="off"
+            spellCheck={false}
+          />{' '}
+          <input
+            type="password"
+            value={passphrase}
+            onChange={(e) => setPassphrase(e.target.value)}
+            placeholder={t('e2eKey.passphrase')}
+            aria-label={t('e2eKey.passphrase')}
+            autoComplete="off"
+          />{' '}
+          <button
+            type="submit"
+            className="verification-banner-btn"
+            disabled={busy || !line || !passphrase}
+          >
+            {t('e2eKey.restore')}
+          </button>{' '}
+          <button
+            type="button"
+            className="verification-banner-btn"
+            onClick={() => setRestoring(false)}
+          >
+            {t('common.cancel')}
+          </button>
+        </form>
+      ) : (
+        <>
+          <button
+            type="button"
+            className="verification-banner-btn"
+            onClick={() => setRestoring(true)}
+          >
+            {t('e2eKey.bringKey')}
+          </button>
+          <button
+            type="button"
+            className="verification-banner-btn"
+            disabled={busy}
+            onClick={startOver}
+          >
+            {t(e2e.keyState === 'missing' ? 'e2eKey.startOver' : 'e2eKey.useThisDevice')}
+          </button>
+        </>
+      )}
+      {error && <span className="verification-banner-text">{error}</span>}
+    </div>
+  );
+}

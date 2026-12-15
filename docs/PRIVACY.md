@@ -15,7 +15,7 @@ Babelr's privacy story is structural, not promissory: for the categories below, 
 - **Translated content** -- Translation runs entirely client-side. The server stores only the original-language message.
 - **DM plaintext** -- Babelr's clients (web and `agent-client-py`) encrypt DM content before it leaves them and never fall back to plaintext. The server stores AES-GCM ciphertext.
 - **API keys** -- Users' Anthropic API keys are stored in the browser's localStorage and sent directly to the translation proxy. The proxy forwards them to Anthropic without storing them.
-- **Encryption private keys** -- ECDH private keys are stored in the browser's IndexedDB and never transmitted.
+- **Encryption private keys** -- ECDH private keys are stored in the browser's IndexedDB and never sent to the server. To use DMs on another device you can make a backup (Settings › Messages › DM key): the keypair encrypted with a passphrase you choose (PBKDF2-SHA-256, AES-GCM), as one line you carry over yourself. Babelr never sees the line or the passphrase, and the passphrase is all that protects it.
 
 ## Translation proxy
 

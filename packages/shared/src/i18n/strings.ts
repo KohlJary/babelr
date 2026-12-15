@@ -791,6 +791,27 @@ export const UI_STRINGS = {
   'dmConsent.blocked': 'Blocked',
   'dmConsent.blockedNone': "You haven't blocked anyone.",
   'dmConsent.unblock': 'Unblock',
+  // DM key on more than one device (crypto/backup.ts, E2EKeyBanner)
+  'e2eKey.missing':
+    "Your DM key is on another device, so your direct messages won't open here. Bring it over with a backup from that device (Settings › Messages › DM key), or start a new key here.",
+  'e2eKey.mismatch':
+    "Another device replaced your DM key, so new direct messages won't open here. Bring that key over with a backup from the other device, or make this device's key yours again.",
+  'e2eKey.bringKey': 'Bring my key here',
+  'e2eKey.startOver': 'Start a new key here',
+  'e2eKey.useThisDevice': "Use this device's key",
+  'e2eKey.startOverConfirm':
+    "Your older direct messages won't open on this device, and the device that has your current key will stop opening new ones until you bring this key there. Go ahead?",
+  'e2eKey.backupPlaceholder': 'Paste the backup line',
+  'e2eKey.passphrase': 'Passphrase',
+  'e2eKey.restore': 'Restore',
+  'e2eKey.sectionTitle': 'DM key',
+  'e2eKey.sectionBody':
+    'Direct messages are end-to-end encrypted with a key that lives in this browser only. To read them on another device, make a backup here and restore it there. The backup is protected only by its passphrase, so keep the two apart.',
+  'e2eKey.makeBackup': 'Make a backup',
+  'e2eKey.backupReady':
+    'Copy this line to your other device. It works with the passphrase you chose.',
+  'e2eKey.noKeyHere':
+    "This browser has no DM key yet. Open a direct message once and it'll have one.",
   'dmConsent.loadFailed': "Couldn't load your message settings.",
   'welcome.title': 'Welcoming newcomers',
   'welcome.hint':
