@@ -1756,4 +1756,95 @@ describe('a plan discussion is the plan thread (61201de1)', () => {
       expect(mine.link).toBe(`/v/plans#slug=${slug}&item=${itemId}`);
     });
   });
+
+  describe('issues: keys, projects, labels, search (Jira)', () => {
+    it('issues get keys in their plan’s project; moving the plan re-keys them and old keys resolve', async () => {
+      const h = await house();
+      const { slug, itemId } = await planWithPhase(h);
+      let d = (await call('GET', `/plans/${slug}`, h.carol)).json();
+      expect(d.projectKey).toBe('HS');
+      expect(d.items[0].key).toBe('HS-1');
+      const two = (
+        await call('POST', `/plans/${slug}/items`, h.carol, { kind: 'research', title: 'Look' })
+      ).json().items[1];
+      expect(two.key).toBe('HS-2');
+
+      expect(
+        (await call('POST', '/projects', h.carol, { serverId: h.serverId, key: 'd', name: 'x' }))
+          .status,
+      ).toBe(400);
+      expect(
+        (
+          await call('POST', '/projects', h.carol, {
+            serverId: h.serverId,
+            key: 'DC',
+            name: 'daemon-core',
+          })
+        ).status,
+      ).toBe(201);
+      expect(
+        (
+          await call('POST', '/projects', h.carol, {
+            serverId: h.serverId,
+            key: 'DC',
+            name: 'again',
+          })
+        ).status,
+      ).toBe(409);
+      d = (await call('PATCH', `/plans/${slug}`, h.carol, { projectKey: 'DC' })).json();
+      expect(d.items.map((i: { key: string }) => i.key)).toEqual(['DC-1', 'DC-2']);
+
+      const byNew = await call('GET', '/issues/dc-1', h.carol);
+      expect(byNew.json()).toMatchObject({
+        key: 'DC-1',
+        planSlug: slug,
+        link: '/v/plans#key=DC-1',
+      });
+      expect(byNew.json().item.id).toBe(itemId);
+      expect((await call('GET', '/issues/HS-1', h.carol)).json().item.id).toBe(itemId);
+      expect((await call('GET', '/issues/DC-1', h.bob)).status).toBe(404);
+      expect((await call('GET', '/issues/DC-99', h.carol)).status).toBe(404);
+      const projects = (await call('GET', `/projects?serverId=${h.serverId}`, h.carol)).json();
+      expect(projects.map((p: { key: string }) => p.key)).toEqual(['DC', 'HS']);
+    });
+
+    it('labels, In Review, and JQL-lite search over what you can see', async () => {
+      const h = await house();
+      const { slug, phaseId, itemId } = await planWithPhase(h);
+      expect(
+        (await call('PATCH', `/items/${itemId}`, h.carol, { labels: ['Bad Label'] })).status,
+      ).toBe(400);
+      let d = (
+        await call('PATCH', `/items/${itemId}`, h.carol, { labels: ['Portfolio', 'demo'] })
+      ).json();
+      expect(d.items[0].labels).toEqual(['portfolio', 'demo']);
+      await call('POST', `/phases/${phaseId}/propose`, h.carol);
+      await call('POST', `/phases/${phaseId}/approve`, h.kohl);
+      d = (await call('POST', `/items/${itemId}/status`, h.cass, { status: 'review' })).json();
+      expect(d.items[0].status).toBe('review');
+      await call('POST', `/plans/${slug}/items`, h.carol, {
+        kind: 'research',
+        title: 'Other',
+        owner: 'carol',
+      });
+
+      const q = (jql: string, who = h.carol) =>
+        call('GET', `/issues?serverId=${h.serverId}&q=${encodeURIComponent(jql)}`, who);
+      let r = (
+        await q('status = "In Review" AND labels = portfolio AND assignee = daedalus')
+      ).json();
+      expect(r.map((i: { key: string }) => i.key)).toEqual(['HS-1']);
+      expect(r[0]).toMatchObject({
+        planSlug: slug,
+        phaseTitle: 'Phase 1',
+        link: '/v/plans#key=HS-1',
+      });
+      r = (await q('assignee = currentUser()')).json();
+      expect(r.map((i: { item: { title: string } }) => i.item.title)).toEqual(['Other']);
+      expect((await q('colour = red')).status).toBe(400);
+      expect((await q('project = HS', h.bob)).json()).toEqual([]);
+      const events = (await call('GET', `/plans/${slug}/events`, h.kohl)).json();
+      expect(events.some((e: { action: string }) => e.action === 'item-labels')).toBe(true);
+    });
+  });
 });

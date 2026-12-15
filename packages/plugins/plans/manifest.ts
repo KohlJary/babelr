@@ -26,6 +26,10 @@ import type { Answer as PitchAnswer, PitchState, PitchWhen } from './pitch.js';
 export { pitchProblem, speakPitch, parsePitchAnswer, stepPitch, nextPitch };
 export { spokenSeconds as pitchSeconds, PER_DRIVE } from './pitch.js';
 export type { Queued as QueuedPitch } from './pitch.js';
+export { parse as parseJql, run as runJql, JqlError, STATUS_NAMES } from './jql.js';
+import { run as runJql, JqlError } from './jql.js';
+import type { Issue as JqlIssue } from './jql.js';
+export type { Issue as JqlIssue } from './jql.js';
 
 /**
  * Plans: the house's strategic planning, where everybody contributes and
@@ -120,9 +124,10 @@ export function planLink(at: {
   phase?: string;
   item?: string;
   goal?: string;
+  key?: string;
 }): string {
   const q = new URLSearchParams();
-  for (const k of ['goal', 'slug', 'phase', 'item'] as const) {
+  for (const k of ['key', 'goal', 'slug', 'phase', 'item'] as const) {
     if (at[k]) q.set(k, at[k] as string);
   }
   return `/v/plans#${q.toString()}`;
@@ -163,7 +168,34 @@ export interface Goal {
 /** Why a phase is in the digest: added or changed under a whole-plan yes, or approved by silence. */
 export type Unseen = 'changed' | 'added' | 'silence';
 export type PhaseStatus = 'draft' | 'proposed' | 'approved' | 'done' | 'declined';
-export type ItemStatus = 'open' | 'in_progress' | 'done' | 'declined';
+/** open is Jira's To Do; review is In Review. */
+export type ItemStatus = 'open' | 'in_progress' | 'review' | 'done' | 'declined';
+export const ITEM_STATUSES: readonly ItemStatus[] = [
+  'open',
+  'in_progress',
+  'review',
+  'done',
+  'declined',
+];
+
+/** A project: the key its issues carry (DC-142 for daemon-core). */
+export interface Project {
+  key: string;
+  name: string;
+  serverId: string;
+}
+
+/** One issue as the board, backlog and search see it. */
+export interface IssueRow {
+  key: string | null;
+  link: string;
+  item: PlanItem;
+  planSlug: string;
+  planTitle: string;
+  phaseId: string | null;
+  phaseTitle: string | null;
+  goal: string | null;
+}
 export type PlanStatus = 'draft' | 'active' | 'done' | 'archived';
 export const PLAN_STATUSES: readonly PlanStatus[] = ['draft', 'active', 'done', 'archived'];
 
@@ -195,6 +227,9 @@ export interface PlanItem {
   why: string;
   /** Who set the rank; "kohl" pins it against agents. */
   rankedBy: string | null;
+  /** Its key (DC-142), from its plan's project. */
+  key: string | null;
+  labels: string[];
 }
 
 export interface Outreach {
@@ -252,6 +287,8 @@ export interface Plan {
   needsYesFrom: string[];
   /** The goal this plan is filed under, if any. */
   goalId: string | null;
+  /** The project its issues are keyed in. */
+  projectKey: string | null;
   createdBy: Who;
   createdAt: string;
   updatedAt: string;
@@ -485,6 +522,7 @@ interface PlanRow {
   status: PlanStatus;
   needs_yes_from: string[] | string;
   goal_id: string | null;
+  project_key: string | null;
   created_by: string;
   created_by_name: string;
   created_at: string | Date;
@@ -537,6 +575,9 @@ interface ItemRow {
   why: string;
   ranked_by: string | null;
   after_ids: string[] | string | null;
+  key_prefix: string | null;
+  key_n: number | null;
+  labels: string[] | string | null;
 }
 interface ApprovalRow {
   phase_id: string;
@@ -569,6 +610,7 @@ function toPlan(r: PlanRow): Plan {
     status: r.status,
     needsYesFrom: json<string[]>(r.needs_yes_from),
     goalId: r.goal_id ?? null,
+    projectKey: r.project_key ?? null,
     createdBy: { id: r.created_by, name: r.created_by_name },
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),
@@ -592,6 +634,8 @@ function toItem(r: ItemRow): PlanItem {
     ...(r.o_raw !== null && r.o_raw !== undefined ? { outreach: toOutreach(r) } : {}),
     after: json<string[]>(r.after_ids ?? '[]') ?? [],
     rank: r.rank === null || r.rank === undefined ? null : Number(r.rank),
+    key: r.key_prefix && r.key_n ? `${r.key_prefix}-${Number(r.key_n)}` : null,
+    labels: json<string[]>(r.labels ?? '[]') ?? [],
     why: r.why ?? '',
     rankedBy: r.ranked_by ?? null,
   };
@@ -880,6 +924,49 @@ export default definePlugin({
       id: 7,
       name: 'phase-approvers',
       up: `ALTER TABLE plugin_plans_phases ADD COLUMN IF NOT EXISTS needs_yes_from JSONB;`,
+    },
+    {
+      id: 8,
+      name: 'issue-keys',
+      // Every plan starts in its server's HS (house) project; move a plan to
+      // DC, BB or RK and its issues get keys there (old keys still resolve).
+      up: `
+        CREATE TABLE IF NOT EXISTS plugin_plans_projects (
+          server_id TEXT NOT NULL,
+          key TEXT NOT NULL,
+          name TEXT NOT NULL,
+          next_n INTEGER NOT NULL DEFAULT 1,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          PRIMARY KEY (server_id, key)
+        );
+        ALTER TABLE plugin_plans_plans ADD COLUMN IF NOT EXISTS project_key TEXT;
+        ALTER TABLE plugin_plans_items ADD COLUMN IF NOT EXISTS key_prefix TEXT;
+        ALTER TABLE plugin_plans_items ADD COLUMN IF NOT EXISTS key_n INTEGER;
+        ALTER TABLE plugin_plans_items ADD COLUMN IF NOT EXISTS labels JSONB NOT NULL DEFAULT '[]'::jsonb;
+        CREATE INDEX IF NOT EXISTS plugin_plans_items_key_idx ON plugin_plans_items (key_prefix, key_n);
+        CREATE TABLE IF NOT EXISTS plugin_plans_key_aliases (
+          key TEXT NOT NULL,
+          server_id TEXT NOT NULL,
+          item_id UUID NOT NULL REFERENCES plugin_plans_items(id) ON DELETE CASCADE,
+          PRIMARY KEY (server_id, key)
+        );
+
+        INSERT INTO plugin_plans_projects (server_id, key, name)
+          SELECT DISTINCT server_id, 'HS', 'House' FROM plugin_plans_plans
+          ON CONFLICT DO NOTHING;
+        UPDATE plugin_plans_plans SET project_key = 'HS' WHERE project_key IS NULL;
+        UPDATE plugin_plans_items i SET key_prefix = 'HS', key_n = r.n
+          FROM (
+            SELECT i2.id, row_number() OVER (PARTITION BY p.server_id ORDER BY i2.created_at, i2.id) AS n
+            FROM plugin_plans_items i2 JOIN plugin_plans_plans p ON p.id = i2.plan_id
+          ) r
+          WHERE r.id = i.id AND i.key_n IS NULL;
+        UPDATE plugin_plans_projects pr SET next_n = COALESCE((
+          SELECT MAX(i.key_n) + 1 FROM plugin_plans_items i
+          JOIN plugin_plans_plans p ON p.id = i.plan_id
+          WHERE p.server_id = pr.server_id AND i.key_prefix = pr.key
+        ), 1);
+      `,
     },
   ],
 
@@ -1459,11 +1546,15 @@ export default definePlugin({
             throw new PlanError('that goal is in another server', 400);
           await mayFile(under, actor);
         }
+        const projectKey = b.projectKey === undefined ? 'HS' : String(b.projectKey).toUpperCase();
+        if (!KEY_RE.test(projectKey))
+          throw new PlanError('projectKey must be a project key like DC', 400);
+        await ensureProject(serverId, projectKey);
         const slug = slugify(title);
         await db.execute(
-          sql`INSERT INTO plugin_plans_plans (slug, server_id, title, goal, narrative, needs_yes_from, created_by, goal_id)
+          sql`INSERT INTO plugin_plans_plans (slug, server_id, title, goal, narrative, needs_yes_from, created_by, goal_id, project_key)
               VALUES (${slug}, ${serverId}, ${title}, ${goal}, ${narrative},
-                      ${JSON.stringify(needs)}::jsonb, ${actor.id}, ${under?.id ?? null})`,
+                      ${JSON.stringify(needs)}::jsonb, ${actor.id}, ${under?.id ?? null}, ${projectKey})`,
         );
         const plan = await planFor(actor, slug);
         await log(plan, actor, surfaceOf(request.headers, actor), 'plan-created', {
@@ -1541,6 +1632,15 @@ export default definePlugin({
               next.needsYesFrom = want;
             }
           }
+          if (b.projectKey !== undefined) {
+            const k = String(b.projectKey).toUpperCase();
+            if (!KEY_RE.test(k))
+              throw new PlanError('projectKey must be a project key like DC', 400);
+            if (k !== plan.projectKey) {
+              changes.projectKey = { before: plan.projectKey, after: k };
+              next.projectKey = k;
+            }
+          }
           let refiled: { from: GoalRow | null; to: GoalRow | null } | null = null;
           if (b.goalSlug !== undefined) {
             const from = await goalOfPlan(plan);
@@ -1558,12 +1658,20 @@ export default definePlugin({
           }
           if (Object.keys(changes).length) {
             await db.execute(
-              sql`UPDATE plugin_plans_plans SET goal_id = ${next.goalId}, title = ${next.title}, goal = ${next.goal},
+              sql`UPDATE plugin_plans_plans SET goal_id = ${next.goalId}, project_key = ${next.projectKey},
+                  title = ${next.title}, goal = ${next.goal},
                   narrative = ${next.narrative}, status = ${next.status},
                   needs_yes_from = ${JSON.stringify(next.needsYesFrom)}::jsonb, updated_at = NOW()
                   WHERE id = ${plan.id}`,
             );
             await log(plan, actor, surface, 'plan-edited', { changes });
+            if (changes.projectKey) {
+              // Its issues move to the new project's keys; old keys still resolve.
+              const its = (await db.execute(
+                sql`SELECT id FROM plugin_plans_items WHERE plan_id = ${plan.id} ORDER BY created_at, id`,
+              )) as unknown as { id: string }[];
+              for (const it of its) await keyItem(next, it.id);
+            }
             if (refiled) {
               // What the old goal approved isn't the new one's to keep, and the
               // other way round: back to proposed, then the new goal reaches it.
@@ -1867,6 +1975,242 @@ export default definePlugin({
         }
       },
     );
+
+    // ── projects and issue keys (Jira: DC-142) ───────────────────────────
+
+    const KEY_RE = /^[A-Z][A-Z0-9]{1,9}$/;
+    const PROJECT_NAMES: Record<string, string> = {
+      HS: 'House',
+      DC: 'daemon-core',
+      BB: 'Babelr',
+      RK: 'RoboKohl',
+    };
+
+    async function ensureProject(serverId: string, key: string, name?: string) {
+      await db.execute(
+        sql`INSERT INTO plugin_plans_projects (server_id, key, name)
+            VALUES (${serverId}, ${key}, ${name ?? PROJECT_NAMES[key] ?? key})
+            ON CONFLICT DO NOTHING`,
+      );
+    }
+
+    /** Give an item its key in its plan's project. A key it had in another
+     * project stays an alias, so links to it keep working. */
+    async function keyItem(plan: Plan, itemId: string) {
+      const key = plan.projectKey ?? 'HS';
+      await ensureProject(plan.serverId, key);
+      const cur = (await db.execute(
+        sql`SELECT key_prefix, key_n FROM plugin_plans_items WHERE id = ${itemId}`,
+      )) as unknown as { key_prefix: string | null; key_n: number | null }[];
+      if (!cur[0] || cur[0].key_prefix === key) return;
+      if (cur[0].key_prefix && cur[0].key_n) {
+        await db.execute(
+          sql`INSERT INTO plugin_plans_key_aliases (key, server_id, item_id)
+              VALUES (${`${cur[0].key_prefix}-${Number(cur[0].key_n)}`}, ${plan.serverId}, ${itemId})
+              ON CONFLICT (server_id, key) DO UPDATE SET item_id = EXCLUDED.item_id`,
+        );
+      }
+      const n = (await db.execute(
+        sql`UPDATE plugin_plans_projects SET next_n = next_n + 1
+            WHERE server_id = ${plan.serverId} AND key = ${key} RETURNING next_n - 1 AS n`,
+      )) as unknown as { n: number }[];
+      await db.execute(
+        sql`UPDATE plugin_plans_items SET key_prefix = ${key}, key_n = ${Number(n[0].n)} WHERE id = ${itemId}`,
+      );
+    }
+
+    function labelsOf(v: unknown): string[] {
+      if (!Array.isArray(v) || v.length > 20) {
+        throw new PlanError('labels must be a list of up to 20 words', 400);
+      }
+      const out: string[] = [];
+      for (const x of v) {
+        const l = String(x).trim().toLowerCase();
+        if (!/^[a-z0-9][a-z0-9._-]{0,39}$/.test(l)) {
+          throw new PlanError(
+            `label "${String(x)}" must be one word (letters, digits, . _ -)`,
+            400,
+          );
+        }
+        if (!out.includes(l)) out.push(l);
+      }
+      return out;
+    }
+
+    /** Every issue the caller can see (in one server, if given), as the board and search see them. */
+    async function issuesFor(
+      actor: Actor,
+      serverId?: string,
+    ): Promise<(IssueRow & { j: JqlIssue })[]> {
+      const rows = (await db.execute(
+        sql`SELECT i.*, COALESCE(a.preferred_username, '') AS created_by_name,
+              o.ref AS o_ref, o.raw AS o_raw, o.rev AS o_rev, o.approved_rev AS o_approved_rev,
+              COALESCE((SELECT json_agg(x.after_id::text ORDER BY x.after_id) FROM plugin_plans_after x
+                WHERE x.item_id = i.id), '[]'::json) AS after_ids,
+              p.slug AS p_slug, p.title AS p_title, p.server_id AS p_server, p.project_key AS p_project,
+              f.title AS f_title, g.title AS g_title
+            FROM plugin_plans_items i
+            JOIN plugin_plans_plans p ON p.id = i.plan_id
+            LEFT JOIN plugin_plans_phases f ON f.id = i.phase_id
+            LEFT JOIN plugin_plans_goals g ON g.id = p.goal_id
+            LEFT JOIN actors a ON a.id::text = i.created_by
+            LEFT JOIN plugin_plans_outreach o ON o.item_id = i.id
+            ${serverId ? sql`WHERE p.server_id = ${serverId}` : sql``}`,
+      )) as unknown as (ItemRow & {
+        p_slug: string;
+        p_title: string;
+        p_server: string;
+        p_project: string | null;
+        f_title: string | null;
+        g_title: string | null;
+      })[];
+      const member = new Map<string, boolean>();
+      const out: (IssueRow & { j: JqlIssue })[] = [];
+      for (const r of rows) {
+        if (!member.has(r.p_server))
+          member.set(r.p_server, await canAccess(fastify, actor, r.p_server));
+        if (!member.get(r.p_server)) continue;
+        const item = toItem(r);
+        out.push({
+          key: item.key,
+          link: item.key
+            ? planLink({ key: item.key })
+            : planLink({ slug: r.p_slug, item: item.id }),
+          item,
+          planSlug: r.p_slug,
+          planTitle: r.p_title,
+          phaseId: item.phaseId,
+          phaseTitle: r.f_title,
+          goal: r.g_title,
+          j: {
+            key: item.key,
+            project: r.key_prefix,
+            status: item.status,
+            type: item.kind,
+            assignee: item.owner,
+            reporter: item.createdBy.name,
+            labels: item.labels,
+            epic: { slug: r.p_slug, title: r.p_title },
+            release: r.f_title,
+            goal: r.g_title,
+            title: item.title,
+            body: item.body,
+            rank: item.rank,
+            created: item.createdAt,
+            updated: item.updatedAt,
+          },
+        });
+      }
+      return out;
+    }
+
+    const strip = (i: IssueRow & { j: JqlIssue }): IssueRow => {
+      const out: IssueRow & { j?: JqlIssue } = { ...i };
+      delete out.j;
+      return out;
+    };
+
+    fastify.get<{ Querystring: { serverId?: string } }>('/projects', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const { serverId } = request.query;
+        const rows = (await db.execute(
+          serverId
+            ? sql`SELECT * FROM plugin_plans_projects WHERE server_id = ${serverId} ORDER BY key`
+            : sql`SELECT * FROM plugin_plans_projects ORDER BY key`,
+        )) as unknown as { server_id: string; key: string; name: string }[];
+        const out: Project[] = [];
+        for (const r of rows) {
+          if (await canAccess(fastify, actor, r.server_id)) {
+            out.push({ key: r.key, name: r.name, serverId: r.server_id });
+          }
+        }
+        return out;
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    fastify.post<{ Body: Record<string, unknown> }>('/projects', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const b = request.body ?? {};
+        const serverId = typeof b.serverId === 'string' ? b.serverId : '';
+        if (!serverId || !(await canAccess(fastify, actor, serverId))) {
+          throw new PlanError('server not found', 404);
+        }
+        const key = String(b.key ?? '').toUpperCase();
+        if (!KEY_RE.test(key))
+          throw new PlanError(
+            'key must be 2-10 capital letters or digits, starting with a letter',
+            400,
+          );
+        const name = text(b.name, 'title', true);
+        const rows = (await db.execute(
+          sql`INSERT INTO plugin_plans_projects (server_id, key, name) VALUES (${serverId}, ${key}, ${name})
+              ON CONFLICT DO NOTHING RETURNING key`,
+        )) as unknown as { key: string }[];
+        if (!rows.length) throw new PlanError(`project ${key} already exists`, 409);
+        return reply.status(201).send({ key, name, serverId });
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // Search: JQL-lite over every issue the caller can see.
+    fastify.get<{ Querystring: { q?: string; serverId?: string; limit?: string } }>(
+      '/issues',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const all = await issuesFor(actor, request.query.serverId);
+          let hits: JqlIssue[];
+          try {
+            hits = runJql(
+              request.query.q ?? '',
+              all.map((i) => i.j),
+              actor.preferredUsername,
+            );
+          } catch (err) {
+            if (err instanceof JqlError) throw new PlanError(err.message, 400);
+            throw err;
+          }
+          const limit = Math.min(Math.max(Number(request.query.limit) || 200, 1), 1000);
+          const byJ = new Map(all.map((i) => [i.j, i]));
+          return hits.slice(0, limit).map((j) => {
+            return strip(byJ.get(j)!);
+          });
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    // One issue by its key (an old key still resolves to where it went).
+    fastify.get<{ Params: { key: string } }>('/issues/:key', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const key = request.params.key.toUpperCase();
+        const m = key.match(/^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/);
+        if (!m) throw new PlanError('issue not found', 404);
+        const ids = (await db.execute(
+          sql`SELECT i.id, p.server_id FROM plugin_plans_items i JOIN plugin_plans_plans p ON p.id = i.plan_id
+              WHERE i.key_prefix = ${m[1]} AND i.key_n = ${Number(m[2])}
+              UNION ALL
+              SELECT k.item_id AS id, k.server_id FROM plugin_plans_key_aliases k WHERE k.key = ${key}`,
+        )) as unknown as { id: string; server_id: string }[];
+        for (const r of ids) {
+          if (!(await canAccess(fastify, actor, r.server_id))) continue;
+          const hit = (await issuesFor(actor, r.server_id)).find((i) => i.item.id === r.id);
+          if (hit) {
+            return strip(hit);
+          }
+        }
+        throw new PlanError('issue not found', 404);
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
 
     // ── goals, above plans ─────────────────────────────────────────────
 
@@ -2463,6 +2807,7 @@ export default definePlugin({
       );
       await voidApproval(plan, item.phase_id, actor, surface);
       await voidApproval(target, phaseId, actor, surface);
+      await keyItem(target, item.id);
       return target;
     }
 
@@ -2540,6 +2885,7 @@ export default definePlugin({
             { kind, title, body, owner, ...(outreach ? { ref: outreach.ref } : {}) },
             { phaseId, itemId: rows[0].id },
           );
+          await keyItem(plan, rows[0].id);
           if (outreach) {
             // Outreach never waits on (or voids) a phase approval: its send
             // approval is its own, per item, Kohl's.
@@ -2648,6 +2994,7 @@ export default definePlugin({
                 RETURNING id`,
           )) as unknown as { id: string }[];
           const itemId = rows[0].id;
+          await keyItem(plan, itemId);
           await db.execute(
             sql`INSERT INTO plugin_plans_outreach (item_id, ref, raw, rev)
                 VALUES (${itemId}, ${ref}, ${raw}, ${drafts.length})`,
@@ -2693,7 +3040,30 @@ export default definePlugin({
           if (b.planSlug !== undefined && b.planSlug !== plan.slug) {
             return await detail(await moveItem(plan, item, actor, surface, b), actor);
           }
-          const rest = await reorder(plan, item, actor, surface, b);
+          if (b.labels !== undefined) {
+            const labels = labelsOf(b.labels);
+            const before = toItem(item).labels;
+            if (JSON.stringify(labels) !== JSON.stringify(before)) {
+              await db.execute(
+                sql`UPDATE plugin_plans_items SET labels = ${JSON.stringify(labels)}::jsonb, updated_at = NOW()
+                    WHERE id = ${item.id}`,
+              );
+              await log(
+                plan,
+                actor,
+                surface,
+                'item-labels',
+                { before, after: labels },
+                {
+                  phaseId: item.phase_id,
+                  itemId: item.id,
+                },
+              );
+            }
+          }
+          const b2 = { ...b };
+          delete b2.labels;
+          const rest = await reorder(plan, item, actor, surface, b2);
           if (!Object.keys(rest).length) return await detail(plan, actor);
           if (item.kind === 'outreach' && item.o_raw !== null) {
             await reviseOutreach(plan, item, actor, surface, rest);
@@ -3525,8 +3895,8 @@ export default definePlugin({
           const actor = me(request);
           const { plan, item } = await itemFor(actor, request.params.id);
           const status = request.body?.status;
-          if (!['open', 'in_progress', 'done', 'declined'].includes(status as string)) {
-            throw new PlanError('status must be open, in_progress, done or declined', 400);
+          if (!ITEM_STATUSES.includes(status as ItemStatus)) {
+            throw new PlanError(`status must be one of ${ITEM_STATUSES.join(', ')}`, 400);
           }
           const resolution = text(request.body?.resolution, 'text', status === 'done');
           await kohlDecides(plan, item, actor);

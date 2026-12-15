@@ -13,7 +13,7 @@
 
 export interface Node {
   id: string;
-  status: 'open' | 'in_progress' | 'done' | 'declined';
+  status: 'open' | 'in_progress' | 'review' | 'done' | 'declined';
   after: string[];
   /** On Kohl: owned by Kohl, or an outreach draft waiting on a send decision. */
   onKohl: boolean;
