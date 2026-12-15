@@ -7,7 +7,15 @@
  * Goal = Initiative, Plan = Epic, Phase = Release, Item = Issue (HS-12).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { ItemStatus, IssueRow, PlanDetail, PlanEvent, Goal } from './manifest.js';
+import type {
+  ItemStatus,
+  IssueRow,
+  PlanDetail,
+  PlanEvent,
+  Goal,
+  WorkExport,
+  WorkTotals,
+} from './manifest.js';
 import { call, md, describe } from './client.js';
 
 export const STATUS_TITLE: Record<ItemStatus, string> = {
@@ -397,6 +405,232 @@ export function Backlog({
 }
 
 /** One issue: what it is, where it stands, what it's linked to, and what happened. */
+const dur = (s: number | null) => {
+  if (s === null) return '?';
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h ${m}m` : `${m}m`;
+};
+const tok = (n: number) =>
+  n >= 1e6 ? `${(n / 1e6).toFixed(1)}M` : n >= 1e3 ? `${Math.round(n / 1e3)}k` : String(n);
+const modelList = (m: Record<string, number>) =>
+  Object.keys(m)
+    .sort((a, b) => m[b] - m[a])
+    .join(', ') || 'none';
+
+function TotalsLine({ t }: { t: WorkTotals }) {
+  return (
+    <p className="plans-work-totals">
+      <strong>{dur(t.wallSeconds)}</strong> wall · <strong>{dur(t.activeSeconds)}</strong> active ·{' '}
+      <strong>{tok(t.tokensTotal)}</strong> tokens ({tok(t.tokens.output)} out) ·{' '}
+      <strong>{t.commits.length}</strong> commit{t.commits.length === 1 ? '' : 's'} · {t.spans} span
+      {t.spans === 1 ? '' : 's'}
+      {t.agents.length > 0 && <> · {t.agents.map((a) => `@${a}`).join(', ')}</>}
+    </p>
+  );
+}
+
+/**
+ * What the work cost, from the house work ledger: for the server owner and
+ * the readers they name only (everyone else gets nothing, not an empty box).
+ * Download hands the redacted export to someone; the owner can mint an
+ * expiring link to it for a researcher.
+ */
+export function WorkPanel({
+  routeBase,
+  scope,
+  refId,
+  serverId,
+  compact = false,
+}: {
+  routeBase: string;
+  scope: 'item' | 'plan' | 'goal';
+  refId: string;
+  serverId: string;
+  compact?: boolean;
+}) {
+  const [access, setAccess] = useState<{
+    read: boolean;
+    share: boolean;
+    readers?: string[];
+  } | null>(null);
+  const [x, setX] = useState<WorkExport | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [shared, setShared] = useState<{ url: string; expiresAt: string } | null>(null);
+  const q = `scope=${scope}&ref=${encodeURIComponent(refId)}`;
+
+  useEffect(() => {
+    let live = true;
+    setX(null);
+    setShared(null);
+    void (async () => {
+      try {
+        const a = await call<{ read: boolean; share: boolean; readers?: string[] }>(
+          `${routeBase}/work/access?serverId=${encodeURIComponent(serverId)}`,
+        );
+        if (!live) return;
+        setAccess(a);
+        if (a.read) {
+          const w = await call<WorkExport>(`${routeBase}/work?${q}`);
+          if (live) setX(w);
+        }
+      } catch (err) {
+        if (live) setError((err as Error).message);
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [routeBase, serverId, q]);
+
+  if (!access?.read) return null;
+  const share = async () => {
+    const h = window.prompt(
+      'Share this export with a researcher: a link anyone holding it can open, without logging in. Expires after how many hours? (max 720)',
+      '168',
+    );
+    if (h === null) return;
+    const note = window.prompt('Who is it for? (only you see this)', '') ?? '';
+    try {
+      const r = await call<{ url: string; expiresAt: string }>(`${routeBase}/work/shares`, 'POST', {
+        scope,
+        ref: refId,
+        hours: Number(h),
+        note: note || undefined,
+      });
+      const url = `${window.location.origin}${r.url}`;
+      setShared({ url, expiresAt: r.expiresAt });
+      void navigator.clipboard?.writeText(url);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  return (
+    <section className={`plans-work${compact ? ' plans-work-compact' : ''}`}>
+      <h3>Work</h3>
+      {error && <div className="plans-error">{error}</div>}
+      {!x ? (
+        <p className="plans-hint">Loading…</p>
+      ) : x.totals.spans === 0 ? (
+        <p className="plans-hint">No work recorded in the ledger.</p>
+      ) : (
+        <>
+          <TotalsLine t={x.totals} />
+          <p className="plans-meta">Models: {modelList(x.totals.models)}</p>
+          {!compact &&
+            x.issues.flatMap((i) =>
+              i.spans.map((sp, n) => (
+                <details key={`${i.key}-${n}`} className="plans-work-span">
+                  <summary>
+                    {sp.startedAt ? new Date(sp.startedAt).toLocaleString() : 'start unknown'} · @
+                    {sp.agent ?? '?'} · {sp.outcome} · {dur(sp.wallSeconds)} wall,{' '}
+                    {dur(sp.activeSeconds)} active · {tok(sp.tokensTotal)} tokens
+                  </summary>
+                  <dl className="plans-fields">
+                    <dt>Window</dt>
+                    <dd>
+                      {sp.startedAt ?? '?'}
+                      {sp.startInferred ? ' (inferred)' : ''} → {sp.endedAt ?? 'open'}
+                    </dd>
+                    {sp.repo && (
+                      <>
+                        <dt>Repo</dt>
+                        <dd>{sp.repo}</dd>
+                      </>
+                    )}
+                    <dt>Tokens</dt>
+                    <dd>
+                      in {sp.tokens.input.toLocaleString()} · cache write{' '}
+                      {sp.tokens.cacheWrite.toLocaleString()} · cache read{' '}
+                      {sp.tokens.cacheRead.toLocaleString()} · out{' '}
+                      {sp.tokens.output.toLocaleString()}
+                    </dd>
+                    <dt>Models</dt>
+                    <dd>{modelList(sp.models)}</dd>
+                    <dt>Turns</dt>
+                    <dd>
+                      {sp.turns} ({sp.subagents} subagent{sp.subagents === 1 ? '' : 's'})
+                    </dd>
+                    <dt>Tools</dt>
+                    <dd>
+                      {Object.entries(sp.tools)
+                        .sort((a, b) => b[1] - a[1])
+                        .map(([k, v]) => `${k} ×${v}`)
+                        .join(', ') || 'none'}
+                    </dd>
+                    <dt>Commits</dt>
+                    <dd>
+                      {sp.commits.length
+                        ? sp.commits.map((c) => (
+                            <code key={c} className="plans-key">
+                              {c}
+                            </code>
+                          ))
+                        : 'none'}
+                    </dd>
+                  </dl>
+                </details>
+              )),
+            )}
+        </>
+      )}
+      <div className="plans-row">
+        <a className="plans-secondary" href={`${routeBase}/work?${q}&format=md&download=1`}>
+          Download (Markdown)
+        </a>
+        <a className="plans-secondary" href={`${routeBase}/work?${q}&format=json&download=1`}>
+          JSON
+        </a>
+        {access.share && (
+          <button type="button" className="plans-secondary" onClick={() => void share()}>
+            Share link…
+          </button>
+        )}
+      </div>
+      {access.readers && (
+        <p className="plans-meta">
+          Who sees this: you
+          {access.readers.length
+            ? `, ${access.readers.map((r) => `@${r}`).join(', ')}`
+            : ' only'}.{' '}
+          <button
+            type="button"
+            className="plans-link"
+            onClick={async () => {
+              const v = window.prompt(
+                'Who besides you sees the work ledger on this server? Usernames, comma-separated (e.g. robokohl, daedalus). Empty for you only.',
+                (access.readers ?? []).join(', '),
+              );
+              if (v === null) return;
+              try {
+                const r = await call<{ readers: string[] }>(`${routeBase}/work/readers`, 'PUT', {
+                  serverId,
+                  readers: v
+                    .split(',')
+                    .map((x) => x.trim().replace(/^@/, ''))
+                    .filter(Boolean),
+                });
+                setAccess({ ...access, readers: r.readers });
+              } catch (err) {
+                setError((err as Error).message);
+              }
+            }}
+          >
+            Change
+          </button>
+        </p>
+      )}
+      {shared && (
+        <p className="plans-meta">
+          Copied. Anyone with this link can read the export until{' '}
+          {new Date(shared.expiresAt).toLocaleString()}: <code>{shared.url}</code>
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function IssueView({
   routeBase,
   issueKey,
@@ -564,6 +798,7 @@ export function IssueView({
               )}
             </section>
           )}
+          <WorkPanel routeBase={routeBase} scope="item" refId={it.id} serverId={plan.serverId} />
           <section className="plans-activity">
             <div className="plans-row">
               <button

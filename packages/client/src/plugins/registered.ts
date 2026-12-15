@@ -13,7 +13,6 @@ import type { PluginManifest, PluginClientApi } from '@babelr/plugin-sdk';
 
 import helloManifest from '@babelr/plugin-hello';
 import pollsManifest from '@babelr/plugin-polls';
-import plansManifest from '@babelr/plugin-plans';
 import pmManifest from '@babelr/plugin-project-management';
 import reviewManifest from '@babelr/plugin-review';
 // blinds' server manifest imports node:fs, so the client takes its
@@ -25,7 +24,11 @@ import {
 import deckManifest from '@babelr/plugin-deck';
 import { setupClient as deckSetupClient } from '@babelr/plugin-deck/client-entry';
 import { setupClient as pollsSetupClient } from '@babelr/plugin-polls/client-entry';
-import { setupClient as plansSetupClient } from '@babelr/plugin-plans/client-entry';
+// plans' manifest.ts reads the work ledger with node:fs.
+import {
+  clientManifest as plansManifest,
+  setupClient as plansSetupClient,
+} from '@babelr/plugin-plans/client-entry';
 import { setupClient as pmSetupClient } from '@babelr/plugin-project-management/client-entry';
 import { setupClient as reviewSetupClient } from '@babelr/plugin-review/client-entry';
 // room's manifest.ts reads its config with node:fs too.

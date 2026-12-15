@@ -10827,3 +10827,40 @@ textarea.modal-input {
   border-top: none;
   flex: 1;
 }
+
+/* Plans: the work ledger on an issue, epic or goal (owner and named readers only) */
+.plans-work {
+  border: 1px solid var(--border, #2a3550);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin: 0.8rem 0;
+}
+.plans-work h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+}
+.plans-work-totals {
+  margin: 0.2rem 0;
+}
+.plans-work-span summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.2rem 0;
+}
+.plans-work-span .plans-key {
+  margin-right: 0.4rem;
+}
+.plans-view .plans-work a.plans-secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  text-decoration: none;
+}
+.plans-work code {
+  word-break: break-all;
+}

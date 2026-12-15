@@ -28,8 +28,12 @@ export { spokenSeconds as pitchSeconds, PER_DRIVE } from './pitch.js';
 export type { Queued as QueuedPitch } from './pitch.js';
 export { parse as parseJql, run as runJql, JqlError, STATUS_NAMES } from './jql.js';
 import { run as runJql, JqlError } from './jql.js';
+import { createHash, randomBytes } from 'node:crypto';
+import { buildExport, exportMarkdown, spansFor } from './work.js';
+import type { ExportIssue, WorkExport } from './work.js';
 import type { Issue as JqlIssue } from './jql.js';
 export type { Issue as JqlIssue } from './jql.js';
+export type { WorkExport, WorkSpan, WorkTotals } from './work.js';
 
 /**
  * Plans: the house's strategic planning, where everybody contributes and
@@ -968,7 +972,37 @@ export default definePlugin({
         ), 1);
       `,
     },
+    {
+      id: 9,
+      name: 'work-ledger',
+      // Who besides the owner reads the work ledger's numbers, and the
+      // expiring links the owner mints to hand one export to a researcher.
+      up: `
+        CREATE TABLE IF NOT EXISTS plugin_plans_settings (
+          server_id TEXT PRIMARY KEY,
+          work_readers JSONB NOT NULL DEFAULT '[]'::jsonb,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE TABLE IF NOT EXISTS plugin_plans_work_shares (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          token_hash TEXT NOT NULL UNIQUE,
+          server_id TEXT NOT NULL,
+          scope TEXT NOT NULL,
+          ref TEXT NOT NULL,
+          title TEXT NOT NULL,
+          note TEXT,
+          created_by TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          expires_at TIMESTAMPTZ NOT NULL,
+          revoked_at TIMESTAMPTZ,
+          opened INTEGER NOT NULL DEFAULT 0,
+          last_opened_at TIMESTAMPTZ
+        );
+      `,
+    },
   ],
+
+  publicRoutes: ['GET /work/shared/:token'],
 
   serverRoutes: async (fastify) => {
     const db = fastify.db;
@@ -2211,6 +2245,312 @@ export default definePlugin({
         return fail(reply, err);
       }
     });
+
+    // ── the work ledger: what each issue cost, for Kohl, the familiars, researchers ──
+
+    type WorkScope = 'item' | 'plan' | 'goal';
+    type FastifyReplyLike = {
+      header: (k: string, v: string) => unknown;
+      send: (b: unknown) => unknown;
+    };
+    const WORK_SCOPES: readonly WorkScope[] = ['item', 'plan', 'goal'];
+
+    async function workReaders(serverId: string): Promise<string[]> {
+      const rows = (await db.execute(
+        sql`SELECT work_readers FROM plugin_plans_settings WHERE server_id = ${serverId}`,
+      )) as unknown as { work_readers: unknown }[];
+      return json<string[]>((rows[0]?.work_readers ?? []) as string[]).filter(
+        (n) => typeof n === 'string',
+      );
+    }
+
+    /** The owner, and the members the owner named (the familiars). Nobody else. */
+    async function mayReadWork(serverId: string, actor: Actor): Promise<boolean> {
+      if (await isServerOwner(serverId, actor)) return true;
+      if (!(await canAccess(fastify, actor, serverId))) return false;
+      const name = actor.preferredUsername.toLowerCase();
+      return (await workReaders(serverId)).includes(name);
+    }
+
+    /** What a scope covers, resolved by internal ids (keys and slugs can move). */
+    async function workTarget(
+      actor: Actor,
+      scope: WorkScope,
+      ref: string,
+    ): Promise<{ serverId: string; id: string; title: string }> {
+      if (scope === 'plan') {
+        const plan = await planFor(actor, ref);
+        return { serverId: plan.serverId, id: plan.id, title: plan.title };
+      }
+      if (scope === 'goal') {
+        const g = await goalFor(actor, ref);
+        return { serverId: g.server_id, id: g.id, title: g.title };
+      }
+      const key = ref.toUpperCase();
+      const m = key.match(/^([A-Z][A-Z0-9]{1,9})-(\d{1,9})$/);
+      const uuid = /^[0-9a-f-]{36}$/i.test(ref) ? ref.toLowerCase() : null;
+      if (!m && !uuid) throw new PlanError('issue not found', 404);
+      const rows = (await db.execute(
+        m
+          ? sql`SELECT i.id::text AS id, p.server_id, i.title FROM plugin_plans_items i
+                  JOIN plugin_plans_plans p ON p.id = i.plan_id
+                  WHERE i.key_prefix = ${m[1]} AND i.key_n = ${Number(m[2])}
+                UNION ALL
+                SELECT i.id::text, k.server_id, i.title FROM plugin_plans_key_aliases k
+                  JOIN plugin_plans_items i ON i.id = k.item_id WHERE k.key = ${key}`
+          : sql`SELECT i.id::text AS id, p.server_id, i.title FROM plugin_plans_items i
+                  JOIN plugin_plans_plans p ON p.id = i.plan_id WHERE i.id::text = ${uuid}`,
+      )) as unknown as { id: string; server_id: string; title: string }[];
+      for (const r of rows) {
+        if (await canAccess(fastify, actor, r.server_id)) {
+          return { serverId: r.server_id, id: r.id, title: r.title };
+        }
+      }
+      throw new PlanError('issue not found', 404);
+    }
+
+    /** The export for a scope, by internal id: no actor (a share link reads it too). */
+    async function workExport(scope: WorkScope, id: string, title: string): Promise<WorkExport> {
+      const where =
+        scope === 'item'
+          ? sql`i.id::text = ${id}`
+          : scope === 'plan'
+            ? sql`p.id::text = ${id}`
+            : sql`p.goal_id::text = ${id}`;
+      const rows = (await db.execute(
+        sql`SELECT i.id::text AS id, i.key_prefix, i.key_n, i.title, i.status, p.title AS p_title
+            FROM plugin_plans_items i JOIN plugin_plans_plans p ON p.id = i.plan_id
+            WHERE ${where} ORDER BY p.created_at, i.key_n NULLS LAST, i.created_at`,
+      )) as unknown as {
+        id: string;
+        key_prefix: string | null;
+        key_n: number | null;
+        title: string;
+        status: string;
+        p_title: string;
+      }[];
+      const spans = spansFor(rows.map((r) => r.id));
+      const issues: ExportIssue[] = rows.map((r) => ({
+        key: r.key_prefix && r.key_n ? `${r.key_prefix}-${r.key_n}` : null,
+        title: r.title,
+        plan: r.p_title,
+        status: r.status,
+        spans: spans.get(r.id) ?? [],
+      }));
+      const label = scope === 'item' && issues[0]?.key ? `${issues[0].key} ${title}` : title;
+      return buildExport(scope, `Work ledger: ${label}`, issues);
+    }
+
+    function sendExport(
+      reply: FastifyReplyLike,
+      x: WorkExport,
+      format: string | undefined,
+      download: boolean,
+    ) {
+      const name = `work-${x.title
+        .replace(/^Work ledger: /, '')
+        .replace(/[^A-Za-z0-9-]+/g, '-')
+        .slice(0, 60)}`;
+      if (format === 'md') {
+        reply.header('content-type', 'text/markdown; charset=utf-8');
+        if (download) reply.header('content-disposition', `attachment; filename="${name}.md"`);
+        return reply.send(exportMarkdown(x));
+      }
+      if (download) reply.header('content-disposition', `attachment; filename="${name}.json"`);
+      return reply.send(x);
+    }
+
+    const scopeOf = (v: unknown): WorkScope => {
+      if (!WORK_SCOPES.includes(v as WorkScope)) {
+        throw new PlanError('scope must be item, plan or goal', 400);
+      }
+      return v as WorkScope;
+    };
+
+    // Who may read here, and whether the caller may mint share links.
+    fastify.get<{ Querystring: { serverId?: string } }>('/work/access', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const serverId = request.query.serverId ?? '';
+        if (!serverId || !(await canAccess(fastify, actor, serverId))) {
+          return { read: false, share: false };
+        }
+        const owner = await isServerOwner(serverId, actor);
+        return {
+          read: await mayReadWork(serverId, actor),
+          share: owner,
+          ...(owner ? { readers: await workReaders(serverId) } : {}),
+        };
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // The owner names who else reads the numbers (on the house: the familiars).
+    fastify.put<{ Body: { serverId?: string; readers?: unknown } }>(
+      '/work/readers',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const { serverId, readers } = request.body ?? {};
+          if (!serverId || !(await isServerOwner(serverId, actor))) {
+            throw new PlanError('only the server owner sets who reads the work ledger', 403);
+          }
+          if (
+            !Array.isArray(readers) ||
+            readers.length > 50 ||
+            !readers.every((n) => typeof n === 'string' && /^[A-Za-z0-9_.-]{1,64}$/.test(n))
+          ) {
+            throw new PlanError('readers must be a list of usernames', 400);
+          }
+          const list = [...new Set((readers as string[]).map((n) => n.toLowerCase()))];
+          await db.execute(
+            sql`INSERT INTO plugin_plans_settings (server_id, work_readers)
+                VALUES (${serverId}, ${JSON.stringify(list)}::jsonb)
+                ON CONFLICT (server_id) DO UPDATE SET work_readers = EXCLUDED.work_readers, updated_at = NOW()`,
+          );
+          return { readers: list };
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    // One issue's, plan's or goal's work: JSON, or Markdown to hand to someone.
+    fastify.get<{
+      Querystring: { scope?: string; ref?: string; format?: string; download?: string };
+    }>('/work', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const scope = scopeOf(request.query.scope ?? 'item');
+        const t = await workTarget(actor, scope, request.query.ref ?? '');
+        if (!(await mayReadWork(t.serverId, actor))) {
+          throw new PlanError('the work ledger is for the owner and the readers they name', 403);
+        }
+        return sendExport(
+          reply,
+          await workExport(scope, t.id, t.title),
+          request.query.format,
+          request.query.download === '1',
+        );
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // The owner mints an expiring link to one export, for a researcher.
+    fastify.post<{ Body: { scope?: string; ref?: string; hours?: unknown; note?: unknown } }>(
+      '/work/shares',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const scope = scopeOf(request.body?.scope);
+          const t = await workTarget(actor, scope, String(request.body?.ref ?? ''));
+          if (!(await isServerOwner(t.serverId, actor))) {
+            throw new PlanError('only the server owner shares the work ledger', 403);
+          }
+          const hours = request.body?.hours === undefined ? 168 : Number(request.body.hours);
+          if (!Number.isFinite(hours) || hours <= 0 || hours > 720) {
+            throw new PlanError('hours must be between 0 and 720', 400);
+          }
+          const note =
+            typeof request.body?.note === 'string' ? request.body.note.slice(0, 200) : null;
+          const token = randomBytes(24).toString('base64url');
+          const hash = createHash('sha256').update(token).digest('hex');
+          const rows = (await db.execute(
+            sql`INSERT INTO plugin_plans_work_shares
+                  (token_hash, server_id, scope, ref, title, note, created_by, expires_at)
+                VALUES (${hash}, ${t.serverId}, ${scope}, ${t.id}, ${t.title}, ${note}, ${actor.id},
+                        NOW() + make_interval(secs => ${Math.round(hours * 3600)}))
+                RETURNING id::text, expires_at`,
+          )) as unknown as { id: string; expires_at: Date | string }[];
+          // The token is shown once; only its hash is kept.
+          return reply.status(201).send({
+            id: rows[0].id,
+            url: `/plugins/plans/work/shared/${token}`,
+            expiresAt: iso(rows[0].expires_at),
+          });
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    fastify.get<{ Querystring: { serverId?: string } }>('/work/shares', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const serverId = request.query.serverId ?? '';
+        if (!serverId || !(await isServerOwner(serverId, actor))) {
+          throw new PlanError('only the server owner sees share links', 403);
+        }
+        const rows = (await db.execute(
+          sql`SELECT id::text, scope, title, note, created_at, expires_at, revoked_at, opened, last_opened_at
+              FROM plugin_plans_work_shares WHERE server_id = ${serverId} ORDER BY created_at DESC LIMIT 200`,
+        )) as unknown as {
+          id: string;
+          scope: string;
+          title: string;
+          note: string | null;
+          created_at: Date | string;
+          expires_at: Date | string;
+          revoked_at: Date | string | null;
+          opened: number;
+          last_opened_at: Date | string | null;
+        }[];
+        return rows.map((r) => ({
+          id: r.id,
+          scope: r.scope,
+          title: r.title,
+          note: r.note,
+          createdAt: iso(r.created_at),
+          expiresAt: iso(r.expires_at),
+          revokedAt: r.revoked_at ? iso(r.revoked_at) : null,
+          opened: r.opened,
+          lastOpenedAt: r.last_opened_at ? iso(r.last_opened_at) : null,
+        }));
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    fastify.post<{ Params: { id: string } }>('/work/shares/:id/revoke', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const rows = (await db.execute(
+          sql`SELECT server_id FROM plugin_plans_work_shares WHERE id::text = ${request.params.id}`,
+        )) as unknown as { server_id: string }[];
+        if (!rows[0] || !(await isServerOwner(rows[0].server_id, actor))) {
+          throw new PlanError('share not found', 404);
+        }
+        await db.execute(
+          sql`UPDATE plugin_plans_work_shares SET revoked_at = COALESCE(revoked_at, NOW())
+              WHERE id::text = ${request.params.id}`,
+        );
+        return { ok: true };
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // Public: the one export a share link names, until it expires or is revoked.
+    fastify.get<{ Params: { token: string }; Querystring: { format?: string } }>(
+      '/work/shared/:token',
+      async (request, reply) => {
+        try {
+          const hash = createHash('sha256').update(request.params.token).digest('hex');
+          const rows = (await db.execute(
+            sql`UPDATE plugin_plans_work_shares SET opened = opened + 1, last_opened_at = NOW()
+                WHERE token_hash = ${hash} AND revoked_at IS NULL AND expires_at > NOW()
+                RETURNING scope, ref, title`,
+          )) as unknown as { scope: WorkScope; ref: string; title: string }[];
+          if (!rows[0]) throw new PlanError('this link has expired or was revoked', 404);
+          const x = await workExport(rows[0].scope, rows[0].ref, rows[0].title);
+          return sendExport(reply, x, request.query.format === 'json' ? 'json' : 'md', false);
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
 
     // ── goals, above plans ─────────────────────────────────────────────
 

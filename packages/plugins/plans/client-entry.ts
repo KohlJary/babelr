@@ -1,5 +1,14 @@
 // SPDX-License-Identifier: MIT
-import type { PluginClientApi } from '@babelr/plugin-sdk';
+import type { PluginClientApi, PluginManifest } from '@babelr/plugin-sdk';
+
+/** What the client needs of the manifest. manifest.ts is server code (it
+ *  reads the work ledger with node:fs), so the browser never bundles it. */
+export const clientManifest: PluginManifest = {
+  id: 'plans',
+  name: 'Plans',
+  version: '0.1.0',
+  dependencies: { babelr: '^0.1.0' },
+};
 
 /**
  * Client-only entry point for the plans plugin (same split as polls).

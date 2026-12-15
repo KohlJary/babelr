@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { sql } from 'drizzle-orm';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createTestApp, createTestUser, cleanDb, wsSent } from './helpers.ts';
 
 /**
@@ -1754,6 +1757,183 @@ describe('a plan discussion is the plan thread (61201de1)', () => {
         (e: { item: { id: string } }) => e.item.id === itemId,
       );
       expect(mine.link).toBe(`/v/plans#slug=${slug}&item=${itemId}`);
+    });
+  });
+
+  describe('the work ledger on issues (owner and named readers; share links for researchers)', () => {
+    function ledger(itemId: string) {
+      const dir = mkdtempSync(join(tmpdir(), 'work-ledger-'));
+      const span = (over: Record<string, unknown>) => ({
+        item: itemId,
+        title: 'Build the thing',
+        agent: 'daedalus',
+        session: 's1',
+        cwd: '/home/someone/private/babelr',
+        transcript: '/home/someone/.claude/projects/x/s1.jsonl',
+        start_ts: '2026-12-15T01:00:00.000Z',
+        end_ts: '2026-12-15T02:00:00.000Z',
+        outcome: 'done',
+        wall_s: 3600,
+        active_s: 1800,
+        turns: 40,
+        tokens: { input: 10, cache_write: 100, cache_read: 1000, output: 50, thinking: 5 },
+        tokens_total: 1160,
+        models: { 'claude-opus-5-5': 40 },
+        tools: { Bash: 12, Edit: 3 },
+        subagents: 1,
+        commands: ['curl -H "Authorization: Bearer sk-abcdefghijklmnopqrstuv" https://x'],
+        files: ['/home/someone/private/notes.md'],
+        commits: ['4ea4265', 'not-a-sha'],
+        ...over,
+      });
+      writeFileSync(join(dir, 'spans.jsonl'), JSON.stringify(span({})) + '\n{torn');
+      writeFileSync(
+        join(dir, 'spans-scanned.jsonl'),
+        [
+          // the same session's work, seen again by the scan: the hook's record wins
+          span({ item: itemId.slice(0, 8), source: 'scan', wall_s: 99999 }),
+          // another session, closed in a batch with another item: counted once
+          span({
+            session: 's2',
+            item: itemId.slice(0, 8),
+            cwd: null,
+            start_ts: '2026-12-15T03:00:00.000Z',
+            batch: 'b1',
+            wall_s: 60,
+            active_s: 60,
+            commits: ['6f2be59'],
+          }),
+          span({ session: 's2', item: 'ffffffff', batch: 'b1', wall_s: 60, active_s: 60 }),
+        ]
+          .map((r) => JSON.stringify(r))
+          .join('\n'),
+      );
+      process.env.WORK_LEDGER_DIR = dir;
+    }
+    afterAll(() => {
+      delete process.env.WORK_LEDGER_DIR;
+    });
+
+    it('the owner and named readers see an issue’s spans, redacted; members and agents do not', async () => {
+      const h = await house();
+      const { slug, itemId } = await planWithPhase(h);
+      ledger(itemId);
+
+      const w = (who: Who, q = 'scope=item&ref=HS-1') => call('GET', `/work?${q}`, who);
+      const mine = await w(h.kohl);
+      expect(mine.status).toBe(200);
+      const x = mine.json();
+      expect(x.issues).toHaveLength(1);
+      expect(x.issues[0]).toMatchObject({ key: 'HS-1', title: 'Build the thing' });
+      expect(x.issues[0].spans).toHaveLength(2);
+      expect(x.totals).toMatchObject({
+        spans: 2,
+        wallSeconds: 3660,
+        activeSeconds: 1860,
+        commits: ['4ea4265', '6f2be59'],
+        agents: ['daedalus'],
+      });
+      expect(x.issues[0].spans[0]).toMatchObject({ repo: 'babelr', source: 'hook' });
+      for (const leak of [
+        '"commands"',
+        '"files"',
+        '"transcript"',
+        '"session"',
+        '/home/someone',
+        'sk-abc',
+        'not-a-sha',
+        '"s1"',
+      ]) {
+        expect(mine.body).not.toContain(leak);
+      }
+      expect((await w(h.kohl, `scope=item&ref=${itemId}`)).json().issues[0].key).toBe('HS-1');
+      expect((await w(h.kohl, `scope=plan&ref=${slug}`)).json().totals.spans).toBe(2);
+
+      expect((await w(h.carol)).status).toBe(403);
+      expect((await w(h.cass)).status).toBe(403);
+      expect((await w(h.bob)).status).toBe(404);
+      let access = (await call('GET', `/work/access?serverId=${h.serverId}`, h.carol)).json();
+      expect(access).toEqual({ read: false, share: false });
+
+      expect(
+        (await call('PUT', '/work/readers', h.carol, { serverId: h.serverId, readers: ['carol'] }))
+          .status,
+      ).toBe(403);
+      expect(
+        (await call('PUT', '/work/readers', h.cass, { serverId: h.serverId, readers: ['cass'] }))
+          .status,
+      ).toBe(403);
+      expect(
+        (await call('PUT', '/work/readers', h.kohl, { serverId: h.serverId, readers: 'cass' }))
+          .status,
+      ).toBe(400);
+      expect(
+        (
+          await call('PUT', '/work/readers', h.kohl, { serverId: h.serverId, readers: ['Cass'] })
+        ).json(),
+      ).toEqual({ readers: ['cass'] });
+      expect((await w(h.cass)).status).toBe(200);
+      expect((await w(h.carol)).status).toBe(403);
+      access = (await call('GET', `/work/access?serverId=${h.serverId}`, h.cass)).json();
+      expect(access).toEqual({ read: true, share: false });
+      access = (await call('GET', `/work/access?serverId=${h.serverId}`, h.kohl)).json();
+      expect(access).toEqual({ read: true, share: true, readers: ['cass'] });
+
+      const md = await w(h.cass, 'scope=item&ref=HS-1&format=md&download=1');
+      expect(md.status).toBe(200);
+      expect(md.body).toContain('# Work ledger: HS-1 Build the thing');
+      expect(md.body).toContain('Commits: 4ea4265');
+      expect(md.body).not.toContain('sk-abc');
+    });
+
+    it('only the owner mints a share link; it opens without login until it expires or is revoked', async () => {
+      const h = await house();
+      const { itemId } = await planWithPhase(h);
+      ledger(itemId);
+      await call('PUT', '/work/readers', h.kohl, { serverId: h.serverId, readers: ['cass'] });
+
+      const mint = (who: Who, body: Record<string, unknown>) =>
+        call('POST', '/work/shares', who, { scope: 'item', ref: 'HS-1', ...body });
+      expect((await mint(h.cass, {})).status).toBe(403);
+      expect((await mint(h.carol, {})).status).toBe(403);
+      expect((await mint(h.kohl, { hours: 0 })).status).toBe(400);
+      expect((await mint(h.kohl, { hours: 721 })).status).toBe(400);
+      expect((await mint(h.kohl, { scope: 'server' })).status).toBe(400);
+      const made = await mint(h.kohl, { hours: 24, note: 'for a researcher' });
+      expect(made.status).toBe(201);
+      const { id, url } = made.json();
+      expect(url).toMatch(/^\/plugins\/plans\/work\/shared\/[A-Za-z0-9_-]{32}$/);
+
+      const open = async (u: string) => {
+        const res = await app.inject({ method: 'GET', url: u });
+        return { status: res.statusCode, body: res.body, type: res.headers['content-type'] };
+      };
+      let r = await open(url);
+      expect(r.status).toBe(200);
+      expect(r.type).toContain('text/markdown');
+      expect(r.body).toContain('HS-1 Build the thing');
+      r = await open(`${url}?format=json`);
+      expect(JSON.parse(r.body).totals.spans).toBe(2);
+      expect((await open(`${url}x`)).status).toBe(404);
+
+      const shares = (await call('GET', `/work/shares?serverId=${h.serverId}`, h.kohl)).json();
+      expect(shares[0]).toMatchObject({
+        id,
+        scope: 'item',
+        opened: 2,
+        note: 'for a researcher',
+        revokedAt: null,
+      });
+      expect((await call('GET', `/work/shares?serverId=${h.serverId}`, h.cass)).status).toBe(403);
+      expect((await call('POST', `/work/shares/${id}/revoke`, h.cass)).status).toBe(404);
+      expect((await call('POST', `/work/shares/${id}/revoke`, h.kohl)).status).toBe(200);
+      expect((await open(url)).status).toBe(404);
+
+      const again = (await mint(h.kohl, {})).json();
+      await db.execute(
+        sql`UPDATE plugin_plans_work_shares SET expires_at = NOW() - INTERVAL '1 minute' WHERE id::text = ${again.id}`,
+      );
+      expect((await open(again.url)).status).toBe(404);
     });
   });
 

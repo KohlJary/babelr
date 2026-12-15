@@ -76,8 +76,14 @@ row opens the issue view; Back returns. Every state has its own URL
 ││ Links: blocks HS-40 · blocked by HS-3        │ │ Labels    demo        │   │
 │└──────────────────────────────────────────────┘ │ Release   Undeniable  │   │
 │┌──────────────────────────────────────────────┐ │ Epic      Doors       │   │
-││◆IssueActivity                                │ │ Rank      2           │   │
-││ Comments | History                           │ └───────────────────────┘   │
+││◆Work (owner and named readers only)          │ │ Rank      2           │   │
+││ 3h wall · 1h active · 4.7M tokens · 3 commits│ └───────────────────────┘   │
+││ ▸ span: @daedalus done 2h wall, models, tools│                             │
+││ [Download .md] [JSON] [Share link… (owner)]  │                             │
+│└──────────────────────────────────────────────┘                             │
+│┌──────────────────────────────────────────────┐                             │
+││◆IssueActivity                                │                             │
+││ Comments | History                           │                             │
 │└──────────────────────────────────────────────┘                             │
 └──────────────────────────────────────────────────────────────────────────────┘
 

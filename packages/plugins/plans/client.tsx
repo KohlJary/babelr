@@ -10,7 +10,7 @@ import {
   createElement,
 } from 'react';
 import type { ReactNode } from 'react';
-import { Board, Backlog, IssueView, DashboardLists, GoalsList } from './jira.js';
+import { Board, Backlog, IssueView, DashboardLists, GoalsList, WorkPanel } from './jira.js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type {
@@ -1361,6 +1361,7 @@ function GoalBody({
           ))}
         </ul>
       </section>
+      <WorkPanel routeBase={routeBase} scope="goal" refId={g.slug} serverId={g.serverId} compact />
     </article>
   );
 }
@@ -1698,6 +1699,13 @@ function PlanBody({
           .
         </div>
       )}
+      <WorkPanel
+        routeBase={routeBase}
+        scope="plan"
+        refId={plan.slug}
+        serverId={plan.serverId}
+        compact
+      />
       <div className="plans-row" hidden={!!plan.underGoal}>
         {plan.approvedWhole ? (
           <span className="plans-meta">
