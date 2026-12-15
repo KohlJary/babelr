@@ -4858,6 +4858,12 @@ textarea.modal-input {
   gap: 1rem;
   align-items: start;
 }
+/* No side pane (board, backlog, issue, dashboard, goal): the main column takes the room. */
+@media (min-width: 1101px) {
+  .plans-layout.plans-layout-two {
+    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  }
+}
 @media (max-width: 1100px) {
   .plans-layout {
     grid-template-columns: 13rem minmax(0, 1fr);
@@ -5107,6 +5113,182 @@ textarea.modal-input {
   outline: 2px solid #fde047;
   outline-offset: 2px;
   border-radius: 4px;
+}
+/* Plans, the Jira way (layouts/plans-jira.oph): keys, labels, the board,
+   the backlog, the issue view, the waiting rows. */
+.plans-view .plans-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  color: #93c5fd;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.plans-view .plans-key:hover {
+  text-decoration: underline;
+}
+.plans-label {
+  font-size: 0.7rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  background: #1e3a5f;
+  color: #bfdbfe;
+  white-space: nowrap;
+}
+.plans-list-heading {
+  margin: 0.75rem 0.5rem 0.25rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+.plans-waiting-row,
+.plans-backlog-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.plans-waiting-row > .plans-onyou-open,
+.plans-backlog-row > .plans-onyou-open {
+  flex: 1 1 16rem;
+}
+.plans-focused {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+.plans-filter {
+  margin-bottom: 0.75rem;
+}
+.plans-filter form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.plans-filter-input {
+  flex: 1 1 20rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  padding: 0.4rem 0.6rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 4px;
+}
+.plans-lane-title {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+}
+.plans-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(10rem, 1fr));
+  gap: 0.6rem;
+  align-items: start;
+}
+.plans-column {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 0.5rem;
+  min-height: 6rem;
+}
+.plans-column-over {
+  border-color: #3b82f6;
+  background: #10203a;
+}
+.plans-column-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+.plans-card {
+  background: #1e293b;
+  border-radius: 4px;
+  padding: 0.5rem;
+  margin-bottom: 0.4rem;
+  cursor: grab;
+  border-left: 3px solid #475569;
+}
+.plans-card:hover {
+  background: #263449;
+}
+.plans-card-title {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  margin-bottom: 0.35rem;
+}
+.plans-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.plans-card.plans-kind-build {
+  border-left-color: #22c55e;
+}
+.plans-card.plans-kind-decision {
+  border-left-color: #f59e0b;
+}
+.plans-card.plans-kind-outreach {
+  border-left-color: #a78bfa;
+}
+.plans-card.plans-kind-research {
+  border-left-color: #38bdf8;
+}
+.plans-backlog-list {
+  list-style: none;
+  padding: 0;
+}
+.plans-backlog-row {
+  border-top: 1px solid #1e293b;
+  padding: 0.35rem 0;
+}
+.plans-grip {
+  cursor: grab;
+  color: #64748b;
+}
+.plans-dragging {
+  opacity: 0.4;
+}
+.plans-issue-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  gap: 1.25rem;
+  align-items: start;
+}
+.plans-issue-side label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.plans-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
+}
+.plans-fields dt {
+  color: #94a3b8;
+}
+.plans-fields dd {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .plans-columns {
+    grid-template-columns: 1fr;
+  }
+  .plans-issue-grid {
+    grid-template-columns: 1fr;
+  }
 }
 .plans-onyou-row > .plans-meta {
   padding-left: 0.5rem;

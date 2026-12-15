@@ -10,6 +10,7 @@ import {
   createElement,
 } from 'react';
 import type { ReactNode } from 'react';
+import { Board, Backlog, IssueView, DashboardLists, GoalsList } from './jira.js';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 import type {
@@ -51,7 +52,7 @@ type ViewingIn = {
 };
 const KINDS: ItemKind[] = ['build', 'outreach', 'research', 'decision', 'ask'];
 
-async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+export async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   const res = await fetch(url, {
     method,
     credentials: 'include',
@@ -64,7 +65,7 @@ async function call<T>(url: string, method = 'GET', body?: unknown): Promise<T> 
   return data;
 }
 
-function md(text: string): string {
+export function md(text: string): string {
   return DOMPurify.sanitize(
     marked.parse(text || '', { gfm: true, breaks: true, async: false }) as string,
   );
@@ -124,35 +125,70 @@ export function PlansView({
   const [focus, setFocus] = useState<string | null>(vs('item'));
   const [phaseFocus, setPhaseFocus] = useState<string | null>(vs('phase'));
   const [goalSlug, setGoalSlug] = useState<string | null>(vs('goal'));
+  const [issueKey, setIssueKey] = useState<string | null>(vs('key'));
+  type Tab = 'dashboard' | 'board' | 'backlog' | 'goals';
+  const tabOf = (t: string | null): Tab =>
+    t === 'board' || t === 'backlog' || t === 'goals' ? t : 'dashboard';
+  const [tab, setTab] = useState<Tab>(tabOf(vs('tab')));
+  const [q, setQ] = useState(vs('q') ?? '');
   // The URL is where we are: follow it (a pasted link, Back, Forward).
-  const here = JSON.stringify([vs('goal'), vs('slug'), vs('phase'), vs('item')]);
-  useEffect(() => {
-    const [g, sl, ph, it] = JSON.parse(here) as (string | null)[];
-    if (!g && !sl && !ph && !it && !viewState) return;
-    setGoalSlug(g);
-    if (sl) setSlug(sl);
-    setPhaseFocus(ph);
-    setFocus(it);
-    setOnYou(!g && !sl);
+  const here = JSON.stringify([
+    vs('goal'),
+    vs('slug'),
+    vs('phase'),
+    vs('item'),
+    vs('key'),
+    vs('tab'),
+    vs('q'),
+  ]);
+  type To = {
+    slug?: string;
+    phase?: string;
+    item?: string;
+    goal?: string;
+    key?: string;
+    tab?: Tab;
+    q?: string;
+  };
+  const apply = useCallback((to: To) => {
+    setGoalSlug(to.goal ?? null);
+    if (to.slug) setSlug(to.slug);
+    setPhaseFocus(to.phase ?? null);
+    setFocus(to.item ?? null);
+    setIssueKey(to.key ?? null);
+    setTab(tabOf(to.tab ?? null));
+    setQ(to.q ?? '');
+    setOnYou(!to.goal && !to.slug && !to.key);
     setCreating(false);
-  }, [here]);
+  }, []);
+  useEffect(() => {
+    const [goal, sl, phase, item, key, t, qq] = JSON.parse(here) as (string | null)[];
+    if (!viewState) return;
+    apply({
+      goal: goal ?? undefined,
+      slug: sl ?? undefined,
+      phase: phase ?? undefined,
+      item: item ?? undefined,
+      key: key ?? undefined,
+      tab: tabOf(t),
+      q: qq ?? undefined,
+    });
+    // The serialized URL state is the dependency: a new viewState object with
+    // the same contents (any host re-render) must not reset what is open.
+  }, [here, apply]);
   /** Go somewhere in Plans, through the URL when the host gives one. */
   const go = useCallback(
-    (to: { slug?: string; phase?: string; item?: string; goal?: string }) => {
+    (to: To) => {
       const state: Record<string, string> = {};
-      for (const [k, v] of Object.entries(to)) if (v) state[k] = v;
+      for (const [k, v] of Object.entries(to))
+        if (v && !(k === 'tab' && v === 'dashboard')) state[k] = v;
       if (nav) {
         nav(state);
         return;
       }
-      setGoalSlug(to.goal ?? null);
-      if (to.slug) setSlug(to.slug);
-      setPhaseFocus(to.phase ?? null);
-      setFocus(to.item ?? null);
-      setOnYou(!to.goal && !to.slug);
-      setCreating(false);
+      apply(to);
     },
-    [nav],
+    [nav, apply],
   );
   const [chat, setChat] = useState(() => {
     try {
@@ -269,27 +305,43 @@ export function PlansView({
           Chat with RoboKohl
         </button>
         <button type="button" className="plans-primary" onClick={() => setCreating(true)}>
-          New plan
+          New epic
         </button>
       </header>
       {error && <div className="plans-error">{error}</div>}
 
       <OpenedItem.Provider value={opened}>
-        <div className={`plans-layout${chat ? ' plans-layout-chat' : ''}`}>
+        <div
+          className={`plans-layout${chat ? ' plans-layout-chat' : ''}${
+            !chat && !(plan && !creating && !onYou && !goalSlug && !issueKey)
+              ? ' plans-layout-two'
+              : ''
+          }`}
+        >
           <nav className="plans-list" aria-label="Plans">
             <button
               type="button"
-              className={`plans-list-item plans-onyou-tab${onYou ? ' plans-current' : ''}`}
-              aria-current={onYou ? 'true' : undefined}
-              onClick={() => {
-                go({});
-                setOnYou(true);
-                setCreating(false);
-              }}
+              className={`plans-list-item plans-onyou-tab${onYou && tab === 'dashboard' ? ' plans-current' : ''}`}
+              aria-current={onYou && tab === 'dashboard' ? 'true' : undefined}
+              onClick={() => go({})}
             >
-              <span className="plans-list-title">On you</span>
-              <span className="plans-list-meta">the next step on every path</span>
+              <span className="plans-list-title">Dashboard</span>
+              <span className="plans-list-meta">waiting on you, assigned to you</span>
             </button>
+            {(['board', 'backlog', 'goals'] as const).map((t) => (
+              <button
+                key={t}
+                type="button"
+                className={`plans-list-item${onYou && tab === t ? ' plans-current' : ''}`}
+                aria-current={onYou && tab === t ? 'true' : undefined}
+                onClick={() => go({ tab: t, q: t === 'goals' ? undefined : q || undefined })}
+              >
+                <span className="plans-list-title">
+                  {t === 'board' ? 'Board' : t === 'backlog' ? 'Backlog' : 'Goals'}
+                </span>
+              </button>
+            ))}
+            <h4 className="plans-list-heading">Epics</h4>
             {plans?.length === 0 && <p className="plans-hint">No plans yet.</p>}
             <ul>
               {(plans ?? []).map((p) => (
@@ -326,13 +378,38 @@ export function PlansView({
                 }}
                 onCancel={() => setCreating(false)}
               />
+            ) : onYou && tab === 'board' ? (
+              <Board
+                routeBase={routeBase}
+                q={q}
+                onQ={(nq) => go({ tab: 'board', q: nq || undefined })}
+                onOpen={(k) => go({ key: k })}
+                you={plan?.you ?? ''}
+              />
+            ) : onYou && tab === 'backlog' ? (
+              <Backlog
+                routeBase={routeBase}
+                q={q}
+                onQ={(nq) => go({ tab: 'backlog', q: nq || undefined })}
+                onOpen={(k) => go({ key: k })}
+              />
+            ) : onYou && tab === 'goals' ? (
+              <GoalsList routeBase={routeBase} onGoal={(g) => go({ goal: g })} />
             ) : onYou ? (
               <OnYouView
+                onIssue={(k) => go({ key: k })}
                 routeBase={routeBase}
                 decides={plan?.decidesSends ?? false}
                 onOpen={(s, itemId, phaseId) => go({ slug: s, item: itemId, phase: phaseId })}
                 onGoal={(g) => go({ goal: g })}
                 onViewing={report}
+              />
+            ) : issueKey ? (
+              <IssueView
+                routeBase={routeBase}
+                issueKey={issueKey}
+                onOpen={(k) => go({ key: k })}
+                onPlan={(s, itemId) => go({ slug: s, item: itemId })}
               />
             ) : goalSlug ? (
               <GoalBody
@@ -363,7 +440,8 @@ export function PlansView({
             plan &&
             !creating &&
             !onYou &&
-            !goalSlug && (
+            !goalSlug &&
+            !issueKey && (
               <History plan={plan} events={events} act={act} Thread={Thread} actor={actor} />
             )
           )}
@@ -512,9 +590,11 @@ function OnYouView({
   decides,
   onOpen,
   onGoal,
+  onIssue,
   onViewing,
 }: {
   routeBase: string;
+  onIssue: (key: string) => void;
   decides: boolean;
   onOpen: (slug: string, itemId?: string, phaseId?: string) => void;
   onGoal: (slug: string) => void;
@@ -745,6 +825,7 @@ function OnYouView({
       </div>
       {error && <div className="plans-error">{error}</div>}
       <Waiting data={data} act={act} onOpen={onOpen} onGoal={onGoal} />
+      <DashboardLists routeBase={routeBase} onOpen={onIssue} />
       {data.unseen?.length > 0 && (
         <section className="plans-phase">
           <h3>Moved under your yes</h3>
@@ -2068,8 +2149,14 @@ function ItemRow({
         }}
         aria-expanded={open}
       >
+        {item.key && <span className="plans-key">{item.key}</span>}
         <span className={`plans-kind plans-kind-${item.kind}`}>{item.kind}</span>
         <span className="plans-item-title">{item.title}</span>
+        {item.labels.map((l) => (
+          <span key={l} className="plans-label">
+            {l}
+          </span>
+        ))}
         {item.owner && <span className="plans-item-owner">@{item.owner}</span>}
         <span className="plans-item-status">
           {o ? SEND_LABEL[o.sendStatus] : item.status.replace('_', ' ')}
@@ -2324,7 +2411,7 @@ function SendPanel({
 
 // ── discussion and history ────────────────────────────────────────────
 
-function describe(e: PlanEvent, plan: PlanDetail): string {
+export function describe(e: PlanEvent, plan: PlanDetail): string {
   const d = e.detail as Record<string, unknown>;
   const item = plan.items.find((i) => i.id === e.itemId)?.title;
   const phase = plan.phases.find((f) => f.id === e.phaseId)?.title;
