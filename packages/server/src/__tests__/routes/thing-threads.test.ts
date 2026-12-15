@@ -119,3 +119,33 @@ describe('thing threads', () => {
     ).toBe(400);
   });
 });
+
+describe('mentions in thing threads', () => {
+  it('/mentions?since= returns new mentions oldest first, tagged with their thing', async () => {
+    const { kohl, robin, serverId } = await house();
+    const before = new Date(Date.now() - 1000).toISOString();
+    const { chatId } = (
+      await inject('POST', `/servers/${serverId}/things/plan/my-plan/thread`, robin.cookie)
+    ).json();
+    await inject('POST', `/channels/${chatId}/messages`, robin.cookie, { content: '@kohl first' });
+    await inject('POST', `/channels/${chatId}/messages`, robin.cookie, { content: '@kohl second' });
+    const got = (
+      await inject('GET', `/mentions?since=${encodeURIComponent(before)}`, kohl.cookie)
+    ).json();
+    expect(got.messages.map((m: { message: { content: string } }) => m.message.content)).toEqual([
+      '@kohl first',
+      '@kohl second',
+    ]);
+    expect(got.messages[0].thing).toEqual({ kind: 'plan', slug: 'my-plan', serverId });
+    const later = got.messages[1].message.createdAt ?? got.messages[1].message.published;
+    const none = (
+      await inject('GET', `/mentions?since=${encodeURIComponent(later)}`, kohl.cookie)
+    ).json();
+    expect(none.messages).toEqual([]);
+  });
+
+  it('refuses a since that is not a time', async () => {
+    const { kohl } = await house();
+    expect((await inject('GET', '/mentions?since=yesterday', kohl.cookie)).status).toBe(400);
+  });
+});

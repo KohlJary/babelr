@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 import type { FastifyInstance } from 'fastify';
-import { eq, and, desc, gt, lt, inArray, sql } from 'drizzle-orm';
+import { eq, and, asc, desc, gt, lt, inArray, sql } from 'drizzle-orm';
 import '../types.ts';
 import { objects } from '../db/schema/objects.ts';
 import { activities } from '../db/schema/activities.ts';
@@ -733,7 +733,10 @@ export default async function messageRoutes(fastify: FastifyInstance) {
   });
 
   // Get messages mentioning current actor
-  fastify.get<{ Querystring: { cursor?: string; limit?: string } }>(
+  // `since` (ISO time): only mentions after it, oldest first, for a poller (house
+  // presence). A mention inside a thing's thread (routes/thing-threads.ts) carries
+  // `thing: { kind, slug, serverId }` so the poller knows what it's about.
+  fastify.get<{ Querystring: { cursor?: string; limit?: string; since?: string } }>(
     '/mentions',
     async (request, reply) => {
       if (!request.actor) {
@@ -752,7 +755,18 @@ export default async function messageRoutes(fastify: FastifyInstance) {
         // before the block.
         sql`${objects.attributedTo} NOT IN (SELECT blocked_id FROM actor_blocks WHERE blocker_id = ${me.id})`,
       ];
-      if (request.query.cursor) {
+      let since: Date | null = null;
+      if (request.query.since) {
+        since = new Date(request.query.since);
+        if (Number.isNaN(since.getTime())) {
+          return reply.status(400).send({ error: 'since must be an ISO time' });
+        }
+        // Postgres keeps microseconds, an ISO time only milliseconds: compare at
+        // milliseconds, or the newest mention comes back on the next poll.
+        conditions.push(
+          sql`date_trunc('milliseconds', ${objects.published}) > ${since.toISOString()}::timestamptz`,
+        );
+      } else if (request.query.cursor) {
         const c = new Date(request.query.cursor);
         if (!Number.isNaN(c.getTime())) conditions.push(lt(objects.published, c));
       }
@@ -762,31 +776,46 @@ export default async function messageRoutes(fastify: FastifyInstance) {
         .from(objects)
         .innerJoin(actors, eq(objects.attributedTo, actors.id))
         .where(and(...conditions))
-        .orderBy(desc(objects.published))
+        .orderBy(since ? asc(objects.published) : desc(objects.published))
         .limit(limit + 1);
 
       // Being mentioned is not access: keep only messages in channels
       // (or DMs) the caller can read right now.
       const access = new Map<string, boolean>();
+      const things = new Map<string, { kind: string; slug: string; serverId: string }>();
       const readable: typeof rows = [];
       for (const row of rows) {
         const channelId = row.object.context;
         if (!channelId) continue;
         if (!access.has(channelId)) {
-          const { allowed } = await checkChannelAccess(db, channelId, me.uri);
+          const { allowed, channel } = await checkChannelAccess(db, channelId, me.uri);
           access.set(channelId, allowed);
+          const props = channel?.properties as Record<string, unknown> | null;
+          if (allowed && props?.isThingThread && channel?.belongsTo) {
+            things.set(channelId, {
+              kind: String(props.thingKind),
+              slug: String(props.thingSlug),
+              serverId: channel.belongsTo,
+            });
+          }
         }
         if (access.get(channelId)) readable.push(row);
       }
 
       const hasMore = rows.length > limit;
       const page = readable.slice(0, limit);
-      const messages: MessageWithAuthor[] = page.map((row) => ({
-        message: toMessageView(row.object),
-        author: toAuthorView(row.actor),
-      }));
+      const messages: (MessageWithAuthor & {
+        thing?: { kind: string; slug: string; serverId: string };
+      })[] = page.map((row) => {
+        const thing = row.object.context ? things.get(row.object.context) : undefined;
+        return {
+          message: toMessageView(row.object),
+          author: toAuthorView(row.actor),
+          ...(thing && { thing }),
+        };
+      });
       const response: MessageListResponse = { messages, hasMore };
-      if (hasMore) {
+      if (hasMore && !since) {
         // Continue after the last row scanned, readable or not.
         response.cursor = rows[Math.min(limit, rows.length) - 1].object.published.toISOString();
       }
