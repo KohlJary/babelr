@@ -12,7 +12,7 @@ import {
 } from './calendar.js';
 import { shelve, unmark, type ShelfEntry, type ShelfItem } from './shelf.js';
 import { Horizons, HZ_STYLE } from './horizons.js';
-import { planKey } from './horizons-data.js';
+import { planKey, servedPlans } from './horizons-data.js';
 
 /**
  * The Daybook: every daemon, day by day. It opens on what the house has been up
@@ -79,6 +79,8 @@ const PHASE_ICON: Record<string, string> = {
 };
 const OPT_IN = ['sessions', 'journals', 'dreams', 'self_model'];
 const HUES = ['#f472b6', '#a78bfa', '#38bdf8', '#34d399', '#fbbf24', '#fb7185'];
+// A plan's colour in the calendar: its own, apart from the daemons'.
+const PLAN_HUES = ['#2dd4bf', '#f97316', '#818cf8', '#a3e635', '#e879f9', '#facc15', '#60a5fa'];
 const FOLD_AT = 4;
 
 const dayOf = (at: string) => at.slice(0, 10);
@@ -259,6 +261,19 @@ export function DaybookView(props: {
   const hue = useMemo(() => {
     const m: Record<string, string> = {};
     (books ?? []).forEach((b, i) => (m[b.name] = HUES[i % HUES.length]));
+    return m;
+  }, [books]);
+
+  // Each plan her sessions served gets its own colour, stable while the book is open.
+  const planHue = useMemo(() => {
+    const m: Record<string, string> = {};
+    const all = (books ?? []).flatMap((b) =>
+      (b.entries ?? []).map((e) => ({ ...e, daemon: b.name, label: b.label })),
+    );
+    servedPlans(all)
+      .map((p) => p.key)
+      .sort()
+      .forEach((k, i) => (m[k] = PLAN_HUES[i % PLAN_HUES.length]));
     return m;
   }, [books]);
 
@@ -801,6 +816,18 @@ export function DaybookView(props: {
                     setSel(sel && sel[0] === rs[0] ? null : rs);
                   }}
                   lit={selPlan ? (r) => planKey(r) === selPlan : undefined}
+                  hueOf={(r) => {
+                    const k = planKey(r);
+                    return k ? planHue[k] : undefined;
+                  }}
+                  words={kinds}
+                  legend={[
+                    ...shownBooks.map((b) => ({ hue: hue[b.name], label: b.label })),
+                    ...servedPlans(rows).map((p) => ({
+                      hue: planHue[p.key],
+                      label: shownBooks.length > 1 ? `${p.label}: ${p.title}` : p.title,
+                    })),
+                  ]}
                 />
               )}
               {view === 'month' && (

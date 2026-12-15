@@ -10,7 +10,8 @@
     ".": "./manifest.ts",
     "./client-entry": "./client-entry.ts",
     "./client": "./client.tsx",
-    "./horizons-data": "./horizons-data.ts"
+    "./horizons-data": "./horizons-data.ts",
+    "./calendar": "./calendar.tsx"
   },
   "dependencies": {
     "@babelr/plugin-sdk": "*",

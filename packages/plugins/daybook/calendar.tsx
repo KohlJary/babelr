@@ -37,7 +37,11 @@ export interface CalUp {
 
 // Room to read (Kohl, 2026-11-24: "use more vertical space on the cal items").
 export const HOUR_PX = 64;
-const MIN_BLOCK_PX = 30;
+// Tall enough for the time and a line of title (Kohl, 2026-11-25: short
+// sessions read as a dotted line).
+const MIN_BLOCK_PX = 40;
+/** The activity rail down each lane's right edge, so nothing sits on a block. */
+export const RAIL_PX = 8;
 
 export const isoDay = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -61,37 +65,86 @@ export const sessionMinutes = (r: { title: string }) =>
   Number(/([\d.]+) min/.exec(r.title)?.[1] ?? 0);
 
 export type Placed =
-  | { type: 'block'; top: number; height: number; lane: number; rows: CalRow[] }
-  | { type: 'chip'; top: number; lane: number; rows: CalRow[] };
+  | {
+      type: 'block';
+      top: number;
+      height: number;
+      lane: number;
+      /** Side by side within the lane when sessions overlap: column `sub` of `subs`. */
+      sub: number;
+      subs: number;
+      rows: CalRow[];
+    }
+  | { type: 'rail'; top: number; lane: number; rows: CalRow[] };
 
-/** A day's rows placed on the grid: sessions as blocks, the rest as hourly chips. */
+/**
+ * A day's rows placed on the grid: sessions as blocks (overlapping ones side by
+ * side in their lane), everything else as one rail mark per daemon per hour.
+ */
 export function place(rows: CalRow[], lanes: string[]): Placed[] {
   const out: Placed[] = [];
-  const chips = new Map<string, CalRow[]>();
+  const rail = new Map<string, CalRow[]>();
+  const blocks: Extract<Placed, { type: 'block' }>[] = [];
   for (const r of rows) {
     const lane = Math.max(0, lanes.indexOf(r.daemon));
     const min = minuteOfDay(r.at);
     if (r.kind === 'sessions') {
-      const len = sessionMinutes(r);
-      out.push({
+      blocks.push({
         type: 'block',
         top: (min / 60) * HOUR_PX,
-        height: Math.max(MIN_BLOCK_PX, (len / 60) * HOUR_PX),
+        height: Math.max(MIN_BLOCK_PX, (sessionMinutes(r) / 60) * HOUR_PX),
         lane,
+        sub: 0,
+        subs: 1,
         rows: [r],
       });
     } else {
       const k = `${lane}:${Math.floor(min / 60)}`;
-      chips.set(k, [...(chips.get(k) ?? []), r]);
+      rail.set(k, [...(rail.get(k) ?? []), r]);
     }
   }
-  for (const [k, rs] of chips) {
-    const [lane] = k.split(':').map(Number);
-    const first = Math.min(...rs.map((r) => minuteOfDay(r.at)));
-    out.push({ type: 'chip', top: (first / 60) * HOUR_PX, lane, rows: rs });
+  // Overlaps: per lane, a run of blocks that touch shares columns.
+  for (let lane = 0; lane < Math.max(1, lanes.length); lane++) {
+    const mine = blocks.filter((b) => b.lane === lane).sort((a, b) => a.top - b.top);
+    let cluster: typeof mine = [];
+    let ends: number[] = [];
+    let clusterEnd = -1;
+    const close = () => {
+      for (const b of cluster) b.subs = ends.length;
+      cluster = [];
+      ends = [];
+    };
+    for (const b of mine) {
+      if (b.top >= clusterEnd) close();
+      let col = ends.findIndex((e) => e <= b.top);
+      if (col < 0) {
+        col = ends.length;
+        ends.push(0);
+      }
+      ends[col] = b.top + b.height;
+      b.sub = col;
+      cluster.push(b);
+      clusterEnd = Math.max(clusterEnd, b.top + b.height);
+    }
+    close();
+  }
+  out.push(...blocks);
+  for (const [k, rs] of rail) {
+    const [lane, hour] = k.split(':').map(Number);
+    out.push({ type: 'rail', top: hour * HOUR_PX, lane, rows: rs });
   }
   return out;
 }
+
+/** "a journal, 12 self-model changes": what a rail mark holds, in words. */
+export function railLabel(rows: CalRow[], words: Record<string, string>) {
+  const n = new Map<string, number>();
+  for (const r of rows) n.set(r.kind, (n.get(r.kind) ?? 0) + 1);
+  return [...n].map(([k, c]) => `${c} × ${words[k] ?? k}`).join(', ');
+}
+
+/** How dark a rail mark is: one thing is faint, dozens are solid. */
+export const railStrength = (count: number) => Math.min(1, 0.25 + Math.log2(count + 1) / 7);
 
 /** "📓 🌙 🪞12": one icon per kind, with a count past one. */
 export function chipLabel(rows: CalRow[], icons: Record<string, string>) {
@@ -106,12 +159,12 @@ export const CAL_STYLE = `
 .dbk-nav{border:1px solid var(--dbk-line);background:transparent;color:inherit;border-radius:8px;padding:.25rem .6rem;cursor:pointer;font:inherit}
 .dbk-nav:disabled{opacity:.35;cursor:default}
 .dbk-wk{border:1px solid var(--dbk-line);border-radius:14px;overflow:hidden;background:var(--dbk-bg)}
-.dbk-wk-head{position:sticky;top:0;z-index:6;min-width:max-content;display:grid;grid-template-columns:3rem repeat(7,minmax(6.5rem,1fr));border-bottom:1px solid var(--dbk-line);background:var(--dbk-card)}
+.dbk-wk-head{position:sticky;top:0;z-index:6;min-width:max-content;display:grid;grid-template-columns:3rem repeat(7,minmax(8rem,1fr));border-bottom:1px solid var(--dbk-line);background:var(--dbk-card)}
 .dbk-wk-head div{padding:.45rem .5rem;font-size:.8rem;color:var(--dbk-mute);white-space:nowrap}
 .dbk-wk-head div[data-today=true]{color:var(--text-primary,#fff);font-weight:700}
 .dbk-wk-head b{font-size:1.05rem;margin-left:.25rem;color:var(--text-primary,#fff)}
 .dbk-wk-scroll{max-height:min(48rem,75vh);overflow:auto}
-.dbk-wk-grid{min-width:max-content;display:grid;grid-template-columns:3rem repeat(7,minmax(6.5rem,1fr));position:relative}
+.dbk-wk-grid{min-width:max-content;display:grid;grid-template-columns:3rem repeat(7,minmax(8rem,1fr));position:relative}
 .dbk-wk-hours{position:sticky;left:0;z-index:5;background:var(--dbk-bg)}
 .dbk-wk-head>div:first-child{position:sticky;left:0;z-index:7;background:var(--dbk-card)}
 .dbk-wk-hours div{height:${HOUR_PX}px;font-size:.7rem;color:var(--dbk-mute);text-align:right;padding-right:.35rem;transform:translateY(-.45rem)}
@@ -121,11 +174,16 @@ export const CAL_STYLE = `
 .dbk-wk-col[data-out=true]{opacity:.4}
 .dbk-blk{position:absolute;border-radius:6px;padding:.2rem .4rem;font-size:.78rem;line-height:1.25;overflow:hidden;white-space:normal;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;text-align:left;font-family:inherit;
   color:#111;background:color-mix(in srgb,var(--hue) 85%,transparent);border:1px solid var(--hue);box-shadow:0 2px 8px -4px var(--hue)}
-.dbk-blk:hover,.dbk-chip:hover{filter:brightness(1.12);z-index:3}
-.dbk-blk[aria-pressed=true],.dbk-chip[aria-pressed=true]{outline:2px solid var(--text-primary,#fff);z-index:4}
-.dbk-blk[data-dim=true],.dbk-chip[data-dim=true]{opacity:.25}
-.dbk-chip{position:absolute;height:26px;border-radius:999px;padding:0 .55rem;font-size:.78rem;text-align:left;white-space:nowrap;cursor:pointer;font-family:inherit;z-index:2;
-  color:var(--text-primary,#fff);background:var(--dbk-card);border:1px solid var(--hue);overflow:hidden;text-overflow:ellipsis}
+.dbk-blk:hover,.dbk-rail:hover{filter:brightness(1.12);z-index:3}
+.dbk-blk[aria-pressed=true],.dbk-rail[aria-pressed=true]{outline:2px solid var(--text-primary,#fff);z-index:4}
+.dbk-blk[data-dim=true],.dbk-rail[data-dim=true]{opacity:.25}
+.dbk-rail{position:absolute;border-radius:3px;padding:0;border:none;cursor:pointer;z-index:2;
+  background:color-mix(in srgb,var(--hue) calc(var(--strength,.5) * 100%),transparent)}
+.dbk-legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;padding:.55rem .8rem;border-top:1px solid var(--dbk-line);font-size:.75rem;color:var(--dbk-mute)}
+.dbk-legend .sw{display:inline-block;width:.75rem;height:.75rem;border-radius:3px;margin-right:.3rem;vertical-align:-2px;background:var(--dbk-mute)}
+.dbk-legend .sw.blk{background:color-mix(in srgb,var(--h0,#f472b6) 85%,transparent)}
+.dbk-legend .sw.up{background:transparent;border:1px dashed var(--h0,#f472b6)}
+.dbk-legend .sw.rail{width:.35rem;background:var(--h0,#f472b6)}
 .dbk-blk .bt{font-size:.68rem;opacity:.75}
 .dbk-blk .bn{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}
 .dbk-up-blk{position:absolute;border-radius:6px;padding:.2rem .4rem;font-size:.78rem;line-height:1.25;border:1px dashed var(--hue);color:var(--hue);background:transparent;overflow:hidden}
@@ -158,6 +216,12 @@ export function WeekView(props: {
   onSelect: (rows: CalRow[]) => void;
   /** With a plan selected: which rows served it (the rest dim). */
   lit?: (row: CalRow) => boolean;
+  /** A session's colour (its plan's, when it served one); default its daemon's. */
+  hueOf?: (row: CalRow) => string | undefined;
+  /** Kind names for the rail's words and the legend. */
+  words?: Record<string, string>;
+  /** Colours the legend names (daemons, plans). */
+  legend?: { hue: string; label: string }[];
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -173,10 +237,16 @@ export function WeekView(props: {
     [props.start],
   );
   const n = Math.max(1, props.lanes.length);
-  const laneStyle = (lane: number, inset = 2) => ({
-    left: `calc(${(lane / n) * 100}% + ${inset}px)`,
-    width: `calc(${100 / n}% - ${inset * 2}px)`,
+  // A lane's blocks leave its right edge to the activity rail.
+  const blockStyle = (lane: number, sub: number, subs: number) => ({
+    left: `calc(${((lane + sub / subs) / n) * 100}% + 2px)`,
+    width: `calc(${100 / n / subs}% - ${4 + RAIL_PX / subs}px)`,
   });
+  const railStyle = (lane: number) => ({
+    left: `calc(${((lane + 1) / n) * 100}% - ${RAIL_PX + 1}px)`,
+    width: `${RAIL_PX}px`,
+  });
+  const words = props.words ?? {};
   const now = new Date();
   const nowTop = ((now.getHours() * 60 + now.getMinutes()) / 60) * HOUR_PX;
 
@@ -206,44 +276,52 @@ export function WeekView(props: {
               data-out={d > props.today || d < props.earliest}
             >
               {place(props.byDay.get(d) ?? [], props.lanes).map((p, i) => {
-                const style = {
-                  '--hue': props.hue[p.rows[0].daemon],
-                  top: p.top,
-                  ...(p.type === 'block'
-                    ? { height: p.height, ...laneStyle(p.lane) }
-                    : laneStyle(p.lane, 6)),
-                } as unknown as CSSProperties;
-                const pressed = !!props.selected && props.selected[0] === p.rows[0];
                 const r = p.rows[0];
+                const pressed = !!props.selected && props.selected[0] === r;
                 const dim = props.lit ? !p.rows.some(props.lit) : undefined;
-                return p.type === 'block' ? (
+                if (p.type === 'block') {
+                  const style = {
+                    '--hue': props.hueOf?.(r) ?? props.hue[r.daemon],
+                    top: p.top,
+                    height: p.height,
+                    ...blockStyle(p.lane, p.sub, p.subs),
+                  } as unknown as CSSProperties;
+                  return (
+                    <button
+                      key={i}
+                      type="button"
+                      className="dbk-blk"
+                      style={style}
+                      aria-pressed={pressed}
+                      data-dim={dim}
+                      title={`${r.label} · ${r.at.slice(11, 16)} · ${r.title}${r.plan_item?.item ? ` · for ${r.plan_item.item}` : ''}`}
+                      onClick={() => props.onSelect(p.rows)}
+                    >
+                      <span className="bt">{r.at.slice(11, 16)}</span>
+                      <span className="bn">{r.title.replace(/\s*·\s*[\d.]+ min.*$/, '')}</span>
+                    </button>
+                  );
+                }
+                const style = {
+                  '--hue': props.hue[r.daemon],
+                  '--strength': railStrength(p.rows.length),
+                  top: p.top + 2,
+                  height: HOUR_PX - 4,
+                  ...railStyle(p.lane),
+                } as unknown as CSSProperties;
+                const said = railLabel(p.rows, words);
+                return (
                   <button
                     key={i}
                     type="button"
-                    className="dbk-blk"
+                    className="dbk-rail"
                     style={style}
                     aria-pressed={pressed}
                     data-dim={dim}
-                    title={`${r.label} · ${r.at.slice(11, 16)} · ${r.title}`}
+                    aria-label={`${r.label}, ${r.at.slice(11, 13)}:00: ${said}`}
+                    title={`${r.label} · ${r.at.slice(11, 13)}:00 · ${said}`}
                     onClick={() => props.onSelect(p.rows)}
-                  >
-                    <span className="bt">{r.at.slice(11, 16)}</span>
-                    <span className="bn">{r.title.replace(/\s*·\s*[\d.]+ min.*$/, '')}</span>
-                  </button>
-                ) : (
-                  <button
-                    key={i}
-                    type="button"
-                    className="dbk-chip"
-                    style={style}
-                    aria-pressed={pressed}
-                    data-dim={dim}
-                    title={`${r.label} · ${p.rows.length} at ${r.at.slice(11, 13)}:00`}
-                    onClick={() => props.onSelect(p.rows)}
-                  >
-                    {chipLabel(p.rows, props.icons)}
-                    {p.rows.length === 1 ? ` ${r.title}` : ''}
-                  </button>
+                  />
                 );
               })}
               {d === props.today &&
@@ -279,6 +357,23 @@ export function WeekView(props: {
             </div>
           ))}
         </div>
+      </div>
+      <div className="dbk-legend">
+        <span>
+          <i className="sw blk" /> a session, as long as it ran
+        </span>
+        <span>
+          <i className="sw up" /> coming up today
+        </span>
+        <span>
+          <i className="sw rail" /> everything else that hour (journals, dreams, self-model, the
+          record): darker is more; hover for what
+        </span>
+        {(props.legend ?? []).map((l) => (
+          <span key={l.label}>
+            <i className="sw" style={{ background: l.hue }} /> {l.label}
+          </span>
+        ))}
       </div>
     </div>
   );
