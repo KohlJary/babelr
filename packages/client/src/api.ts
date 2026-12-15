@@ -205,6 +205,18 @@ export async function getServers(): Promise<ServerView[]> {
   return apiFetch('/servers');
 }
 
+/** The thread on a thing (plan, poll, Review draft, session...): made on first open. */
+export async function openThingThread(
+  serverId: string,
+  kind: string,
+  slug: string,
+): Promise<{ chatId: string; kind: string; slug: string }> {
+  return apiFetch(
+    `/servers/${serverId}/things/${encodeURIComponent(kind)}/${encodeURIComponent(slug)}/thread`,
+    { method: 'POST' },
+  );
+}
+
 export async function getServer(serverId: string): Promise<ServerView> {
   return apiFetch(`/servers/${serverId}`);
 }

@@ -10610,3 +10610,25 @@ textarea.modal-input {
   background: #fff;
   border-radius: 8px;
 }
+
+/* A thread on a thing (ThingThread.tsx), under its preview in the embed sidebar */
+.thing-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+  min-height: 16rem;
+}
+.thing-thread-title {
+  margin: 0;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.75;
+}
+.thing-thread-empty {
+  opacity: 0.7;
+  font-size: 0.9rem;
+}

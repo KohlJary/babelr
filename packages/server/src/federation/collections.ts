@@ -158,7 +158,7 @@ export default async function collectionRoutes(fastify: FastifyInstance) {
     const publicChannels = channels
       .filter((ch) => {
         const props = ch.properties as Record<string, unknown> | null;
-        return !props?.isPrivate && !props?.isDM && !props?.isEventChat;
+        return !props?.isPrivate && !props?.isDM && !props?.isEventChat && !props?.isThingThread;
       })
       .map((ch) => {
         const props = ch.properties as Record<string, unknown> | null;

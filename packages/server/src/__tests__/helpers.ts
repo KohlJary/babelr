@@ -20,6 +20,7 @@ import welcomeTrigger from '../plugins/welcome-trigger.ts';
 import friendsRoutes from '../routes/friends.ts';
 import eventRoutes from '../routes/events.ts';
 import wikiRoutes from '../routes/wiki.ts';
+import thingThreadRoutes from '../routes/thing-threads.ts';
 import roleRoutes from '../routes/roles.ts';
 import translateRoutes from '../routes/translate.ts';
 import fileRoutes from '../routes/files.ts';
@@ -159,6 +160,7 @@ export async function createTestApp(
   await app.register(friendsRoutes);
   await app.register(eventRoutes);
   await app.register(wikiRoutes);
+  await app.register(thingThreadRoutes);
   await app.register(roleRoutes);
   await app.register(translateRoutes);
   await app.register(multipart, { limits: { fileSize: 10 * 1024 * 1024 } });

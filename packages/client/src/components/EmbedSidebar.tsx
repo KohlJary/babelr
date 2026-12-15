@@ -5,6 +5,10 @@ import type { ActorProfile, WikiRefKind } from '@babelr/shared';
 import { getEmbed } from '../embeds/registry';
 import type { EmbedNavCtx } from '../embeds/registry';
 import { useT } from '../i18n/I18nProvider';
+import { ThingThread } from './ThingThread';
+
+/** Kinds that already carry their own conversation (or are one). */
+const OWN_CHAT = new Set(['message', 'event', 'file', 'image', 'page', 'manual']);
 
 export interface EmbedSidebarTarget {
   kind: WikiRefKind;
@@ -88,6 +92,9 @@ export function EmbedSidebar({ target, actor, serverId, navCtx, onClose }: Embed
             onClose();
           },
         })}
+        {serverId && !target.serverSlug && !OWN_CHAT.has(target.kind) && (
+          <ThingThread serverId={serverId} kind={target.kind} slug={target.slug} actor={actor} />
+        )}
       </div>
     </aside>
   );

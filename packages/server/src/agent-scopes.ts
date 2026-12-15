@@ -244,6 +244,9 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
     action: 'wiki.read',
   },
   'POST /servers/:serverId/wiki/pages': { scope: 'channels:post', action: 'wiki.create' },
+  // Opening a thing's thread (making it, the first time) is reading it; posting
+  // into it goes through /channels/:channelId/messages like any channel.
+  'POST /servers/:serverId/things/:kind/:slug/thread': { scope: 'channels:read', action: 'thing.thread' },
   'PUT /servers/:serverId/wiki/pages/:slug': { scope: 'channels:post', action: 'wiki.edit' },
 
   // Embeds resolve plugin and message refs, so they read like plugins

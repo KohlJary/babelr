@@ -232,3 +232,13 @@ def test_get_to_know_reads_the_answer():
     assert a.get_to_know("u1") is False
     a.lookup_user("@dana")
     assert calls == [("GET", "/users/u1/get-to-know", None), ("POST", "/users/lookup", {"handle": "@dana"})]
+
+
+def test_thing_thread_opens_by_kind_and_slug():
+    from babelr_agent.client import Agent
+
+    a = Agent.__new__(Agent)
+    calls = []
+    a._req = lambda method, path, body=None: calls.append((method, path)) or {"chatId": "c1"}
+    assert a.thing_thread("s1", "plan", "a stranger/can") == "c1"
+    assert calls == [("POST", "/servers/s1/things/plan/a%20stranger%2Fcan/thread")]

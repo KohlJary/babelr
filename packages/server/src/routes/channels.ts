@@ -395,6 +395,8 @@ export default async function channelRoutes(fastify: FastifyInstance) {
       const visible = [];
       for (const ch of channels) {
         const props = ch.properties as Record<string, unknown> | null;
+        // A thread on a thing (routes/thing-threads.ts) opens from its thing, not the list.
+        if (props?.isThingThread) continue;
         if (props?.isPrivate) {
           const [membership] = await db
             .select({ id: collectionItems.id })

@@ -197,6 +197,14 @@ class Agent:
         seeds for a consented lookup. Empty unless they said yes."""
         return list((self._req("GET", f"/users/{user_id}/get-to-know") or {}).get("links") or [])
 
+    def thing_thread(self, server_id: str, kind: str, slug: str) -> str:
+        """The channel id of the thread on a thing ([[kind:slug]]: a plan, a poll,
+        a Review draft, a session), made on first open. Read and post in it like
+        any channel."""
+        from urllib.parse import quote
+        r = self._req("POST", f"/servers/{server_id}/things/{quote(kind, safe='')}/{quote(slug, safe='')}/thread")
+        return (r or {})["chatId"]
+
     # -- how you are -----------------------------------------------------
 
     def set_now(self, text: str) -> dict:
