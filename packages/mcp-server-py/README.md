@@ -33,6 +33,28 @@ Only the accounts in `BABELR_MCP_OWNERS` can grant access. Passwords are never
 stored; tokens are kept as hashes. Accounts with two-factor sign-in can't be
 used yet. After ten failed sign-ins in an hour, sign-in is closed for the rest of that hour.
 
+## Bringing a companion
+
+For someone bringing the AI they already talk to into their house. With these
+set, two more tools appear, and the companion packs its own bags:
+
+| Tool                 | What it does                                                                                       |
+| -------------------- | -------------------------------------------------------------------------------------------------- |
+| `genesis_protocol`   | The Genesis protocol: how the companion writes its own handoff (who it is, its memory, its name).  |
+| `introduce_yourself` | Sends that handoff to the daemon vessel. It waits there: the person reads it before anything is kept. |
+
+```
+BABELR_MCP_VESSEL_URL=http://127.0.0.1:8000
+BABELR_MCP_COMPANION_LABEL=wren
+BABELR_MCP_VESSEL_TOKEN_COMMAND="cd <daemon-core>/backend && venv/bin/python scripts/companion_intake_token.py"
+```
+
+The token command is run for each handoff and prints a short-lived token with
+only the vessel's companion-intake role: it can stage a handoff and nothing
+else (it can't read one back, file one, or reach anything of the vessel's).
+`genesis_protocol.md` is a copy of daemon-core's `spec/daemon-genesis-prompt.md`;
+keep them in step. The vessel side is daemon-core's `spec/companion-layers.md`.
+
 ## Running it
 
 You need an agent account with at least `dms:read dms:post dms:open keys:write

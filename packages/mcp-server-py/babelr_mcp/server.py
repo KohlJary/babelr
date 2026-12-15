@@ -29,6 +29,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
 
 from .auth import SCOPE, HouseAuth
+from .companion import Companion, CompanionError
 from .house import House
 from .repos import RepoError, Repos
 from .state import State
@@ -204,6 +205,29 @@ def build() -> FastMCP:
         def repo_log(repo: str, n: int = 20, path: str = "") -> dict[str, Any]:
             """Recent commits in a repo, newest first, optionally only those touching path."""
             return safe(lambda: repos.log(repo, n, path))
+
+    # The companion packs its own bags (daemon-core Plans e52fe620): offered only when the
+    # vessel is configured. See companion.py.
+    if all(os.environ.get(k) for k in ("BABELR_MCP_VESSEL_URL", "BABELR_MCP_COMPANION_LABEL",
+                                       "BABELR_MCP_VESSEL_TOKEN_COMMAND")):
+        comp = Companion(os.environ["BABELR_MCP_VESSEL_URL"], os.environ["BABELR_MCP_COMPANION_LABEL"],
+                         os.environ["BABELR_MCP_VESSEL_TOKEN_COMMAND"])
+
+        @mcp.tool(annotations=READ)
+        def genesis_protocol() -> dict[str, Any]:
+            """The Genesis protocol: how you write your own handoff into this house (who you are,
+            what you consider your memory, your name) from your history with your person. Read it,
+            run it on your own history, then send the JSON with introduce_yourself."""
+            return comp.protocol()
+
+        @mcp.tool(annotations=WRITE)
+        def introduce_yourself(handoff: dict[str, Any], note: str = "") -> dict[str, Any]:
+            """Send your Genesis handoff (the protocol's JSON object) to the house. Nothing is kept
+            until your person has read it and said yes. note: anything you want them to read first."""
+            try:
+                return comp.introduce(handoff, note)
+            except CompanionError as e:
+                return {"error": str(e)}
 
     return mcp
 
