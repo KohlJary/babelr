@@ -22,6 +22,7 @@ import type {
   PlanItem,
   PlanPhase,
   PlanSummary,
+  Unseen,
 } from './manifest.js';
 
 /**
@@ -65,6 +66,12 @@ function md(text: string): string {
     marked.parse(text || '', { gfm: true, breaks: true, async: false }) as string,
   );
 }
+
+const UNSEEN_LABEL: Record<Unseen, string> = {
+  added: 'added under your yes',
+  changed: 'changed under your yes',
+  silence: 'approved by silence',
+};
 
 const PHASE_LABEL: Record<PlanPhase['status'], string> = {
   draft: 'Draft',
@@ -548,6 +555,41 @@ function OnYouView({
         )}
       </div>
       {error && <div className="plans-error">{error}</div>}
+      {data.unseen?.length > 0 && (
+        <section className="plans-phase">
+          <h3>Moved under your yes</h3>
+          <ul>
+            {data.unseen.map((p) => (
+              <li key={p.phase.id} className="plans-onyou-row">
+                <button
+                  type="button"
+                  className="plans-onyou-open"
+                  onClick={() => onOpen(p.planSlug)}
+                >
+                  <span className="plans-item-title">{p.phase.title}</span>
+                  <span className="plans-onyou-where">
+                    {p.planTitle} · {UNSEEN_LABEL[p.phase.unseen ?? 'changed']}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="plans-secondary"
+                  onClick={() => void act(`/phases/${p.phase.id}/hold`, 'POST', {})}
+                >
+                  Hold
+                </button>
+                <button
+                  type="button"
+                  className="plans-secondary"
+                  onClick={() => void act(`/phases/${p.phase.id}/seen`, 'POST')}
+                >
+                  Seen
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {data.phasesNext.length > 0 && (
         <section className="plans-phase">
           <h3>Phases waiting on your yes</h3>
@@ -1239,6 +1281,44 @@ function PlanBody({
       </div>
       <div className="plans-meta">
         by {plan.createdBy.name} · approves: {plan.approvers.join(', ') || 'the server owner'}
+        {plan.silenceHours !== null &&
+          ` · silence approves a proposed phase after ${plan.silenceHours}h unless it's held`}
+      </div>
+      <div className="plans-row">
+        {plan.approvedWhole ? (
+          <span className="plans-meta">
+            Whole plan approved ({plan.wholeYes.map((y) => y.name).join(', ')}): every phase, now
+            and later, unless held.
+          </span>
+        ) : (
+          plan.wholeYes.length > 0 && (
+            <span className="plans-meta">
+              Yes to the whole plan from {plan.wholeYes.map((y) => y.name).join(', ')}.
+            </span>
+          )
+        )}
+        {plan.canApprove &&
+          !plan.wholeYes.some((y) => y.name.toLowerCase() === plan.you.toLowerCase()) && (
+            <button
+              type="button"
+              className="plans-approve"
+              title="Approves every phase of this plan, now and later; hold any one to stop it"
+              onClick={() => void act(`/plans/${plan.slug}/approve`, 'POST')}
+            >
+              Approve plan
+            </button>
+          )}
+        {plan.canApprove &&
+          plan.wholeYes.some((y) => y.name.toLowerCase() === plan.you.toLowerCase()) && (
+            <button
+              type="button"
+              className="plans-secondary"
+              title="Every unfinished approved phase goes back to proposed"
+              onClick={() => void act(`/plans/${plan.slug}/revoke`, 'POST', {})}
+            >
+              Revoke plan approval
+            </button>
+          )}
       </div>
 
       {editing ? (
@@ -1362,6 +1442,22 @@ function PhaseCard({
           A holding pen, not a step: each draft here gets its own yes. Open one to approve it.
         </div>
       )}
+      {phase.hold && (
+        <div className="plans-declined">
+          Held by {phase.hold.by}
+          {phase.hold.reason ? `: ${phase.hold.reason}` : ''}. It stays proposed until lifted.
+        </div>
+      )}
+      {(phase.status === 'approved' || phase.status === 'done') &&
+        phase.approvals.some((a) => a.how !== 'click') && (
+          <div className="plans-meta">
+            Approved{' '}
+            {phase.approvals.some((a) => a.how === 'silence')
+              ? `by silence (${phase.approvals.map((a) => a.name).join(', ')} could hold it)`
+              : `under the whole plan's yes (${phase.approvals.map((a) => a.name).join(', ')})`}
+            {phase.unseen ? ` · ${UNSEEN_LABEL[phase.unseen]}` : ''}.
+          </div>
+        )}
       {phase.status === 'proposed' && !phase.holdingPen && (
         <div className="plans-meta">
           {phase.approvals.length > 0 &&
@@ -1511,6 +1607,31 @@ function PhaseCard({
             Mark phase done
           </button>
         )}
+        {plan.canApprove &&
+          !phase.hold &&
+          ['draft', 'proposed', 'approved'].includes(phase.status) && (
+            <button
+              type="button"
+              className="plans-secondary"
+              title="A veto: it stays proposed, whatever else says yes, until you lift it"
+              onClick={() => {
+                const reason = window.prompt('Hold this phase? Why (optional):');
+                if (reason !== null) void act(`/phases/${phase.id}/hold`, 'POST', { reason });
+              }}
+            >
+              Hold
+            </button>
+          )}
+        {phase.hold &&
+          (phase.hold.by.toLowerCase() === plan.you.toLowerCase() || plan.decidesSends) && (
+            <button
+              type="button"
+              className="plans-secondary"
+              onClick={() => void act(`/phases/${phase.id}/lift`, 'POST')}
+            >
+              Lift hold
+            </button>
+          )}
         {plan.canApprove && (phase.status === 'approved' || phase.status === 'done') && (
           <button
             type="button"
@@ -1843,13 +1964,29 @@ function describe(e: PlanEvent, plan: PlanDetail): string {
     case 'phase-yes':
       return `said yes to "${phase ?? ''}"`;
     case 'phase-approved':
-      return `"${phase ?? ''}" is approved`;
+      return d.how === 'silence'
+        ? `"${phase ?? ''}" ${(d.note as string) ?? 'approved by silence'}`
+        : d.how === 'whole'
+          ? `"${phase ?? ''}" is approved under the whole plan's yes`
+          : `"${phase ?? ''}" is approved`;
     case 'phase-declined':
       return `declined "${phase ?? ''}": ${d.reason as string}`;
     case 'phase-done':
       return `marked "${phase ?? ''}" done`;
     case 'phase-reopened':
       return `reopened "${phase ?? ''}" (was ${d.from as string}); it needs a fresh yes`;
+    case 'plan-yes':
+      return 'said yes to the whole plan';
+    case 'plan-approved':
+      return 'the whole plan is approved: every phase, now and later';
+    case 'plan-revoked':
+      return `revoked the plan's approval (${String(d.phases)} phases back to proposed)${d.reason ? `: ${d.reason as string}` : ''}`;
+    case 'phase-held':
+      return `held "${phase ?? ''}"${d.reason ? `: ${d.reason as string}` : ''}`;
+    case 'phase-lifted':
+      return `lifted the hold on "${phase ?? ''}"`;
+    case 'changed-under-yes':
+      return `"${phase ?? ''}" changed under the whole plan's yes; it stays approved`;
     case 'approval-void':
       return `"${phase ?? ''}" changed after approval, so it needs approval again`;
     case 'item-added':

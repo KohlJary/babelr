@@ -44,6 +44,10 @@ function toServerView(server: typeof actors.$inferSelect, memberCount: number): 
     logoUrl: (props.logoUrl as string | undefined) ?? null,
     tags: Array.isArray(props.tags) ? (props.tags as string[]) : [],
     isPublic: props.public === true,
+    silenceApproves:
+      typeof props.silenceApproves === 'number' && props.silenceApproves > 0
+        ? props.silenceApproves
+        : null,
   };
 }
 
@@ -297,8 +301,16 @@ export default async function serverRoutes(fastify: FastifyInstance) {
         return reply.status(403).send({ error: 'Insufficient permissions' });
       }
 
-      const { name, description, tagline, longDescription, logoUrl, tags, isPublic } =
-        request.body ?? {};
+      const {
+        name,
+        description,
+        tagline,
+        longDescription,
+        logoUrl,
+        tags,
+        isPublic,
+        silenceApproves,
+      } = request.body ?? {};
       const updates: Record<string, unknown> = {};
 
       if (name !== undefined) {
@@ -321,6 +333,23 @@ export default async function serverRoutes(fastify: FastifyInstance) {
         nextProps.longDescription = longDescription?.trim() || null;
       if (logoUrl !== undefined) nextProps.logoUrl = logoUrl || null;
       if (isPublic !== undefined) nextProps.public = isPublic === true;
+      if (silenceApproves !== undefined) {
+        // Plans: hours a proposed phase waits for a hold before silence approves it.
+        if (silenceApproves === null || silenceApproves === 0) {
+          nextProps.silenceApproves = null;
+        } else if (
+          typeof silenceApproves === 'number' &&
+          Number.isFinite(silenceApproves) &&
+          silenceApproves > 0 &&
+          silenceApproves <= 24 * 30
+        ) {
+          nextProps.silenceApproves = silenceApproves;
+        } else {
+          return reply
+            .status(400)
+            .send({ error: 'silenceApproves must be hours between 0 and 720, or null' });
+        }
+      }
       if (tags !== undefined) {
         const cleaned = Array.from(
           new Set(

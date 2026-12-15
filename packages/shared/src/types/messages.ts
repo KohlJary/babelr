@@ -139,6 +139,8 @@ export interface ServerView {
   tags?: string[];
   /** Anyone may join without an invite. Off by default. */
   isPublic?: boolean;
+  /** Plans: a proposed phase nobody holds is approved after this many hours. Off when null. */
+  silenceApproves?: number | null;
 }
 
 export interface UpdateServerInput {
@@ -149,6 +151,8 @@ export interface UpdateServerInput {
   logoUrl?: string | null;
   tags?: string[];
   isPublic?: boolean;
+  /** Hours of silence that approve a proposed phase in Plans; null or 0 turns it off. */
+  silenceApproves?: number | null;
 }
 
 export interface DMConversation {
