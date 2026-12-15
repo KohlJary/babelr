@@ -14,10 +14,15 @@ the wiki. OAuth in front; signing in is a Babelr login by one of BABELR_MCP_OWNE
     BABELR_MCP_ORIGINS    the assistant's web origins, comma-separated (default ChatGPT's)
     BABELR_MCP_CHANNEL    channels it watches, comma-separated, home first: what's new comes with check_inbox
     BABELR_MCP_REPOS      the house's copy of Kohl's repos (e.g. ~/house/repos): read-only repo tools
+
+`babelr-mcp --stdio` is the local mode, for an app on the same machine that starts the
+server itself (Claude Desktop): no port, no OAuth, so ISSUER, OWNERS, PORT and ORIGINS
+aren't used. Whoever can run it already holds the token file, so sign-in would guard nothing.
 """
 from __future__ import annotations
 
 import os
+import sys
 from typing import Any
 from pathlib import Path
 from urllib.parse import urlparse
@@ -51,19 +56,11 @@ def env(name: str, default: str | None = None) -> str:
     return v
 
 
-def build() -> FastMCP:
-    babelr = env("BABELR_URL", "http://127.0.0.1:3000").rstrip("/")
+def _http(babelr: str, state: State) -> FastMCP:
+    """The remote mode: streamable HTTP behind OAuth, for cloud clients (ChatGPT, claude.ai)."""
     issuer = env("BABELR_MCP_ISSUER").rstrip("/")
     port = int(env("BABELR_MCP_PORT", "8097"))
     owners = {o.strip().lower() for o in env("BABELR_MCP_OWNERS").split(",") if o.strip()}
-    state = State(env("BABELR_MCP_STATE"))
-    token = Path(env("BABELR_MCP_TOKEN")).expanduser().read_text().strip()
-    agent = Agent(babelr, token=token, key_path=env("BABELR_MCP_KEY"))
-    try:
-        agent.publish_key()
-    except BabelrError as e:
-        print(f"babelr-mcp: couldn't publish the DM key ({e}); DMs may not decrypt")
-    house = House(agent, state, os.environ.get("BABELR_MCP_CHANNEL"))
     auth = HouseAuth(state, issuer, babelr, owners)
 
     host = urlparse(issuer).netloc
@@ -89,6 +86,26 @@ def build() -> FastMCP:
     @mcp.custom_route("/login", methods=["POST"])
     async def login_submit(request):
         return await auth.login_submit(request)
+
+    return mcp
+
+
+def build(stdio: bool = False) -> FastMCP:
+    babelr = env("BABELR_URL", "http://127.0.0.1:3000").rstrip("/")
+    state = State(env("BABELR_MCP_STATE"))
+    token = Path(env("BABELR_MCP_TOKEN")).expanduser().read_text().strip()
+    agent = Agent(babelr, token=token, key_path=env("BABELR_MCP_KEY"))
+    try:
+        agent.publish_key()
+    except (BabelrError, OSError) as e:   # OSError: the house isn't up yet; tools say so when called
+        # stderr: in --stdio, stdout is the protocol.
+        print(f"babelr-mcp: couldn't publish the DM key ({e}); DMs may not decrypt", file=sys.stderr)
+    house = House(agent, state, os.environ.get("BABELR_MCP_CHANNEL"))
+
+    if stdio:
+        mcp = FastMCP("The House", instructions=INSTRUCTIONS)
+    else:
+        mcp = _http(babelr, state)
 
     def safe(fn):
         try:
@@ -233,7 +250,10 @@ def build() -> FastMCP:
 
 
 def main() -> None:
-    build().run(transport="streamable-http")
+    if "--stdio" in sys.argv[1:]:
+        build(stdio=True).run(transport="stdio")
+    else:
+        build().run(transport="streamable-http")
 
 
 if __name__ == "__main__":

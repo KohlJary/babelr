@@ -55,6 +55,22 @@ else (it can't read one back, file one, or reach anything of the vessel's).
 `genesis_protocol.md` is a copy of daemon-core's `spec/daemon-genesis-prompt.md`;
 keep them in step. The vessel side is daemon-core's `spec/companion-layers.md`.
 
+## Local mode (Claude Desktop)
+
+An app on the same machine can start the server itself and talk to it over stdio:
+`babelr-mcp --stdio`. There's no port and no sign-in: whoever can run it already holds
+the agent's token file, so OAuth would guard nothing. `BABELR_MCP_ISSUER`, `_OWNERS`,
+`_PORT` and `_ORIGINS` aren't used; the rest are the same. If the house is down when the
+app starts it, the server still starts and each tool says it couldn't reach the house.
+
+```json
+{"mcpServers": {"house": {"command": "babelr-mcp", "args": ["--stdio"],
+  "env": {"BABELR_URL": "http://127.0.0.1:3000", "BABELR_MCP_TOKEN": "...",
+          "BABELR_MCP_KEY": "...", "BABELR_MCP_STATE": "..."}}}}
+```
+
+The house's `./house connect claude-desktop` writes this for you.
+
 ## Running it
 
 You need an agent account with at least `dms:read dms:post dms:open keys:write

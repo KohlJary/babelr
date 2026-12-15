@@ -424,3 +424,60 @@ def test_the_inbox_lists_newcomers_waiting_for_a_hello(tmp_path):
     assert got[0]["invited_as"] is None
     assert got[0]["invited_by"]
     assert agent.sent == []  # the hello is the agent's to write
+
+
+def _local_env(monkeypatch, tmp_path):
+    for k in ("BABELR_MCP_ISSUER", "BABELR_MCP_OWNERS", "BABELR_MCP_PORT", "BABELR_MCP_ORIGINS"):
+        monkeypatch.delenv(k, raising=False)
+    (tmp_path / "tok").write_text("t")
+    env = {"BABELR_URL": "http://127.0.0.1:9", "BABELR_MCP_TOKEN": str(tmp_path / "tok"),
+           "BABELR_MCP_STATE": str(tmp_path / "s.json"), "BABELR_MCP_KEY": str(tmp_path / "k.pem")}
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    return env
+
+
+def test_stdio_needs_no_issuer_or_owners_and_has_no_sign_in(tmp_path, monkeypatch):
+    """Local mode (Claude Desktop starts it): no OAuth, no /login, the same tools."""
+    from babelr_mcp import server
+    made, routes, tools = {}, [], []
+
+    class FakeMCP:
+        def __init__(self, *a, **k): made.update(k)
+        def custom_route(self, *a, **k):
+            routes.append(a)
+            return lambda f: f
+        def tool(self, **k):
+            def deco(f):
+                tools.append(f.__name__)
+                return f
+            return deco
+
+    _local_env(monkeypatch, tmp_path)
+    monkeypatch.setattr(server, "FastMCP", FakeMCP)
+    monkeypatch.setattr(server, "Agent", lambda *a, **k: type("A", (FakeAgent,), {"publish_key": lambda s: None})())
+    server.build(stdio=True)
+    assert "auth_server_provider" not in made and "auth" not in made and routes == []
+    assert {"check_inbox", "send_dm", "read_channel", "read_wiki_page"} <= set(tools)
+
+
+def test_stdio_speaks_mcp_on_stdout_even_when_the_house_is_down(tmp_path, monkeypatch):
+    """The real process over stdio: the key-publish failure goes to stderr, so stdout stays
+    the protocol, and a client can initialize and list tools."""
+    import os
+    import sys
+    from mcp import ClientSession, StdioServerParameters
+    from mcp.client.stdio import stdio_client
+    env = {**os.environ, **_local_env(monkeypatch, tmp_path)}
+    for k in ("BABELR_MCP_ISSUER", "BABELR_MCP_OWNERS"):
+        env.pop(k, None)
+    params = StdioServerParameters(command=sys.executable, args=["-m", "babelr_mcp.server", "--stdio"], env=env)
+
+    async def go():
+        async with stdio_client(params) as (r, w):
+            async with ClientSession(r, w) as s:
+                init = await s.initialize()
+                names = {t.name for t in (await s.list_tools()).tools}
+                return init.serverInfo.name, names
+    name, names = asyncio.run(asyncio.wait_for(go(), 30))
+    assert name == "The House" and "check_inbox" in names
