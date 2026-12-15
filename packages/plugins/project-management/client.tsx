@@ -300,5 +300,5 @@ export function PmView(props: PmViewProps) {
 
 // Re-exports for client-entry.ts
 export { CreateBoardForm };
-export { TaskPreview, TaskInline, EDIT_EVENT } from './components/TaskEmbed.js';
+export { TaskPreview, TaskInline, EDIT_EVENT, pendingEdit } from './components/TaskEmbed.js';
 export { BoardPreview, BoardInline, OPEN_BOARD_EVENT } from './components/BoardEmbed.js';

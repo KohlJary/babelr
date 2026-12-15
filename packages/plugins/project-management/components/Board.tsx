@@ -4,7 +4,7 @@ import { T } from '../../../client/src/components/T.js';
 import { E } from '../../../client/src/components/E.js';
 import { onWsMessage } from '../../../client/src/plugins/ws-helper.js';
 import { WorkItemDetailModal } from './WorkItemModal.js';
-import { EDIT_EVENT } from './TaskEmbed.js';
+import { EDIT_EVENT, pendingEdit } from './TaskEmbed.js';
 import type { ActorProfile } from '@babelr/shared';
 import type { BoardDetail, ColumnView, WorkItemView } from '../manifest.js';
 
@@ -112,10 +112,23 @@ export function BoardKanban({
       if (!slug || !board) return;
       const flat = board.columns.flatMap((c) => c.workItems);
       const item = flat.find((i) => i.slug === slug);
-      if (item) setEditing(item);
+      if (item) {
+        if (pendingEdit.slug === slug) pendingEdit.slug = null;
+        setEditing(item);
+      }
     };
     window.addEventListener(EDIT_EVENT, handler);
     return () => window.removeEventListener(EDIT_EVENT, handler);
+  }, [board]);
+
+  // An Edit that arrived before this board was open: take it once loaded.
+  useEffect(() => {
+    if (!board || !pendingEdit.slug) return;
+    const item = board.columns.flatMap((c) => c.workItems).find((i) => i.slug === pendingEdit.slug);
+    if (item) {
+      pendingEdit.slug = null;
+      setEditing(item);
+    }
   }, [board]);
 
   // Real-time sync — any client that creates / edits / moves / deletes

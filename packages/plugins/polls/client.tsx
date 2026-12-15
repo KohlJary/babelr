@@ -276,6 +276,8 @@ interface PollsViewProps {
   serverId: string | null;
   serverName: string | null;
   onClose: () => void;
+  /** A poll to open on (from a poll card's "View poll"). */
+  initialSlug?: string | null;
 }
 
 interface PollSummary {
@@ -293,10 +295,16 @@ interface PollSummary {
  * the create form when the user clicks "+ New poll".
  */
 export function PollsView(props: PollsViewProps) {
-  const { routeBase, serverId, serverName, onClose } = props;
+  const { routeBase, serverId, serverName, onClose, initialSlug } = props;
   const [polls, setPolls] = useState<PollSummary[]>([]);
-  const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
+  const [selectedSlug, setSelectedSlug] = useState<string | null>(initialSlug ?? null);
   const [creating, setCreating] = useState(false);
+  useEffect(() => {
+    if (initialSlug) {
+      setCreating(false);
+      setSelectedSlug(initialSlug);
+    }
+  }, [initialSlug]);
 
   const reload = useCallback(async () => {
     const url = serverId
@@ -360,7 +368,10 @@ export function PollsView(props: PollsViewProps) {
             />
           );
         }
-        if (!item) {
+        // A poll opened from a card may not be in this list (another server's,
+        // or a DM's): show it by its slug anyway.
+        const slug = item?.slug ?? selectedSlug;
+        if (!slug) {
           return (
             <div className="poll-view-empty">
               Select a poll from the left, or click “New poll” to create one.
@@ -369,13 +380,13 @@ export function PollsView(props: PollsViewProps) {
         }
         return (
           <div className="poll-view-detail">
-            <PollPreview slug={item.slug} routeBase={routeBase} />
+            <PollPreview slug={slug} routeBase={routeBase} />
             <div className="poll-view-embed-hint">
               <span>Embed anywhere:</span>
-              <code>{`[[poll:${item.slug}]]`}</code>
+              <code>{`[[poll:${slug}]]`}</code>
               <button
                 type="button"
-                onClick={() => void navigator.clipboard.writeText(`[[poll:${item.slug}]]`)}
+                onClick={() => void navigator.clipboard.writeText(`[[poll:${slug}]]`)}
               >
                 Copy
               </button>

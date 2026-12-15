@@ -116,6 +116,8 @@ interface WorkItemView {
   chatId: string | null;
   createdAt: string;
   updatedAt: string;
+  /** The board it's on: set by the single-item lookup, so a task card can open it. */
+  boardSlug?: string;
 }
 
 function randomSlug(): string {
@@ -594,6 +596,7 @@ export default definePlugin({
         chatId: i.chat_id,
         createdAt: i.created_at,
         updatedAt: i.updated_at,
+        boardSlug: i.board_slug,
       } satisfies WorkItemView;
     });
 

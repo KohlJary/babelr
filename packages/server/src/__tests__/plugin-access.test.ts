@@ -212,6 +212,16 @@ describe('a non-member', () => {
     expect(await taskTitle(aliceTaskSlug)).toBe('DRAFT confidential task');
   });
 
+  it('a member reading a task learns its board (so a task card can open it)', async () => {
+    const res = await call(
+      'GET',
+      `/plugins/project-management/work-items/${aliceTaskSlug}`,
+      c.alice,
+    );
+    expect(res.status).toBe(200);
+    expect(JSON.parse(res.body).boardSlug).toBe(boardSlug);
+  });
+
   it('cannot read anything scoped to the server', async () => {
     const urls = [
       `/plugins/polls/poll/by-slug/${pollSlug}`,

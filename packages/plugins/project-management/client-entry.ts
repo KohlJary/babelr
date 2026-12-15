@@ -18,6 +18,7 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
     BoardInline,
     EDIT_EVENT,
     OPEN_BOARD_EVENT,
+    pendingEdit,
   } = await import('./client.js');
   const routeBase = api.routeBase;
 
@@ -73,10 +74,25 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
     // BoardKanban listens for it and pops WorkItemDetailModal for that
     // slug. Keeps the embed sidebar (read-only preview) decoupled from
     // the kanban (edit surface).
-    navigate: (args) => {
-      window.dispatchEvent(
-        new CustomEvent(EDIT_EVENT, { detail: (args as { slug: string }).slug }),
-      );
+    // Opens the item's board and its editor. It used to only reach a board
+    // that was already open, so from chat it did nothing.
+    navigate: (args, ctx) => {
+      const slug = (args as { slug: string }).slug;
+      pendingEdit.slug = slug;
+      window.dispatchEvent(new CustomEvent(EDIT_EVENT, { detail: slug }));
+      if (!pendingEdit.slug) return; // an open board had it
+      void fetch(`${routeBase}/work-items/${encodeURIComponent(slug)}`, { credentials: 'include' })
+        .then((r) => (r.ok ? (r.json() as Promise<{ boardSlug?: string }>) : null))
+        .then((item) => {
+          if (!item?.boardSlug) return;
+          (ctx as { openView?: (id: string) => void } | undefined)?.openView?.(
+            'project-management',
+          );
+          const board = item.boardSlug;
+          setTimeout(() => {
+            window.dispatchEvent(new CustomEvent(OPEN_BOARD_EVENT, { detail: board }));
+          }, 0);
+        });
     },
   });
 

@@ -35,13 +35,17 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
     navigateLabel: 'View poll',
     renderInline: PollInlineBound,
     renderPreview: PollPreviewBound,
-    navigate: () => {
-      // Polls have a main-panel view; navigate-to-view is handled
-      // by the sidebar slot, not the embed's open button.
+    // Opens the Polls view on this poll (it used to do nothing).
+    navigate: ({ slug }, ctx) => {
+      (ctx as { openView: (id: string, state?: Record<string, unknown>) => void }).openView(
+        'polls',
+        { slug },
+      );
     },
   });
 
   const PollsViewBound = (props: unknown) => {
+    const viewState = (props as { viewState?: Record<string, unknown> }).viewState;
     const h = (props as { host: unknown }).host as {
       selectedServer: { id: string; name: string } | null;
       closeView: () => void;
@@ -51,6 +55,7 @@ export async function setupClient(api: PluginClientApi): Promise<void> {
       serverId: h.selectedServer?.id ?? null,
       serverName: h.selectedServer?.name ?? null,
       onClose: h.closeView,
+      initialSlug: (viewState?.slug as string | undefined) ?? null,
     });
   };
 

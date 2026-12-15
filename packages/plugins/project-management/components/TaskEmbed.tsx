@@ -10,6 +10,10 @@ import type { WorkItemView } from '../manifest.js';
  *  in the EmbedSidebar host, modal is in PmView. */
 export const EDIT_EVENT = 'babelr:plugin:project-management:edit-requested';
 
+/** A task card's Edit, waiting for its board to load (the board may not be
+ *  open yet). The board that has the item takes it. */
+export const pendingEdit: { slug: string | null } = { slug: null };
+
 /**
  * Read-only detail rendered in the embed sidebar when a user clicks a
  * work item card (or pastes [[task:slug]] anywhere, once task-pm-6
