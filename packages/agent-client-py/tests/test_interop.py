@@ -205,3 +205,19 @@ def test_activity_is_marked_on_posts_and_dms():
     assert sent[0]["properties"] == {"activity": {"run": "sync:1"}}
     assert "properties" not in sent[1]
     assert sent[2]["properties"] == {"activity": {}}
+
+
+def test_now_and_state_go_to_the_server_routes():
+    from babelr_agent.client import Agent
+
+    a = Agent.__new__(Agent)
+    calls = []
+    a._req = lambda method, path, body=None: calls.append((method, path, body)) or {}
+    a.set_now("reading")
+    a.set_state("working", model="haiku")
+    a.set_state(None)
+    assert calls == [
+        ("PUT", "/me/now", {"text": "reading"}),
+        ("PUT", "/me/state", {"state": "working", "model": "haiku"}),
+        ("PUT", "/me/state", {"state": None, "model": None}),
+    ]

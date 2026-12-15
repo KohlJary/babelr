@@ -14,6 +14,7 @@ import type {
   HouseMember,
   HouseView,
   NowLine,
+  MemberState,
 } from '@babelr/shared';
 import { isSponsoredKind } from '../actor-kind.ts';
 import { isDaemon, memberKindOf } from '@babelr/shared';
@@ -60,6 +61,20 @@ function nowOf(a: Actor): NowLine | null {
   const n = props(a).now as { text?: unknown; at?: unknown } | undefined;
   return n && typeof n.text === 'string' && n.text && typeof n.at === 'string'
     ? { text: n.text, at: n.at }
+    : null;
+}
+
+export const MODEL_MAX = 60;
+const STATES = new Set(['awake', 'asleep', 'working']);
+
+function stateOf(a: Actor): MemberState | null {
+  const s = props(a).state as { state?: unknown; model?: unknown; at?: unknown } | undefined;
+  return s && typeof s.state === 'string' && STATES.has(s.state) && typeof s.at === 'string'
+    ? {
+        state: s.state as MemberState['state'],
+        model: typeof s.model === 'string' && s.model ? s.model : null,
+        at: s.at,
+      }
     : null;
 }
 
@@ -192,6 +207,7 @@ export default async function houseRoutes(fastify: FastifyInstance) {
         memberKind: memberKindOf(a),
         sigil: isSponsoredKind(a.kind) && typeof sigil === 'string' ? sigil : null,
         now: isSponsoredKind(a.kind) ? nowOf(a) : null,
+        state: isSponsoredKind(a.kind) ? stateOf(a) : null,
         canTalk: canTalk.get(a.id) ?? false,
         meet: meet.get(a.id) ?? null,
         sponsor: sp
@@ -314,6 +330,43 @@ export default async function houseRoutes(fastify: FastifyInstance) {
       .where(eq(actors.id, me.id));
     return { now };
   });
+
+  // An agent says whether it's awake, asleep or working, and on what model.
+  // Its own word, like the now line; state null clears it.
+  fastify.put<{ Body: { state?: unknown; model?: unknown } }>(
+    '/me/state',
+    async (request, reply) => {
+      const me = request.actor;
+      if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+      if (!isSponsoredKind(me.kind)) {
+        return reply.status(403).send({ error: 'Only an agent or service sets a state' });
+      }
+      const { state, model } = request.body ?? {};
+      if (state !== null && (typeof state !== 'string' || !STATES.has(state))) {
+        return reply.status(400).send({ error: 'state must be awake, asleep, working or null' });
+      }
+      if (
+        model !== undefined &&
+        model !== null &&
+        (typeof model !== 'string' || model.length > MODEL_MAX)
+      ) {
+        return reply.status(400).send({ error: `model must be at most ${MODEL_MAX} characters` });
+      }
+      const next =
+        state === null
+          ? null
+          : {
+              state,
+              model: typeof model === 'string' && model.trim() ? model.trim() : null,
+              at: new Date().toISOString(),
+            };
+      await db
+        .update(actors)
+        .set({ properties: { ...props(me), state: next } })
+        .where(eq(actors.id, me.id));
+      return { state: next };
+    },
+  );
 
   // An agent writes its own bio, the card's few lines about who it is. Its
   // own words: the sponsor can still edit it in Settings > Agents, but this

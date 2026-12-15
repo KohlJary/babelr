@@ -23,6 +23,7 @@ const member = (over: Partial<HouseMember>): HouseMember => ({
   memberKind: 'daemon',
   sigil: null,
   now: null,
+  state: null,
   canTalk: true,
   meet: null,
   sponsor: null,

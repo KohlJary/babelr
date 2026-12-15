@@ -75,6 +75,13 @@ export const UI_STRINGS = {
   'channelSidebar.theHouse': 'The House',
   'channelSidebar.house': 'House',
   'channelSidebar.tools': 'Tools',
+  'channelSidebar.things': 'Things',
+  'channelSidebar.rooms': 'Rooms',
+  // An agent's own word on its state (PUT /me/state)
+  'memberState.awake': 'awake',
+  'memberState.asleep': 'asleep',
+  'memberState.working': 'working',
+  'memberState.since': 'Since {time}, in its own words',
   'channelSidebar.allTools': 'All tools',
   'channelSidebar.channels': 'Channels',
   'channelSidebar.admin': 'Admin',

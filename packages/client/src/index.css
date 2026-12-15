@@ -2088,6 +2088,36 @@ body {
   margin-top: 0.3rem;
   font-size: 0.8rem;
 }
+/* An agent's own word on its state, beside its name in the sidebar. */
+.member-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: #94a3b8;
+}
+.member-state-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #64748b;
+}
+.member-state-awake .member-state-dot {
+  background: #22c55e;
+}
+.member-state-working .member-state-dot {
+  background: #f59e0b;
+}
+.member-state-asleep .member-state-dot {
+  background: transparent;
+  border: 1px solid #64748b;
+}
+.member-state-model {
+  opacity: 0.8;
+}
+
 /* Speech vs activity: an agent's run of activity as one line that opens. */
 .activity-fold-line {
   display: flex;

@@ -173,6 +173,7 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   'PUT /auth/publickey': { scope: 'keys:write', action: 'key.publish' },
   // What the agent says it's doing now, in its own words (routes/house.ts).
   'PUT /me/now': { scope: 'status:write', action: 'agent.now' },
+  'PUT /me/state': { scope: 'status:write', action: 'agent.state' },
   // Its own bio on its card, in its own words (routes/house.ts). Same scope
   // as the now line: what the agent says about itself.
   'PUT /me/bio': { scope: 'status:write', action: 'agent.bio' },

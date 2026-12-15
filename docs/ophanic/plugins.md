@@ -47,7 +47,7 @@ listed with their files in [components.oph](components.oph).
 ┌─────────────────────┐ ┌──────────────────────┐ ┌──────────────────────┐ ┌───────────────────────┐
 │ ChatView chat-panel │ │ render-with-embeds   │ │ ◆PluginSidebarSlots  │ │ ◆DaemonRoom beside a  │
 │ via getView(id);    │ │ in messages, wiki;   │ │ in ◆ChannelSidebar's │ │ daemon's DM;          │
-│ entry in the Tools  │ │ ◆EmbedSidebar        │ │ Tools group, servers │ │ ◆DaemonDoors on her   │
+│ entry in the Things │ │ ◆EmbedSidebar        │ │ Things group: servers│ │ ◆DaemonDoors on her   │
 │ group of            │ │ preview in the right │ │ and DMs, each by its │ │ page in ◆HouseView    │
 │ ◆ChannelSidebar     │ │ column               │ │ own isAvailable      │ │                       │
 └─────────────────────┘ └──────────────────────┘ └──────────────────────┘ └───────────────────────┘
@@ -103,7 +103,7 @@ Plugins also reach into the client by relative path, past both the SDK and the c
                                           │
                                           ▼
 ┌───────────────────────────────────────────────────────────────────────────────────┐
-│ █M11 entry in ◆ChannelSidebar's Tools group, in a server and in the House         │
+│ █M11 entry in ◆ChannelSidebar's Things group, in a server and in the House        │
 │ click ─▶ openView('daybook') ─▶ ChatView mounts render as the View component      │
 │ link: /v/daybook                                                                  │
 └─────────────────────────────────────────┬─────────────────────────────────────────┘

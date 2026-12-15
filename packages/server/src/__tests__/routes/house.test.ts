@@ -82,6 +82,28 @@ describe('The House: who lives here', () => {
     expect((await house(kohl.cookie)).agents[0].now).toBeNull();
   });
 
+  it('an agent says whether it is awake, asleep or working; a person cannot', async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const robo = await agentWithToken(kohl.cookie, 'robo', ['status:write']);
+    const put = (headers: Record<string, string>, payload: unknown) =>
+      app.inject({ method: 'PUT', url: '/me/state', headers, payload: payload as object });
+
+    expect((await put(bearer(robo.token), { state: 'working', model: ' haiku ' })).statusCode).toBe(
+      200,
+    );
+    let me = (await house(kohl.cookie)).agents.find((a) => a.preferredUsername === 'robo');
+    expect(me?.state?.state).toBe('working');
+    expect(me?.state?.model).toBe('haiku');
+    expect((await put(bearer(robo.token), { state: 'dreaming' })).statusCode).toBe(400);
+    expect(
+      (await put(bearer(robo.token), { state: 'awake', model: 'x'.repeat(61) })).statusCode,
+    ).toBe(400);
+    expect((await put({ cookie: kohl.cookie }, { state: 'awake' })).statusCode).toBe(403);
+    expect((await put(bearer(robo.token), { state: null })).statusCode).toBe(200);
+    me = (await house(kohl.cookie)).agents.find((a) => a.preferredUsername === 'robo');
+    expect(me?.state).toBeNull();
+  });
+
   it('an agent writes its own bio; a person and an unscoped token cannot', async () => {
     const kohl = await createTestUser(app, 'kohl');
     const robo = await agentWithToken(kohl.cookie, 'robo', ['status:write']);

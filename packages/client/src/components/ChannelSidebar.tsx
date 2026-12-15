@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: MIT
 import { useState } from 'react';
-import type { ChannelView, DMConversation, ActorProfile, HouseMember } from '@babelr/shared';
+import type {
+  MemberState,
+  ChannelView,
+  DMConversation,
+  ActorProfile,
+  HouseMember,
+} from '@babelr/shared';
 import { isDaemon } from '@babelr/shared';
 import { useT } from '../i18n/I18nProvider';
 
@@ -96,10 +102,23 @@ export function ChannelSidebar({
   // Hooks stay above the DM-mode early return: switching from DMs to a
   // server must not change the number of hooks this component calls.
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
-  // The sidebar is grouped: Daemons, Channels (in a server), Tools, Admin.
-  // Tools holds every view and plugin panel that fits here, with a link to
-  // the gallery that says what each one is.
+  // The sidebar is People first (who's around, and in what state), then Rooms
+  // (a server's channels), then Things: every view and plugin panel that fits
+  // here, with a link to the gallery that says what each one is. Admin last.
   const label = (text: string) => <div className="sidebar-section-label">{text}</div>;
+  // An agent's own word on its state: awake, asleep, working, and its model.
+  const stateById = new Map((houseAgents ?? []).map((m) => [m.id, m.state]));
+  const stateChip = (state: MemberState | null | undefined) =>
+    state ? (
+      <span
+        className={`member-state member-state-${state.state}`}
+        title={t('memberState.since', { time: new Date(state.at).toLocaleString() })}
+      >
+        <span className="member-state-dot" aria-hidden="true" />
+        {t(`memberState.${state.state}`)}
+        {state.model && <span className="member-state-model"> · {state.model}</span>}
+      </span>
+    ) : null;
   const renderView = (v: NonNullable<ChannelSidebarProps['viewEntries']>[number]) => (
     <button key={v.id} className="sidebar-item add-channel" onClick={() => onOpenView?.(v.id)}>
       {v.icon && <span className="sidebar-view-icon">{v.icon}</span>}
@@ -109,7 +128,7 @@ export function ChannelSidebar({
   const toolsSection = (views: NonNullable<ChannelSidebarProps['viewEntries']>) => (
     <div className="sidebar-group sidebar-tools">
       <div className="sidebar-section-label sidebar-section-row">
-        <span>{t('channelSidebar.tools')}</span>
+        <span>{t('channelSidebar.things')}</span>
         {onOpenTools && (
           <button type="button" className="sidebar-section-link" onClick={onOpenTools}>
             {t('channelSidebar.allTools')}
@@ -166,6 +185,7 @@ export function ChannelSidebar({
             <span className="sidebar-item-label">
               {name}
               {m.sigil && <span className="sidebar-sigil"> {m.sigil}</span>}
+              {stateChip(m.state)}
               {dm?.request?.state === 'pending' && dm.request.incoming && (
                 <span className="dm-request-badge">{t('dm.requestBadge')}</span>
               )}
@@ -227,21 +247,16 @@ export function ChannelSidebar({
           {conversations.length === 0 && !houseAgents?.length && (
             <div className="sidebar-empty">{t('channelSidebar.noConversations')}</div>
           )}
-          {houseDaemons.length + otherDaemonDMs.length > 0 && (
-            <div className="sidebar-section-label">{t('channelSidebar.daemons')}</div>
-          )}
+          {/* People: daemons, then helpers, then the people you write with. */}
+          {houseAgents?.length || conversations.length > 0 ? (
+            <div className="sidebar-section-label">{t('channelSidebar.people')}</div>
+          ) : null}
           {houseDaemons.map(renderMember)}
           {otherDaemonDMs.map(renderDM)}
-          {houseHelpers.length + otherHelperDMs.length > 0 && (
-            <div className="sidebar-section-label">{t('channelSidebar.helpers')}</div>
-          )}
           {houseHelpers.map(renderMember)}
           {otherHelperDMs.map(renderDM)}
-          {toolsSection((viewEntries ?? []).filter((v) => v.everywhere))}
-          {peopleDMs.length > 0 && (
-            <div className="sidebar-section-label">{t('channelSidebar.people')}</div>
-          )}
           {peopleDMs.map(renderDM)}
+          {toolsSection((viewEntries ?? []).filter((v) => v.everywhere))}
         </div>
       </div>
     );
@@ -326,16 +341,21 @@ export function ChannelSidebar({
       <div className="sidebar-list">
         {serverDaemons && serverDaemons.length > 0 && (
           <div className="sidebar-group sidebar-daemons">
-            {label(t('channelSidebar.daemons'))}
+            {label(t('channelSidebar.people'))}
             {serverDaemons.map((d) => (
               <button key={d.id} className="sidebar-item" onClick={() => onTalkTo?.(d.id)}>
-                <span className="sidebar-item-name">{d.displayName ?? d.preferredUsername}</span>
+                <span className="sidebar-item-name">
+                  <span className="sidebar-item-label">
+                    {d.displayName ?? d.preferredUsername}
+                    {stateChip(stateById.get(d.id))}
+                  </span>
+                </span>
               </button>
             ))}
           </div>
         )}
         <div className="sidebar-group sidebar-channels">
-          {label(t('channelSidebar.channels'))}
+          {label(t('channelSidebar.rooms'))}
           {Array.from(categorized.entries()).map(([cat, chs]) => (
             <div key={cat} className="channel-category">
               <button className="category-header" onClick={() => toggleCategory(cat)}>

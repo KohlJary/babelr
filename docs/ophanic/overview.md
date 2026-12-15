@@ -84,12 +84,12 @@ lands on the joined server with a notice (`ChatView.tsx:445-461`).
 │ ◆ServerSidebar  │ ◆ChannelSidebar     │ chat-panel                   │ ◆RightColumn: first       │
 │ the House       │ mode: channels, dms │ activeViewId set:            │ active slot wins          │
 │ house daemons   │ dms: The House      │   ◆PhoneViewBar (not house)  │ 1 ◆EmbedSidebar           │
-│ (their faces)   │   Daemons, Helpers, │   getView(id).View           │ 2 ◆ThreadPanel            │
-│ servers         │   Tools, People     │ activeViewId null:           │ 3 ◆GlossaryEditor         │
-│ + create server │ channels: Daemons,  │   ◆ChannelHeader             │ 4 ◆PinnedPanel            │
-│ manual          │   Channels, Tools,  │   ◆CallView (voice, joined)  │ 5 ◆DaemonRoom (daemon DM) │
+│ (their faces)   │   People (state),   │   getView(id).View           │ 2 ◆ThreadPanel            │
+│ servers         │   Things            │ activeViewId null:           │ 3 ◆GlossaryEditor         │
+│ + create server │ channels: People,   │   ◆ChannelHeader             │ 4 ◆PinnedPanel            │
+│ manual          │   Rooms, Things,    │   ◆CallView (voice, joined)  │ 5 ◆DaemonRoom (daemon DM) │
 │                 │   Admin             │   or ◆DMConsentBar           │ 6 ◆MemberList (server)    │
-│                 │ Tools holds view    │      ◆MemberHeader           │                           │
+│                 │ Things holds view   │      ◆MemberHeader           │                           │
 │                 │ entries and         │      ◆VoiceJoinBar           │                           │
 │                 │ ◆PluginSidebarSlots │      ◆MessageList            │                           │
 │                 │                     │      ◆TypingIndicator        │                           │

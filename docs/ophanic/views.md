@@ -26,7 +26,7 @@ What fills the main panel, and what each view is made of. Paths are relative to
 │   callerRole, channels, navCtx, openEmbedPreview, closeView, onActorUpdate,         │
 │   startDM, openDrawer, startConversation, findServers                               │
 │ listViews() ─▶ isAvailable(viewHost) and shownHere(plugin, server)                  │
-│   ─▶ ◆ChannelSidebar Tools group ─▶ openView(id, state)                             │
+│   ─▶ ◆ChannelSidebar Things group ─▶ openView(id, state)                            │
 │ activeViewId + viewState ─▶ createElement(getView(id).View, { host, viewState })    │
 │ links: /v/<id>#k=v, /home, /@name, /deck/<slug> open views too (overview.md)        │
 └─────────────────────────────────────────────────────────────────────────────────────┘
@@ -45,7 +45,7 @@ conversation. When a plugin's `isAvailable` answer changes, or a plugin register
 render, `notifyViewsChanged()` fires `babelr:views-changed` and `ChatView` redraws the list
 (`session.ts`, `ChatView.tsx:122-128`).
 
-The sidebar lists views in its Tools group (`components/ChannelSidebar.tsx:109-122`): with a server
+The sidebar lists views in its Things group (`components/ChannelSidebar.tsx:109-122`): with a server
 selected, every view whose `isAvailable(host)` is true (line 364); in DM mode, only views marked
 `everywhere` (line 240). Either way a plugin's view is left out if you or this server turned the plugin
 off in Settings > Tools (`plugins/plugin-settings.ts` `shownHere`). The group's "All tools" link opens
@@ -80,7 +80,7 @@ a link: house, tools, manual, settings, server-settings and channel-settings amo
 │                  │                     │                       │ + ◆MessageList ◆MessageInput    │
 ├──────────────────┼─────────────────────┼───────────────────────┼─────────────────────────────────┤
 │ tools            │ "All tools" in the  │ ◆ToolsView            │ built-in tools with what each   │
-│                  │ Tools group;        │                       │ is for, then the plugin catalog │
+│                  │ Things group;       │                       │ is for, then the plugin catalog │
 │                  │ /v/tools            │                       │ (plugins/catalog.ts) with what  │
 │                  │                     │                       │ each adds and a way in          │
 ├──────────────────┼─────────────────────┼───────────────────────┼─────────────────────────────────┤

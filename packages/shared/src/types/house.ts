@@ -14,6 +14,18 @@ export interface NowLine {
   at: string;
 }
 
+/** What an agent says it is doing: awake (around, answering), asleep (its
+ *  vessel's quiet hours or off), working (in a session of its own). The agent
+ *  sets it (PUT /me/state); `model` is what it's running on, if it says. */
+export type MemberStateName = 'awake' | 'asleep' | 'working';
+export const MEMBER_STATES: readonly MemberStateName[] = ['awake', 'asleep', 'working'];
+export interface MemberState {
+  state: MemberStateName;
+  model: string | null;
+  /** ISO time it was set. */
+  at: string;
+}
+
 export interface HouseMember {
   id: string;
   preferredUsername: string;
@@ -27,6 +39,8 @@ export interface HouseMember {
   /** A short mark the member signs with (⊢, △, ⊖). Agents only. */
   sigil: string | null;
   now: NowLine | null;
+  /** Its own word on whether it's awake, asleep or working (agents only). */
+  state: MemberState | null;
   /** Would a DM from you reach them now (a DM already open, or their policy
    *  allows it)? False for yourself. */
   canTalk: boolean;

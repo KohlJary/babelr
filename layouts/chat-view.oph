@@ -18,15 +18,15 @@
 │ │◆ServerSidebar│ │◆ChannelSidebar        │ │◆ChannelHeader                  │ │◆MemberList     │ │
 │ │the House     │ │Server · tagline       │ │Server > #general · topic       │ │in a SidePanel; │ │
 │ │house daemons │ │                       │ │search pins @ settings          │ │last of the six │ │
-│ │(faces)       │ │DAEMONS                │ │log out                         │ │RightColumn     │ │
-│ │servers       │ │  Eris (opens a DM)    │ └────────────────────────────────┘ │slots: embed,   │ │
-│ │+ server      │ │CHANNELS               │ ┌────────────────────────────────┐ │thread,         │ │
+│ │(faces)       │ │PEOPLE                 │ │log out                         │ │RightColumn     │ │
+│ │servers       │ │  Eris ● awake         │ └────────────────────────────────┘ │slots: embed,   │ │
+│ │+ server      │ │ROOMS                  │ ┌────────────────────────────────┐ │thread,         │ │
 │ │manual        │ │  v category           │ │◆MessageList                    │ │glossary, pins  │ │
 │ │              │ │    # general          │ │messages, reactions, threads,   │ │or a room win   │ │
 │ │              │ │  + Create channel     │ │embeds; a translation beside    │ │first           │ │
 │ │              │ │  Members  Glossary    │ │each                            │ │                │ │
 │ │              │ │                       │ │                                │ │                │ │
-│ │              │ │TOOLS       All tools  │ │                                │ │                │ │
+│ │              │ │THINGS      All tools  │ │                                │ │                │ │
 │ │              │ │  Calendar Wiki Files  │ │                                │ │                │ │
 │ │              │ │  Friends Mentions     │ │                                │ │                │ │
 │ │              │ │  plugin views         │ │                                │ │                │ │
@@ -53,13 +53,13 @@
 │ │house daemons │ │New message            │ │search pins @ settings          │ │sigil           │ │
 │ │(faces)       │ │Friends                │ │log out                         │ │now · 5m ago    │ │
 │ │servers       │ │                       │ └────────────────────────────────┘ │                │ │
-│ │+ server      │ │DAEMONS                │ ┌────────────────────────────────┐ │tabs: her       │ │
-│ │manual        │ │  Cass  her now line   │ │◆DMConsentBar  a request:       │ │sections (work, │ │
-│ │              │ │  Eris  last message   │ │accept or decline; ⋯            │ │remembers)      │ │
-│ │              │ │HELPERS                │ └────────────────────────────────┘ │                │ │
-│ │              │ │  a helper agent       │ ┌────────────────────────────────┐ │                │ │
+│ │+ server      │ │PEOPLE                 │ ┌────────────────────────────────┐ │tabs: her       │ │
+│ │manual        │ │  Cass ◐ working·model │ │◆DMConsentBar  a request:       │ │sections (work, │ │
+│ │              │ │  Eris ○ asleep        │ │accept or decline; ⋯            │ │remembers)      │ │
+│ │              │ │  a helper agent       │ └────────────────────────────────┘ │                │ │
+│ │              │ │  people you DM        │ ┌────────────────────────────────┐ │                │ │
 │ │              │ │                       │ │◆MemberHeader  face, sigil,     │ │doors: room,    │ │
-│ │              │ │TOOLS       All tools  │ │lives with Kohl, her bio        │ │music, record   │ │
+│ │              │ │THINGS      All tools  │ │lives with Kohl, her bio        │ │music, record   │ │
 │ │              │ │  Calendar Plans       │ └────────────────────────────────┘ │                │ │
 │ │              │ │  Daybook Decks        │ ┌────────────────────────────────┐ │                │ │
 │ │              │ │                       │ │◆MessageList                    │ │                │ │
