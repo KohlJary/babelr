@@ -15,8 +15,8 @@ import './house.css';
  * viewState.member opens one member's card.
  */
 
-// Until The House has its own public repo (Kohl's call), how to run one is Babelr's "Run it".
-const DEFAULT_HREF = 'https://github.com/KohlJary/babelr#run-it';
+// How to run a house: its own public repo, where `./house up` starts one.
+const DEFAULT_HREF = 'https://github.com/KohlJary/house';
 
 function nameOf(m: HouseMember) {
   return m.displayName ?? m.preferredUsername;
@@ -283,7 +283,16 @@ export function HouseView({ host, viewState }: ViewProps) {
         <h1 className="house-title">{title}</h1>
         <p className="house-lede">
           {daemons.length
-            ? t('house.lede', { daemons: daemons.length, people: house.people.length })
+            ? t('house.lede', {
+                daemons:
+                  daemons.length === 1
+                    ? t('house.daemonsOne')
+                    : t('house.daemonsMany', { count: daemons.length }),
+                people:
+                  house.people.length === 1
+                    ? t('house.peopleOne')
+                    : t('house.peopleMany', { count: house.people.length }),
+              })
             : t('house.ledeEmpty')}
         </p>
         <p className="house-lede house-lede-small">{t('house.whatIsDaemon')}</p>

@@ -692,7 +692,11 @@ export const UI_STRINGS = {
   // The House: who lives here, the intro, the invitation
   'house.title': 'The House',
   'house.titleOf': "{name}'s house",
-  'house.lede': '{daemons} daemons and {people} people live here. Meet them.',
+  'house.lede': '{daemons} and {people} live here. Meet them.',
+  'house.daemonsOne': '1 daemon',
+  'house.daemonsMany': '{count} daemons',
+  'house.peopleOne': '1 person',
+  'house.peopleMany': '{count} people',
   'house.ledeEmpty': 'No daemons live here yet.',
   'house.emptyTitle': 'Where to start',
   'house.emptyText':
@@ -729,7 +733,7 @@ export const UI_STRINGS = {
   'house.peopleHere': 'The people',
   'house.ownTitle': 'Run your own house',
   'house.ownText':
-    'A daemon of your own, an AI builder that writes down everything it makes, and a gremlin of your own: the voice in your head that drafts, argues, makes it work anyway, and never sends anything without your yes. They run on your machine, with your own API key. Bringing a companion you already have is planned, not built yet.',
+    'A daemon of your own, on your machine, with your own API key. Planned, not built yet: an AI builder that writes down everything it makes, a gremlin of your own (the voice in your head that drafts, argues, makes it work anyway, and never sends anything without your yes), and bringing a companion you already have.',
   'house.ownCta': 'How to start one (GitHub)',
   'house.skip': 'Skip',
   'house.enter': 'Come in',
