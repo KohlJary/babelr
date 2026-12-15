@@ -1468,4 +1468,218 @@ describe('a plan discussion is the plan thread (61201de1)', () => {
     });
     expect(bob.statusCode).toBe(403);
   });
+
+  describe('goals above plans (Kohl approves only the go)', () => {
+    type Phase = { id: string; status: string; approvals: { name: string; how: string }[] };
+    const phaseOf = (d: { phases: Phase[] }, id: string) => d.phases.find((f) => f.id === id)!;
+
+    async function goalAndPlan(h: Awaited<ReturnType<typeof house>>) {
+      const g = await call('POST', '/goals', h.cass, {
+        serverId: h.serverId,
+        title: 'Get Kohl hired',
+        doneMeans: 'income that lets Kohl quit the day job',
+        summary: 'four plans: doors, people, portfolio, grants',
+        escalation: 'anything sent as Kohl',
+        owner: 'cass',
+      });
+      expect(g.status).toBe(201);
+      const goal = g.json();
+      const p = await call('POST', '/plans', h.cass, {
+        serverId: h.serverId,
+        title: 'Doors that are open now',
+        goalSlug: goal.slug,
+      });
+      expect(p.status).toBe(201);
+      const slug = p.json().slug as string;
+      const d = (
+        await call('POST', `/plans/${slug}/phases`, h.cass, { title: 'Sweep', goal: 'weekly' })
+      ).json();
+      return { goal, slug, phaseId: d.phases[0].id as string };
+    }
+
+    it("a goal waits on Kohl's go; then its plans are approved as they're filed", async () => {
+      const h = await house();
+      const { goal, slug, phaseId } = await goalAndPlan(h);
+      expect(goal).toMatchObject({ status: 'proposed', owner: 'cass', go: null });
+
+      // Before the go: proposed phases wait, and silence never speaks for a goal's plan.
+      await call('POST', `/phases/${phaseId}/propose`, h.cass);
+      await app.inject({
+        method: 'PUT',
+        url: `/servers/${h.serverId}`,
+        headers: { cookie: h.kohl.cookie ?? '' },
+        payload: { silenceApproves: 24 },
+      });
+      await db.execute(
+        sql`UPDATE plugin_plans_phases SET proposed_at = NOW() - interval '48 hours' WHERE id = ${phaseId}`,
+      );
+      let d = (await call('GET', `/plans/${slug}`, h.kohl)).json();
+      expect(phaseOf(d, phaseId).status).toBe('proposed');
+      expect(d.underGoal).toMatchObject({ slug: goal.slug, status: 'proposed', owner: 'cass' });
+      // No plan yes under a goal.
+      expect((await call('POST', `/plans/${slug}/approve`, h.kohl)).status).toBe(409);
+
+      // Kohl's list shows the goal, not the plan.
+      let onYou = (await call('GET', '/on-you', h.kohl)).json();
+      expect(onYou.goals.map((g: { slug: string }) => g.slug)).toEqual([goal.slug]);
+      expect(onYou.phases).toEqual([]);
+      expect((await call('GET', '/on-you', h.cass)).json().goals).toEqual([]);
+
+      // Only Kohl, as a person, gives the go.
+      expect((await call('POST', `/goals/${goal.slug}/go`, h.cass)).status).toBe(403);
+      expect((await call('POST', `/goals/${goal.slug}/go`, h.carol)).status).toBe(403);
+      const go = (await call('POST', `/goals/${goal.slug}/go`, h.kohl)).json();
+      expect(go).toMatchObject({ status: 'approved', go: { by: 'kohl' } });
+      expect((await call('POST', `/goals/${goal.slug}/go`, h.kohl)).status).toBe(409);
+
+      d = (await call('GET', `/plans/${slug}`, h.kohl)).json();
+      expect(d.approvers).toEqual(['kohl', 'cass']);
+      expect(
+        phaseOf(d, phaseId)
+          .approvals.map((a) => `${a.name}:${a.how}`)
+          .sort(),
+      ).toEqual(['cass:goal', 'kohl:goal']);
+      expect(phaseOf(d, phaseId).status).toBe('approved');
+      onYou = (await call('GET', '/on-you', h.kohl)).json();
+      expect(onYou.goals).toEqual([]);
+
+      // A phase filed later is approved when it's filed, and edits keep it approved.
+      d = (await call('POST', `/plans/${slug}/phases`, h.cass, { title: 'Applications' })).json();
+      const later = d.phases[1].id as string;
+      expect(phaseOf(d, later).status).toBe('approved');
+      d = (await call('PATCH', `/phases/${later}`, h.cass, { goal: 'one paste each' })).json();
+      expect(phaseOf(d, later).status).toBe('approved');
+      expect(d.phases.find((f: { id: string }) => f.id === later).unseen).toBe(null);
+      // A new plan under it starts approved too.
+      const p2 = (
+        await call('POST', '/plans', h.cass, {
+          serverId: h.serverId,
+          title: 'The portfolio is the pitch',
+          goalSlug: goal.slug,
+        })
+      ).json();
+      d = (await call('POST', `/plans/${p2.slug}/phases`, h.cass, { title: 'Flagship' })).json();
+      expect(d.phases[0].status).toBe('approved');
+
+      const events = (await call('GET', `/plans/${slug}/events`, h.kohl)).json();
+      const yes = events.find(
+        (e: { action: string; detail: { how?: string } }) =>
+          e.action === 'phase-approved' && e.detail.how === 'goal',
+      );
+      expect(yes.detail.note).toBe('approved under goal "Get Kohl hired" by cass');
+
+      // Revoke: every unfinished approved phase under it goes back to proposed.
+      expect((await call('POST', `/goals/${goal.slug}/revoke`, h.cass)).status).toBe(403);
+      const rev = (
+        await call('POST', `/goals/${goal.slug}/revoke`, h.kohl, { reason: 'later' })
+      ).json();
+      expect(rev.status).toBe('proposed');
+      d = (await call('GET', `/plans/${slug}`, h.kohl)).json();
+      expect(d.phases.map((f: Phase) => f.status)).toEqual(['proposed', 'proposed']);
+      expect(d.approvers).toEqual(['kohl']);
+      const g = (await call('GET', `/goals/${goal.slug}`, h.kohl)).json();
+      expect(g.events.map((e: { action: string }) => e.action)).toEqual([
+        'goal-created',
+        'goal-go',
+        'goal-revoked',
+      ]);
+      expect(g.plans.map((p: { title: string }) => p.title)).toEqual([
+        'Doors that are open now',
+        'The portfolio is the pitch',
+      ]);
+    });
+
+    it("a goal's go speaks for Kohl and its owner, not for anyone else a plan names", async () => {
+      const h = await house();
+      const { goal, slug, phaseId } = await goalAndPlan(h);
+      await call('PATCH', `/plans/${slug}`, h.cass, { needsYesFrom: ['carol'] });
+      await call('POST', `/goals/${goal.slug}/go`, h.kohl);
+      let d = (await call('GET', `/plans/${slug}`, h.kohl)).json();
+      expect(phaseOf(d, phaseId).status).toBe('proposed');
+      expect(d.phases[0].awaiting).toEqual(['carol']);
+      d = (await call('POST', `/phases/${phaseId}/approve`, h.carol)).json();
+      expect(phaseOf(d, phaseId).status).toBe('approved');
+    });
+
+    it("only the goal's owner or Kohl files plans under it, and moving out undoes what it approved", async () => {
+      const h = await house();
+      const { goal, slug, phaseId } = await goalAndPlan(h);
+      await call('POST', `/goals/${goal.slug}/go`, h.kohl);
+      const theirs = await call('POST', '/plans', h.carol, {
+        serverId: h.serverId,
+        title: 'Sneaky',
+        goalSlug: goal.slug,
+      });
+      expect(theirs.status).toBe(403);
+      const loose = (
+        await call('POST', '/plans', h.carol, { serverId: h.serverId, title: 'Loose' })
+      ).json();
+      expect(
+        (await call('PATCH', `/plans/${loose.slug}`, h.carol, { goalSlug: goal.slug })).status,
+      ).toBe(403);
+      expect((await call('PATCH', `/plans/${slug}`, h.carol, { goalSlug: null })).status).toBe(403);
+      // Kohl files carol's plan under it: approved.
+      await call('POST', `/plans/${loose.slug}/phases`, h.carol, { title: 'One' });
+      let d = (await call('PATCH', `/plans/${loose.slug}`, h.kohl, { goalSlug: goal.slug })).json();
+      expect(d.phases[0].status).toBe('approved');
+      // Out of the goal: back to proposed.
+      d = (await call('PATCH', `/plans/${slug}`, h.cass, { goalSlug: null })).json();
+      expect(d.underGoal).toBe(null);
+      expect(phaseOf(d, phaseId)).toMatchObject({ status: 'proposed', approvals: [] });
+    });
+
+    it("once it has a go, what a goal covers is Kohl's to change; its owner keeps the summary", async () => {
+      const h = await house();
+      const { goal } = await goalAndPlan(h);
+      // Before the go, its owner shapes it; others can't.
+      expect((await call('PATCH', `/goals/${goal.slug}`, h.carol, { doneMeans: 'x' })).status).toBe(
+        403,
+      );
+      expect(
+        (await call('PATCH', `/goals/${goal.slug}`, h.cass, { escalation: 'less' })).status,
+      ).toBe(200);
+      await call('POST', `/goals/${goal.slug}/go`, h.kohl);
+      expect(
+        (await call('PATCH', `/goals/${goal.slug}`, h.cass, { escalation: 'nothing' })).status,
+      ).toBe(403);
+      expect((await call('PATCH', `/goals/${goal.slug}`, h.cass, { owner: 'carol' })).status).toBe(
+        403,
+      );
+      expect((await call('PATCH', `/goals/${goal.slug}`, h.cass, { status: 'done' })).status).toBe(
+        403,
+      );
+      const sum = await call('PATCH', `/goals/${goal.slug}`, h.cass, { summary: 'week 1: 3 sent' });
+      expect(sum.status).toBe(200);
+      expect(sum.json().summary).toBe('week 1: 3 sent');
+      const k = await call('PATCH', `/goals/${goal.slug}`, h.kohl, {
+        escalation: 'interviews too',
+      });
+      expect(k.json().escalation).toBe('interviews too');
+    });
+
+    it("a decision that's Kohl's is decided by Kohl alone, under a goal or not", async () => {
+      const h = await house();
+      const { goal, slug, phaseId } = await goalAndPlan(h);
+      await call('POST', `/goals/${goal.slug}/go`, h.kohl);
+      const d = (
+        await call('POST', `/plans/${slug}/items`, h.cass, {
+          phaseId,
+          kind: 'decision',
+          title: 'Relocate?',
+          owner: 'kohl',
+        })
+      ).json();
+      const id = d.items.find((i: { kind: string }) => i.kind === 'decision').id as string;
+      expect(
+        (await call('POST', `/items/${id}/status`, h.cass, { status: 'done', resolution: 'yes' }))
+          .status,
+      ).toBe(403);
+      expect((await call('PATCH', `/items/${id}`, h.cass, { owner: 'cass' })).status).toBe(403);
+      expect((await call('PATCH', `/items/${id}`, h.cass, { kind: 'research' })).status).toBe(403);
+      expect(
+        (await call('POST', `/items/${id}/status`, h.kohl, { status: 'done', resolution: 'no' }))
+          .status,
+      ).toBe(200);
+    });
+  });
 });

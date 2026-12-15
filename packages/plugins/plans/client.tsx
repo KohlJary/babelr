@@ -571,6 +571,67 @@ function OnYouView({
         )}
       </div>
       {error && <div className="plans-error">{error}</div>}
+      {data.goals?.length > 0 && (
+        <section className="plans-phase">
+          <h3>Goals waiting on your go</h3>
+          <ul>
+            {data.goals.map((g) => (
+              <li key={g.id} className="plans-onyou-row plans-goal-row">
+                <details>
+                  <summary>
+                    <span className="plans-item-title">{g.title}</span>
+                    <span className="plans-onyou-where">
+                      {' '}
+                      · carried by {g.owner} · {g.plans.length} plan
+                      {g.plans.length === 1 ? '' : 's'}
+                    </span>
+                  </summary>
+                  {g.summary && (
+                    <div className="plans-md" dangerouslySetInnerHTML={{ __html: md(g.summary) }} />
+                  )}
+                  {g.doneMeans && (
+                    <p>
+                      <strong>Done means:</strong> {g.doneMeans}
+                    </p>
+                  )}
+                  {g.escalation && (
+                    <>
+                      <strong>Still comes to you:</strong>
+                      <div
+                        className="plans-md"
+                        dangerouslySetInnerHTML={{ __html: md(g.escalation) }}
+                      />
+                    </>
+                  )}
+                  {g.plans.length > 0 && (
+                    <ul>
+                      {g.plans.map((p) => (
+                        <li key={p.slug}>
+                          <button
+                            type="button"
+                            className="plans-link"
+                            onClick={() => onOpen(p.slug)}
+                          >
+                            {p.title}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </details>
+                <button
+                  type="button"
+                  className="plans-approve"
+                  title="Every plan filed under this goal is approved, now and as it's filed; revoke any time"
+                  onClick={() => void act(`/goals/${g.slug}/go`, 'POST')}
+                >
+                  Go
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {data.unseen?.length > 0 && (
         <section className="plans-phase">
           <h3>Moved under your yes</h3>
@@ -1300,7 +1361,18 @@ function PlanBody({
         {plan.silenceHours !== null &&
           ` · silence approves a proposed phase after ${plan.silenceHours}h unless it's held`}
       </div>
-      <div className="plans-row">
+      {plan.underGoal && (
+        <div className="plans-meta">
+          Under goal “{plan.underGoal.title}” ({plan.underGoal.owner}):{' '}
+          {plan.underGoal.status === 'approved'
+            ? "it has Kohl's go, so this plan's phases are approved as they're filed"
+            : plan.underGoal.status === 'proposed'
+              ? "waiting on Kohl's go for the goal"
+              : plan.underGoal.status}
+          .
+        </div>
+      )}
+      <div className="plans-row" hidden={!!plan.underGoal}>
         {plan.approvedWhole ? (
           <span className="plans-meta">
             Whole plan approved ({plan.wholeYes.map((y) => y.name).join(', ')}): every phase, now
@@ -1470,7 +1542,9 @@ function PhaseCard({
             Approved{' '}
             {phase.approvals.some((a) => a.how === 'silence')
               ? `by silence (${phase.approvals.map((a) => a.name).join(', ')} could hold it)`
-              : `under the whole plan's yes (${phase.approvals.map((a) => a.name).join(', ')})`}
+              : phase.approvals.some((a) => a.how === 'goal')
+                ? `under goal “${plan.underGoal?.title ?? ''}” (${plan.underGoal?.owner ?? ''})`
+                : `under the whole plan's yes (${phase.approvals.map((a) => a.name).join(', ')})`}
             {phase.unseen ? ` · ${UNSEEN_LABEL[phase.unseen]}` : ''}.
           </div>
         )}
@@ -1980,8 +2054,8 @@ function describe(e: PlanEvent, plan: PlanDetail): string {
     case 'phase-yes':
       return `said yes to "${phase ?? ''}"`;
     case 'phase-approved':
-      return d.how === 'silence'
-        ? `"${phase ?? ''}" ${(d.note as string) ?? 'approved by silence'}`
+      return d.how === 'silence' || d.how === 'goal'
+        ? `"${phase ?? ''}" ${(d.note as string) ?? `approved by ${d.how as string}`}`
         : d.how === 'whole'
           ? `"${phase ?? ''}" is approved under the whole plan's yes`
           : `"${phase ?? ''}" is approved`;
@@ -1991,6 +2065,10 @@ function describe(e: PlanEvent, plan: PlanDetail): string {
       return `marked "${phase ?? ''}" done`;
     case 'phase-reopened':
       return `reopened "${phase ?? ''}" (was ${d.from as string}); it needs a fresh yes`;
+    case 'goal-go':
+      return `goal "${d.title as string}" got its go: this plan is approved under it`;
+    case 'goal-approval-void':
+      return `${d.why as string}: ${String(d.phases)} phases back to proposed`;
     case 'plan-yes':
       return 'said yes to the whole plan';
     case 'plan-approved':

@@ -74,7 +74,27 @@ export type { Queued as QueuedPitch } from './pitch.js';
  *     record says so. An approver can hold a phase (a veto: it stays
  *     proposed, whatever else says yes, until lifted) or decline it,
  *     before or after.
- *   - Every approval keeps how it was given: click, whole or silence.
+ *   - Every approval keeps how it was given: click, whole, silence or goal.
+ *
+ * Goals, above plans (Kohl, 2026-12-14: "I say go, then you have permission
+ * to *do the fucking goal*"; and the correction: "YOU STILL HAVE PLAN YES IN
+ * THERE"):
+ *   - A goal has a title, what done means, an executive summary, an owner
+ *     (a house member) and what escalates. Only the server's owner, as a
+ *     person, gives a goal its go, and can revoke it.
+ *   - A plan filed under a goal with a go is approved by the goal: its
+ *     phases are approved when they're filed, proposed or changed, with the
+ *     record saying "approved under goal X". The goal speaks for the
+ *     server's owner and the goal's owner, who becomes an approver of its
+ *     plans; anyone else a plan names (needsYesFrom) still says their own yes.
+ *   - Only the goal's owner or the server's owner files a plan under it.
+ *   - Whole-plan yes and silence are for plans outside any goal. A plan
+ *     under a goal waits for the goal's go, and isn't on Kohl's list: the
+ *     goal is.
+ *   - Revoking a goal puts every unfinished approved phase under it back to
+ *     proposed.
+ *   - A decision item owned by the server's owner is closed only by them,
+ *     goal or no goal.
  *   - None of this decides a decision item or approves an outreach send:
  *     phase approval never did.
  *
@@ -93,7 +113,34 @@ export type { Queued as QueuedPitch } from './pitch.js';
 export type ItemKind = 'build' | 'outreach' | 'research' | 'decision' | 'ask';
 export const ITEM_KINDS: readonly ItemKind[] = ['build', 'outreach', 'research', 'decision', 'ask'];
 /** How a phase's yes was given: a click on the phase, the whole plan's yes, or silence. */
-export type ApprovalHow = 'click' | 'whole' | 'silence';
+export type ApprovalHow = 'click' | 'whole' | 'silence' | 'goal';
+
+export type GoalStatus = 'proposed' | 'approved' | 'done' | 'dropped';
+export const GOAL_STATUSES: readonly GoalStatus[] = ['proposed', 'approved', 'done', 'dropped'];
+
+/** A goal above plans: the server owner's go makes its plans approved. */
+export interface Goal {
+  id: string;
+  slug: string;
+  serverId: string;
+  title: string;
+  /** What done means. */
+  doneMeans: string;
+  /** The executive summary Kohl reads before saying go. */
+  summary: string;
+  /** What still comes to Kohl. */
+  escalation: string;
+  /** The member who carries it (a username). */
+  owner: string;
+  status: GoalStatus;
+  go: { by: string; at: string } | null;
+  createdBy: Who;
+  createdAt: string;
+  updatedAt: string;
+  plans: { slug: string; title: string; status: PlanStatus }[];
+  /** Whether the caller can give or revoke its go (the server's owner, as a person). */
+  canGo: boolean;
+}
 /** Why a phase is in the digest: added or changed under a whole-plan yes, or approved by silence. */
 export type Unseen = 'changed' | 'added' | 'silence';
 export type PhaseStatus = 'draft' | 'proposed' | 'approved' | 'done' | 'declined';
@@ -177,12 +224,16 @@ export interface Plan {
   narrative: string;
   status: PlanStatus;
   needsYesFrom: string[];
+  /** The goal this plan is filed under, if any. */
+  goalId: string | null;
   createdBy: Who;
   createdAt: string;
   updatedAt: string;
 }
 
 export interface PlanDetail extends Plan {
+  /** The goal it's filed under: while that has a go, the goal approves its phases. */
+  underGoal: { slug: string; title: string; status: GoalStatus; owner: string } | null;
   phases: PlanPhase[];
   items: PlanItem[];
   /** Usernames whose yes approves a phase: the owner, then needsYesFrom. */
@@ -262,7 +313,9 @@ export interface Viewing {
 export interface OnYou {
   /** The map: each act that still has Kohl work in it. */
   acts: MapAct[];
-  /** Proposed phases waiting on Kohl's yes, all of them. */
+  /** Goals waiting on Kohl's go. */
+  goals: Goal[];
+  /** Proposed phases waiting on Kohl's yes, all of them (plans outside any goal). */
   phases: OnYouPhase[];
   /** Phases approved or changed without Kohl looking (under a whole-plan
    * yes, or by silence), until Kohl marks them seen. */
@@ -400,6 +453,7 @@ interface PlanRow {
   narrative: string;
   status: PlanStatus;
   needs_yes_from: string[] | string;
+  goal_id: string | null;
   created_by: string;
   created_by_name: string;
   created_at: string | Date;
@@ -476,6 +530,7 @@ function toPlan(r: PlanRow): Plan {
     narrative: r.narrative,
     status: r.status,
     needsYesFrom: json<string[]>(r.needs_yes_from),
+    goalId: r.goal_id ?? null,
     createdBy: { id: r.created_by, name: r.created_by_name },
     createdAt: iso(r.created_at),
     updatedAt: iso(r.updated_at),
@@ -533,6 +588,27 @@ export function awaiting(approvers: string[], approvedBy: string[]): string[] {
   const done = new Set(approvedBy.map((n) => n.toLowerCase()));
   return approvers.filter((n) => !done.has(n.toLowerCase()));
 }
+
+interface GoalRow {
+  id: string;
+  slug: string;
+  server_id: string;
+  title: string;
+  done_means: string;
+  summary: string;
+  escalation: string;
+  owner: string;
+  status: GoalStatus;
+  go_by: string | null;
+  go_at: string | Date | null;
+  created_by: string;
+  created_by_name: string;
+  created_at: string | Date;
+  updated_at: string | Date;
+}
+
+const GOAL_SELECT = sql`SELECT g.*, COALESCE(a.preferred_username, '') AS created_by_name
+  FROM plugin_plans_goals g LEFT JOIN actors a ON a.id::text = g.created_by`;
 
 const PLAN_SELECT = sql`SELECT p.*, COALESCE(a.preferred_username, '') AS created_by_name
   FROM plugin_plans_plans p LEFT JOIN actors a ON a.id::text = p.created_by`;
@@ -727,6 +803,41 @@ export default definePlugin({
         );
       `,
     },
+    {
+      id: 6,
+      name: 'goals',
+      up: `
+        CREATE TABLE IF NOT EXISTS plugin_plans_goals (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          slug TEXT NOT NULL UNIQUE,
+          server_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          done_means TEXT NOT NULL DEFAULT '',
+          summary TEXT NOT NULL DEFAULT '',
+          escalation TEXT NOT NULL DEFAULT '',
+          owner TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'proposed',
+          go_by TEXT,
+          go_at TIMESTAMPTZ,
+          created_by TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+        CREATE INDEX IF NOT EXISTS plugin_plans_goals_server_idx ON plugin_plans_goals (server_id);
+        ALTER TABLE plugin_plans_plans
+          ADD COLUMN IF NOT EXISTS goal_id UUID REFERENCES plugin_plans_goals(id) ON DELETE SET NULL;
+        CREATE TABLE IF NOT EXISTS plugin_plans_goal_events (
+          seq BIGSERIAL PRIMARY KEY,
+          goal_id UUID NOT NULL REFERENCES plugin_plans_goals(id) ON DELETE CASCADE,
+          actor_id TEXT NOT NULL,
+          actor_name TEXT NOT NULL,
+          surface TEXT NOT NULL,
+          action TEXT NOT NULL,
+          detail JSONB NOT NULL DEFAULT '{}'::jsonb,
+          at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        );
+      `,
+    },
   ],
 
   serverRoutes: async (fastify) => {
@@ -780,7 +891,79 @@ export default definePlugin({
         const n = await accountName(raw);
         if (!out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
       }
+      // A goal with a go makes its owner an approver of every plan under it.
+      const goal = await goalOfPlan(plan);
+      if (goal?.status === 'approved') {
+        const n = await accountName(goal.owner);
+        if (!out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
+      }
       return out;
+    }
+
+    async function goalOfPlan(plan: Plan): Promise<GoalRow | null> {
+      if (!plan.goalId) return null;
+      const rows = (await db.execute(
+        sql`${GOAL_SELECT} WHERE g.id = ${plan.goalId}`,
+      )) as unknown as GoalRow[];
+      return rows[0] ?? null;
+    }
+
+    /** The server's owner, as a person: the only one who gives a goal its go. */
+    async function isServerOwner(serverId: string, actor: Actor): Promise<boolean> {
+      if (isAgent(actor)) return false;
+      const owner = await ownerName(serverId);
+      return !!owner && owner.toLowerCase() === actor.preferredUsername.toLowerCase();
+    }
+
+    interface Cover {
+      how: 'whole' | 'goal';
+      /** The approvers this yes speaks for. */
+      names: string[];
+      extra: Record<string, unknown>;
+    }
+
+    /** What approves this plan's phases without a click: its goal's go, or
+     * (outside any goal) every approver's yes to the whole plan. */
+    async function coverOf(plan: Plan, approvers?: string[]): Promise<Cover | null> {
+      const need = approvers ?? (await approversOf(plan));
+      if (plan.goalId) {
+        const goal = await goalOfPlan(plan);
+        if (goal?.status !== 'approved') return null;
+        const owner = (await ownerName(plan.serverId))?.toLowerCase();
+        const goalOwner = (await accountName(goal.owner)).toLowerCase();
+        return {
+          how: 'goal',
+          names: need.filter((n) => [owner, goalOwner].includes(n.toLowerCase())),
+          extra: {
+            goal: goal.slug,
+            note: `approved under goal "${goal.title}" by ${goal.owner}`,
+          },
+        };
+      }
+      const w = await wholeOf(plan, need);
+      return w.whole ? { how: 'whole', names: need, extra: {} } : null;
+    }
+
+    /** Under a cover, a draft or proposed phase is approved now (as far as the cover speaks). */
+    async function applyCover(
+      plan: Plan,
+      phaseId: string,
+      actor: Actor,
+      surface: string,
+      unseen: Unseen | null,
+    ): Promise<boolean> {
+      const c = await coverOf(plan);
+      if (!c) return false;
+      return approveWithout(
+        plan,
+        phaseId,
+        c.how,
+        actor,
+        surface,
+        c.how === 'whole' ? unseen : null,
+        c.extra,
+        c.names,
+      );
     }
 
     const isApprover = (approvers: string[], actor: Actor) =>
@@ -824,40 +1007,62 @@ export default definePlugin({
     };
 
     /**
-     * Approve a phase without a click: under the plan's whole yes, or by
-     * silence. Every approver still awaited gets a yes recorded with how it
-     * was given. Only a phase that's draft or proposed, not held and not a
-     * holding pen, moves; returns whether it did.
+     * Approve a phase without a click: under the plan's whole yes, its
+     * goal's go, or by silence. Every approver the yes speaks for (`names`;
+     * all of them unless given) gets a yes recorded with how it was given.
+     * Only a phase that's draft or proposed, not held and not a holding pen,
+     * moves. If approvers the yes doesn't speak for are still awaited, a
+     * draft becomes proposed and waits for them. Returns whether it was approved.
      */
     async function approveWithout(
       plan: Plan,
       phaseId: string,
-      how: 'whole' | 'silence',
+      how: 'whole' | 'silence' | 'goal',
       actor: Actor,
       surface: string,
       unseen: Unseen | null,
       detailExtra: Record<string, unknown> = {},
+      names?: string[],
     ): Promise<boolean> {
       const items = (await db.execute(
         sql`SELECT kind, phase_id FROM plugin_plans_items WHERE phase_id = ${phaseId}`,
       )) as unknown as Pick<ItemRow, 'kind' | 'phase_id'>[];
       if (isPen(items, phaseId)) return false;
-      const moved = (await db.execute(
-        sql`UPDATE plugin_plans_phases SET status = 'approved', decline_reason = '',
-            unseen = ${unseen}, updated_at = NOW()
-            WHERE id = ${phaseId} AND status IN ('draft', 'proposed') AND held_by IS NULL
-            RETURNING id`,
-      )) as unknown as { id: string }[];
-      if (!moved.length) return false;
+      const cur = (await db.execute(
+        sql`SELECT status FROM plugin_plans_phases
+            WHERE id = ${phaseId} AND status IN ('draft', 'proposed') AND held_by IS NULL`,
+      )) as unknown as { status: PhaseStatus }[];
+      if (!cur.length) return false;
       const approvers = await approversOf(plan);
       const said = (await db.execute(
         sql`SELECT actor_name FROM plugin_plans_approvals WHERE phase_id = ${phaseId}`,
       )) as unknown as { actor_name: string }[];
-      const whole = how === 'whole' ? await wholeOf(plan, approvers) : null;
-      for (const name of awaiting(
+      const speaksFor = new Set((names ?? approvers).map((n) => n.toLowerCase()));
+      const covered = awaiting(
         approvers,
         said.map((r) => r.actor_name),
-      )) {
+      ).filter((n) => speaksFor.has(n.toLowerCase()));
+      const left = awaiting(approvers, [...said.map((r) => r.actor_name), ...covered]);
+      if (left.length) {
+        if (cur[0].status === 'draft') {
+          await db.execute(
+            sql`UPDATE plugin_plans_phases SET status = 'proposed', proposed_at = NOW(), updated_at = NOW()
+                WHERE id = ${phaseId} AND status = 'draft'`,
+          );
+          await log(plan, actor, surface, 'phase-proposed', { how, awaiting: left }, { phaseId });
+        }
+        if (!covered.length) return false;
+      } else {
+        const moved = (await db.execute(
+          sql`UPDATE plugin_plans_phases SET status = 'approved', decline_reason = '',
+              unseen = ${unseen}, updated_at = NOW()
+              WHERE id = ${phaseId} AND status IN ('draft', 'proposed') AND held_by IS NULL
+              RETURNING id`,
+        )) as unknown as { id: string }[];
+        if (!moved.length) return false;
+      }
+      const whole = how === 'whole' ? await wholeOf(plan, approvers) : null;
+      for (const name of covered) {
         const at = whole?.yes.find((y) => y.name.toLowerCase() === name.toLowerCase())?.at;
         await db.execute(
           sql`INSERT INTO plugin_plans_approvals (phase_id, actor_id, actor_name, approved_at, how)
@@ -865,6 +1070,17 @@ export default definePlugin({
                       ${at ?? new Date().toISOString()}, ${how})
               ON CONFLICT (phase_id, actor_id) DO NOTHING`,
         );
+      }
+      if (left.length) {
+        await log(
+          plan,
+          actor,
+          surface,
+          'phase-yes',
+          { how, for: covered, awaiting: left, ...detailExtra },
+          { phaseId },
+        );
+        return false;
       }
       await log(
         plan,
@@ -895,7 +1111,7 @@ export default definePlugin({
             JOIN plugin_plans_plans p ON p.id = f.plan_id
             JOIN s ON s.server_id = p.server_id
             WHERE f.status = 'proposed' AND f.held_by IS NULL AND f.proposed_at IS NOT NULL
-              AND p.status NOT IN ('done', 'archived')
+              AND p.status NOT IN ('done', 'archived') AND p.goal_id IS NULL
               AND s.hours > 0
               AND f.proposed_at <= NOW() - make_interval(secs => (s.hours * 3600)::double precision)`,
       )) as unknown as { phase_id: string; hours: string | number }[];
@@ -1005,11 +1221,19 @@ export default definePlugin({
     /** An approved phase's text changed: the approval no longer holds,
      * unless the whole plan is approved, when it stays approved and goes
      * in the approvers' digest as changed under their yes. */
-    async function voidApproval(plan: Plan, phaseId: string | null, actor: Actor, surface: string) {
+    async function voidApproval(
+      plan: Plan,
+      phaseId: string | null,
+      actor: Actor,
+      surface: string,
+      force = false,
+    ) {
       if (!phaseId) return;
-      if ((await wholeOf(plan)).whole) {
+      const cover = force ? null : await coverOf(plan);
+      if (cover) {
+        const flag = cover.how === 'whole' ? 'changed' : null;
         const kept = (await db.execute(
-          sql`UPDATE plugin_plans_phases SET unseen = COALESCE(unseen, 'changed'), updated_at = NOW()
+          sql`UPDATE plugin_plans_phases SET unseen = COALESCE(unseen, ${flag}), updated_at = NOW()
               WHERE id = ${phaseId} AND status = 'approved' AND held_by IS NULL RETURNING id`,
         )) as unknown as { id: string }[];
         if (kept.length) {
@@ -1018,7 +1242,14 @@ export default definePlugin({
             actor,
             surface,
             'changed-under-yes',
-            { why: 'its text changed; the whole plan is approved, so it stays approved' },
+            {
+              under: cover.how,
+              why:
+                cover.how === 'goal'
+                  ? "its text changed; its goal has Kohl's go, so it stays approved"
+                  : 'its text changed; the whole plan is approved, so it stays approved',
+              ...cover.extra,
+            },
             { phaseId },
           );
         }
@@ -1054,11 +1285,15 @@ export default definePlugin({
       )) as unknown as ApprovalRow[];
       const approvers = await approversOf(plan);
       const whole = await wholeOf(plan, approvers);
+      const goal = await goalOfPlan(plan);
       return {
         ...plan,
+        underGoal: goal
+          ? { slug: goal.slug, title: goal.title, status: goal.status, owner: goal.owner }
+          : null,
         approvers,
         canApprove: isApprover(approvers, actor),
-        approvedWhole: whole.whole,
+        approvedWhole: whole.whole && !plan.goalId,
         wholeYes: whole.yes,
         silenceHours: await silenceHours(plan.serverId),
         you: actor.preferredUsername,
@@ -1153,11 +1388,18 @@ export default definePlugin({
         const narrative = text(b.narrative, 'narrative');
         const needs = names(b.needsYesFrom);
         await noSelfGrant({ serverId }, actor, needs);
+        let under: GoalRow | null = null;
+        if (b.goalSlug !== undefined && b.goalSlug !== null) {
+          under = await goalFor(actor, String(b.goalSlug));
+          if (under.server_id !== serverId)
+            throw new PlanError('that goal is in another server', 400);
+          await mayFile(under, actor);
+        }
         const slug = slugify(title);
         await db.execute(
-          sql`INSERT INTO plugin_plans_plans (slug, server_id, title, goal, narrative, needs_yes_from, created_by)
+          sql`INSERT INTO plugin_plans_plans (slug, server_id, title, goal, narrative, needs_yes_from, created_by, goal_id)
               VALUES (${slug}, ${serverId}, ${title}, ${goal}, ${narrative},
-                      ${JSON.stringify(needs)}::jsonb, ${actor.id})`,
+                      ${JSON.stringify(needs)}::jsonb, ${actor.id}, ${under?.id ?? null})`,
         );
         const plan = await planFor(actor, slug);
         await log(plan, actor, surfaceOf(request.headers, actor), 'plan-created', {
@@ -1165,6 +1407,7 @@ export default definePlugin({
           goal,
           narrative,
           needsYesFrom: needs,
+          ...(under ? { goal: under.slug } : {}),
         });
         return reply.status(201).send(await detail(plan, actor));
       } catch (err) {
@@ -1234,14 +1477,37 @@ export default definePlugin({
               next.needsYesFrom = want;
             }
           }
+          let refiled: { from: GoalRow | null; to: GoalRow | null } | null = null;
+          if (b.goalSlug !== undefined) {
+            const from = await goalOfPlan(plan);
+            const to = b.goalSlug === null ? null : await goalFor(actor, String(b.goalSlug));
+            if ((from?.id ?? null) !== (to?.id ?? null)) {
+              if (to && to.server_id !== plan.serverId) {
+                throw new PlanError('that goal is in another server', 400);
+              }
+              if (from) await mayFile(from, actor);
+              if (to) await mayFile(to, actor);
+              refiled = { from, to };
+              changes.goal = { before: from?.slug ?? null, after: to?.slug ?? null };
+              next.goalId = to?.id ?? null;
+            }
+          }
           if (Object.keys(changes).length) {
             await db.execute(
-              sql`UPDATE plugin_plans_plans SET title = ${next.title}, goal = ${next.goal},
+              sql`UPDATE plugin_plans_plans SET goal_id = ${next.goalId}, title = ${next.title}, goal = ${next.goal},
                   narrative = ${next.narrative}, status = ${next.status},
                   needs_yes_from = ${JSON.stringify(next.needsYesFrom)}::jsonb, updated_at = NOW()
                   WHERE id = ${plan.id}`,
             );
             await log(plan, actor, surface, 'plan-edited', { changes });
+            if (refiled) {
+              // What the old goal approved isn't the new one's to keep, and the
+              // other way round: back to proposed, then the new goal reaches it.
+              if (refiled.from?.status === 'approved') {
+                await unGoal(next, actor, surface, `moved out of goal "${refiled.from.title}"`);
+              }
+              if (refiled.to?.status === 'approved') await goalReaches(next, actor, surface);
+            }
             if (changes.needsYesFrom) {
               // A new required approver hasn't seen what's proposed yet.
               const added = next.needsYesFrom.filter((n) => !plan.needsYesFrom.includes(n));
@@ -1249,7 +1515,8 @@ export default definePlugin({
                 const approved = (await db.execute(
                   sql`SELECT id FROM plugin_plans_phases WHERE plan_id = ${plan.id} AND status = 'approved'`,
                 )) as unknown as { id: string }[];
-                for (const f of approved) await voidApproval(next, f.id, actor, surface);
+                // A goal's go doesn't speak for someone newly named: their yes is their own.
+                for (const f of approved) await voidApproval(next, f.id, actor, surface, true);
               }
             }
           }
@@ -1286,16 +1553,7 @@ export default definePlugin({
             { title, goal },
             { phaseId: rows[0].id },
           );
-          if ((await wholeOf(plan)).whole) {
-            await approveWithout(
-              plan,
-              rows[0].id,
-              'whole',
-              actor,
-              surfaceOf(request.headers, actor),
-              'added',
-            );
-          }
+          await applyCover(plan, rows[0].id, actor, surfaceOf(request.headers, actor), 'added');
           return reply.status(201).send(await detail(plan, actor));
         } catch (err) {
           return fail(reply, err);
@@ -1380,9 +1638,7 @@ export default definePlugin({
         await db.execute(sql`DELETE FROM plugin_plans_approvals WHERE phase_id = ${phase.id}`);
         const surface = surfaceOf(request.headers, actor);
         await setPhase(plan, phase, actor, surface, 'proposed', 'phase-proposed');
-        if ((await wholeOf(plan)).whole) {
-          await approveWithout(plan, phase.id, 'whole', actor, surface, 'changed');
-        }
+        await applyCover(plan, phase.id, actor, surface, 'changed');
         return await detail(plan, actor);
       } catch (err) {
         return fail(reply, err);
@@ -1548,6 +1804,305 @@ export default definePlugin({
       },
     );
 
+    // ── goals, above plans ─────────────────────────────────────────────
+
+    async function goalFor(actor: Actor, slug: string): Promise<GoalRow> {
+      const rows = (await db.execute(
+        sql`${GOAL_SELECT} WHERE g.slug = ${slug}`,
+      )) as unknown as GoalRow[];
+      const g = rows[0];
+      if (!g || !(await canAccess(fastify, actor, g.server_id))) {
+        throw new PlanError('goal not found', 404);
+      }
+      return g;
+    }
+
+    async function toGoal(g: GoalRow, actor: Actor): Promise<Goal> {
+      const plans = (await db.execute(
+        sql`SELECT slug, title, status FROM plugin_plans_plans WHERE goal_id = ${g.id} ORDER BY created_at`,
+      )) as unknown as { slug: string; title: string; status: PlanStatus }[];
+      return {
+        id: g.id,
+        slug: g.slug,
+        serverId: g.server_id,
+        title: g.title,
+        doneMeans: g.done_means,
+        summary: g.summary,
+        escalation: g.escalation,
+        owner: g.owner,
+        status: g.status,
+        go: g.go_by && g.go_at ? { by: g.go_by, at: iso(g.go_at) } : null,
+        createdBy: { id: g.created_by, name: g.created_by_name },
+        createdAt: iso(g.created_at),
+        updatedAt: iso(g.updated_at),
+        plans,
+        canGo: await isServerOwner(g.server_id, actor),
+      };
+    }
+
+    async function goalLog(
+      g: GoalRow,
+      actor: Actor,
+      surface: string,
+      action: string,
+      d: Record<string, unknown> = {},
+    ) {
+      await db.execute(
+        sql`INSERT INTO plugin_plans_goal_events (goal_id, actor_id, actor_name, surface, action, detail)
+            VALUES (${g.id}, ${actor.id}, ${actor.preferredUsername}, ${surface}, ${action},
+                    ${JSON.stringify(d)}::jsonb)`,
+      );
+      await db.execute(sql`UPDATE plugin_plans_goals SET updated_at = NOW() WHERE id = ${g.id}`);
+    }
+
+    async function plansUnder(goalId: string): Promise<Plan[]> {
+      const rows = (await db.execute(
+        sql`${PLAN_SELECT} WHERE p.goal_id = ${goalId} ORDER BY p.created_at`,
+      )) as unknown as PlanRow[];
+      return rows.map(toPlan);
+    }
+
+    /** Take back what a goal approved in a plan: approved phases that aren't
+     * done go back to proposed, approvals cleared. Returns how many. */
+    async function unGoal(plan: Plan, actor: Actor, surface: string, why: string): Promise<number> {
+      const back = (await db.execute(
+        sql`UPDATE plugin_plans_phases SET status = 'proposed', proposed_at = NOW(),
+            unseen = NULL, updated_at = NOW()
+            WHERE plan_id = ${plan.id} AND status = 'approved' RETURNING id`,
+      )) as unknown as { id: string }[];
+      for (const f of back) {
+        await db.execute(sql`DELETE FROM plugin_plans_approvals WHERE phase_id = ${f.id}`);
+      }
+      if (back.length)
+        await log(plan, actor, surface, 'goal-approval-void', { why, phases: back.length });
+      return back.length;
+    }
+
+    /** A goal's go reaches its plans: every draft or proposed phase nobody holds. */
+    async function goalReaches(plan: Plan, actor: Actor, surface: string) {
+      const phases = (await db.execute(
+        sql`SELECT id FROM plugin_plans_phases WHERE plan_id = ${plan.id}
+            AND status IN ('draft', 'proposed') AND held_by IS NULL ORDER BY position`,
+      )) as unknown as { id: string }[];
+      for (const f of phases) await applyCover(plan, f.id, actor, surface, null);
+    }
+
+    /** Who may file a plan under (or take it out of) a goal: its owner, or the server's owner. */
+    async function mayFile(g: GoalRow, actor: Actor) {
+      const mine = actor.preferredUsername.toLowerCase();
+      if ((await accountName(g.owner)).toLowerCase() === mine) return;
+      if (await isServerOwner(g.server_id, actor)) return;
+      throw new PlanError(
+        `only ${g.owner} or the server's owner can file plans under this goal`,
+        403,
+      );
+    }
+
+    fastify.get<{ Querystring: { serverId?: string } }>('/goals', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const { serverId } = request.query;
+        const rows = (await db.execute(
+          serverId
+            ? sql`${GOAL_SELECT} WHERE g.server_id = ${serverId} ORDER BY g.created_at`
+            : sql`${GOAL_SELECT} ORDER BY g.created_at`,
+        )) as unknown as GoalRow[];
+        const out: Goal[] = [];
+        for (const g of rows) {
+          if (await canAccess(fastify, actor, g.server_id)) out.push(await toGoal(g, actor));
+        }
+        return out;
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    fastify.post<{ Body: Record<string, unknown> }>('/goals', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const b = request.body ?? {};
+        const serverId = typeof b.serverId === 'string' ? b.serverId : '';
+        if (!serverId || !(await canAccess(fastify, actor, serverId))) {
+          throw new PlanError('server not found', 404);
+        }
+        const title = text(b.title, 'title', true);
+        const ownerRaw = text(b.owner, 'title', true).trim().replace(/^@/, '');
+        if (!/^[\w.-]{1,64}$/.test(ownerRaw)) throw new PlanError('owner must be a username', 400);
+        const owner = await accountName(ownerRaw);
+        const slug = slugify(title);
+        await db.execute(
+          sql`INSERT INTO plugin_plans_goals (slug, server_id, title, done_means, summary, escalation, owner, created_by)
+              VALUES (${slug}, ${serverId}, ${title}, ${text(b.doneMeans, 'goal')}, ${text(b.summary, 'narrative')},
+                      ${text(b.escalation, 'narrative')}, ${owner}, ${actor.id})`,
+        );
+        const g = await goalFor(actor, slug);
+        await goalLog(g, actor, surfaceOf(request.headers, actor), 'goal-created', {
+          title,
+          owner,
+        });
+        return reply.status(201).send(await toGoal(g, actor));
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    fastify.get<{ Params: { slug: string } }>('/goals/:slug', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const g = await goalFor(actor, request.params.slug);
+        const events = (await db.execute(
+          sql`SELECT seq, actor_id, actor_name, surface, action, detail, at
+              FROM plugin_plans_goal_events WHERE goal_id = ${g.id} ORDER BY seq`,
+        )) as unknown as EventRow[];
+        return {
+          ...(await toGoal(g, actor)),
+          events: events.map((e) => ({
+            seq: Number(e.seq),
+            actor: { id: e.actor_id, name: e.actor_name },
+            surface: e.surface,
+            action: e.action,
+            detail: json<Record<string, unknown>>(e.detail),
+            at: iso(e.at),
+          })),
+        };
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // Edit a goal. While it has a go, what it covers (title, done, what
+    // escalates, its owner, its status) is the server owner's to change;
+    // the goal's owner keeps the summary current.
+    fastify.patch<{ Params: { slug: string }; Body: Record<string, unknown> }>(
+      '/goals/:slug',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const g = await goalFor(actor, request.params.slug);
+          const b = request.body ?? {};
+          const kohl = await isServerOwner(g.server_id, actor);
+          const isOwner =
+            (await accountName(g.owner)).toLowerCase() === actor.preferredUsername.toLowerCase();
+          const next = {
+            title: b.title !== undefined ? text(b.title, 'title', true) : g.title,
+            done_means: b.doneMeans !== undefined ? text(b.doneMeans, 'goal') : g.done_means,
+            summary: b.summary !== undefined ? text(b.summary, 'narrative') : g.summary,
+            escalation: b.escalation !== undefined ? text(b.escalation, 'narrative') : g.escalation,
+            owner:
+              b.owner !== undefined
+                ? await accountName(text(b.owner, 'title', true).trim().replace(/^@/, ''))
+                : g.owner,
+            status: g.status,
+          };
+          if (b.status !== undefined) {
+            if (!['done', 'dropped'].includes(b.status as string)) {
+              throw new PlanError(
+                'status can be set to done or dropped (a go is POST .../go)',
+                400,
+              );
+            }
+            next.status = b.status as GoalStatus;
+          }
+          const changes: Record<string, { before: unknown; after: unknown }> = {};
+          for (const k of Object.keys(next) as (keyof typeof next)[]) {
+            if (next[k] !== g[k]) changes[k] = { before: g[k], after: next[k] };
+          }
+          if (!Object.keys(changes).length) return await toGoal(g, actor);
+          const scope = Object.keys(changes).some((k) => k !== 'summary');
+          if (!kohl && !(isOwner || !scope)) {
+            throw new PlanError(`only ${g.owner} or the server's owner can edit this goal`, 403);
+          }
+          if (!kohl && scope && (g.status === 'approved' || changes.status || changes.owner)) {
+            throw new PlanError(
+              "this goal has Kohl's go: what it covers is the server owner's to change (the summary is yours)",
+              403,
+            );
+          }
+          await db.execute(
+            sql`UPDATE plugin_plans_goals SET title = ${next.title}, done_means = ${next.done_means},
+                summary = ${next.summary}, escalation = ${next.escalation}, owner = ${next.owner},
+                status = ${next.status}, updated_at = NOW() WHERE id = ${g.id}`,
+          );
+          await goalLog(g, actor, surfaceOf(request.headers, actor), 'goal-edited', { changes });
+          return await toGoal(await goalFor(actor, g.slug), actor);
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
+    // Kohl's go: the goal's plans are approved, now and as they're filed.
+    fastify.post<{ Params: { slug: string } }>('/goals/:slug/go', async (request, reply) => {
+      try {
+        const actor = me(request);
+        const g = await goalFor(actor, request.params.slug);
+        if (!(await isServerOwner(g.server_id, actor))) {
+          throw new PlanError(
+            "only the server's owner, from their own account, gives a goal its go",
+            403,
+          );
+        }
+        if (g.status !== 'proposed') {
+          throw new PlanError(`only a proposed goal gets a go (this one is ${g.status})`, 409);
+        }
+        const surface = surfaceOf(request.headers, actor);
+        await db.execute(
+          sql`UPDATE plugin_plans_goals SET status = 'approved', go_by = ${actor.preferredUsername},
+              go_at = NOW(), updated_at = NOW() WHERE id = ${g.id}`,
+        );
+        await goalLog(g, actor, surface, 'goal-go', { owner: g.owner });
+        for (const plan of await plansUnder(g.id)) {
+          await log(plan, actor, surface, 'goal-go', {
+            goal: g.slug,
+            title: g.title,
+            owner: g.owner,
+          });
+          await goalReaches(plan, actor, surface);
+        }
+        return await toGoal(await goalFor(actor, g.slug), actor);
+      } catch (err) {
+        return fail(reply, err);
+      }
+    });
+
+    // Kohl takes the go back: every unfinished plan under it goes back to proposed.
+    fastify.post<{ Params: { slug: string }; Body: { reason?: unknown } }>(
+      '/goals/:slug/revoke',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const g = await goalFor(actor, request.params.slug);
+          if (!(await isServerOwner(g.server_id, actor))) {
+            throw new PlanError("only the server's owner can revoke a goal's go", 403);
+          }
+          if (g.status !== 'approved') {
+            throw new PlanError(
+              `only a goal with a go can be revoked (this one is ${g.status})`,
+              409,
+            );
+          }
+          const reason =
+            request.body?.reason === undefined ? null : text(request.body.reason, 'text');
+          const surface = surfaceOf(request.headers, actor);
+          await db.execute(
+            sql`UPDATE plugin_plans_goals SET status = 'proposed', go_by = NULL, go_at = NULL,
+                updated_at = NOW() WHERE id = ${g.id}`,
+          );
+          let phases = 0;
+          for (const plan of await plansUnder(g.id)) {
+            phases += await unGoal(plan, actor, surface, `goal "${g.title}" revoked`);
+          }
+          await goalLog(g, actor, surface, 'goal-revoked', {
+            phases,
+            ...(reason ? { reason } : {}),
+          });
+          return await toGoal(await goalFor(actor, g.slug), actor);
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
     // ── default go: the whole plan's yes, holds, silence ───────────────
 
     // One yes for the plan: once every approver has said it, every phase is
@@ -1561,6 +2116,12 @@ export default definePlugin({
           throw new PlanError(
             `only ${approvers.join(' and ') || "the server's owner"} can approve a plan`,
             403,
+          );
+        }
+        if (plan.goalId) {
+          throw new PlanError(
+            "this plan is filed under a goal: the goal's go approves it, not a plan yes",
+            409,
           );
         }
         const surface = surfaceOf(request.headers, actor);
@@ -1578,7 +2139,7 @@ export default definePlugin({
             sql`SELECT id FROM plugin_plans_phases WHERE plan_id = ${plan.id}
                 AND status IN ('draft', 'proposed') AND held_by IS NULL ORDER BY position`,
           )) as unknown as { id: string }[];
-          for (const f of phases) await approveWithout(plan, f.id, 'whole', actor, surface, null);
+          for (const f of phases) await applyCover(plan, f.id, actor, surface, null);
         }
         return await detail(plan, actor);
       } catch (err) {
@@ -1693,9 +2254,7 @@ export default definePlugin({
             phaseId: phase.id,
           },
         );
-        if (phase.status !== 'draft' && (await wholeOf(plan)).whole) {
-          await approveWithout(plan, phase.id, 'whole', actor, surface, null);
-        }
+        if (phase.status !== 'draft') await applyCover(plan, phase.id, actor, surface, null);
         return await detail(plan, actor);
       } catch (err) {
         return fail(reply, err);
@@ -1788,6 +2347,16 @@ export default definePlugin({
         throw new PlanError(`kind must be one of ${ITEM_KINDS.join(', ')}`, 400);
       }
       return v as ItemKind;
+    }
+
+    /** A decision item that's the server owner's is decided (or reassigned) by them alone:
+     * no goal, plan yes or silence decides it. */
+    async function kohlDecides(plan: Plan, item: ItemRow, actor: Actor) {
+      if (item.kind !== 'decision' || !item.owner) return;
+      const owner = (await ownerName(plan.serverId))?.toLowerCase();
+      if (!owner || (await accountName(item.owner)).toLowerCase() !== owner) return;
+      if (await isServerOwner(plan.serverId, actor)) return;
+      throw new PlanError(`this decision is ${item.owner}'s: only they decide it`, 403);
     }
 
     function ownerOf(v: unknown): string | null {
@@ -1994,6 +2563,7 @@ export default definePlugin({
             await reviseOutreach(plan, item, actor, surface, rest);
             return await detail(plan, actor);
           }
+          if (b.kind !== undefined || b.owner !== undefined) await kohlDecides(plan, item, actor);
           const next = {
             kind: b.kind !== undefined ? kindOf(b.kind) : item.kind,
             title: b.title !== undefined ? text(b.title, 'title', true) : item.title,
@@ -2163,7 +2733,8 @@ export default definePlugin({
           const plan = toPlan(r);
           const d = await detail(plan, actor);
           const owner = (owners.get(r.server_id) ?? '').toLowerCase();
-          for (const f of d.phases) {
+          // A plan under a goal isn't on Kohl's list: the goal is (Kohl, 2026-12-14).
+          for (const f of plan.goalId ? [] : d.phases) {
             if (f.awaiting.some((n) => n.toLowerCase() === owner)) {
               phases.push({ phase: f, planSlug: plan.slug, planTitle: plan.title });
             }
@@ -2275,7 +2846,17 @@ export default definePlugin({
             ),
           };
         });
+        const goals: Goal[] = [];
+        const goalRows = (await db.execute(
+          sql`${GOAL_SELECT} WHERE g.status = 'proposed' ORDER BY g.created_at`,
+        )) as unknown as GoalRow[];
+        for (const g of goalRows) {
+          if (!(await canAccess(fastify, actor, g.server_id))) continue;
+          const t = await toGoal(g, actor);
+          if (t.canGo) goals.push(t);
+        }
         const out: OnYou = {
+          goals,
           acts: mapActs,
           phases,
           unseen,
@@ -2811,6 +3392,7 @@ export default definePlugin({
             throw new PlanError('status must be open, in_progress, done or declined', 400);
           }
           const resolution = text(request.body?.resolution, 'text', status === 'done');
+          await kohlDecides(plan, item, actor);
           if (status === 'in_progress' && item.kind === 'build') {
             await sweepSilence();
             const rows = (await db.execute(
