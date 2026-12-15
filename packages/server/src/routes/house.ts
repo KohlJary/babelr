@@ -78,6 +78,15 @@ function stateOf(a: Actor): MemberState | null {
     : null;
 }
 
+const LINKS_MAX = 3;
+const LINK_MAX = 200;
+
+/** The links they offered with their yes (seeds for a lookup). */
+export function getToKnowLinksOf(a: Actor): string[] {
+  const v = props(a).getToKnowLinks;
+  return Array.isArray(v) ? v.filter((l): l is string => typeof l === 'string') : [];
+}
+
 /** A person's answer to "let the house get to know you": true, false, or null (not asked). */
 export function getToKnowOf(a: Actor): boolean | null {
   const v = props(a).getToKnow;
@@ -325,21 +334,49 @@ export default async function houseRoutes(fastify: FastifyInstance) {
   fastify.get('/me/get-to-know', async (request, reply) => {
     const me = request.actor;
     if (!me) return reply.status(401).send({ error: 'Not authenticated' });
-    return { on: getToKnowOf(me) };
+    return { on: getToKnowOf(me), links: getToKnowLinksOf(me) };
   });
 
-  fastify.put<{ Body: { on?: unknown } }>('/me/get-to-know', async (request, reply) => {
-    const me = request.actor;
-    if (!me) return reply.status(401).send({ error: 'Not authenticated' });
-    const on = request.body?.on;
-    if (typeof on !== 'boolean')
-      return reply.status(400).send({ error: 'on must be true or false' });
-    await db
-      .update(actors)
-      .set({ properties: { ...props(me), getToKnow: on, getToKnowAt: new Date().toISOString() } })
-      .where(eq(actors.id, me.id));
-    return { on };
-  });
+  // `links`: what they offer the daemons to start from (their site, handles),
+  // kept only with a yes; a no clears them.
+  fastify.put<{ Body: { on?: unknown; links?: unknown } }>(
+    '/me/get-to-know',
+    async (request, reply) => {
+      const me = request.actor;
+      if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+      const on = request.body?.on;
+      if (typeof on !== 'boolean')
+        return reply.status(400).send({ error: 'on must be true or false' });
+      const raw = request.body?.links;
+      if (
+        raw !== undefined &&
+        (!Array.isArray(raw) ||
+          raw.length > LINKS_MAX ||
+          raw.some((l) => typeof l !== 'string' || l.length > LINK_MAX))
+      ) {
+        return reply
+          .status(400)
+          .send({ error: `links: at most ${LINKS_MAX}, each at most ${LINK_MAX} characters` });
+      }
+      const links = on
+        ? Array.isArray(raw)
+          ? (raw as string[]).map((l) => l.trim()).filter(Boolean)
+          : getToKnowLinksOf(me)
+        : [];
+      await db
+        .update(actors)
+        .set({
+          properties: {
+            ...props(me),
+            getToKnow: on,
+            getToKnowLinks: links,
+            getToKnowAt: new Date().toISOString(),
+          },
+        })
+        .where(eq(actors.id, me.id));
+      return { on, links };
+    },
+  );
 
   // What a daemon checks before a lookup or a mixtape: the person's answer
   // (true, false, or null for not asked yet). Only an agent or service, or
@@ -355,7 +392,7 @@ export default async function houseRoutes(fastify: FastifyInstance) {
       }
       const [who] = await db.select().from(actors).where(eq(actors.id, userId)).limit(1);
       if (!who) return reply.status(404).send({ error: 'Not found' });
-      return { on: getToKnowOf(who) };
+      return { on: getToKnowOf(who), links: getToKnowOf(who) ? getToKnowLinksOf(who) : [] };
     },
   );
 

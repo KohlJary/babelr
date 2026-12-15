@@ -10597,3 +10597,16 @@ textarea.modal-input {
   color: #94a3b8;
   line-height: 1.35;
 }
+
+/* An invite as a QR code (InviteQR). */
+.invite-qr {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-left: 0.4rem;
+}
+.invite-qr img {
+  background: #fff;
+  border-radius: 8px;
+}

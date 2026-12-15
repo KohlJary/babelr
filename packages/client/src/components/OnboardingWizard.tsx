@@ -83,6 +83,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
   // "Let the house get to know you": unticked by default, and unticked means
   // not answered (off), never a silent yes. Changeable in Settings.
   const [getToKnow, setGetToKnow] = useState(false);
+  const [getToKnowLinks, setGetToKnowLinks] = useState('');
 
   useEffect(() => {
     if (step === 'server') {
@@ -129,7 +130,14 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     try {
       const updated = await api.updateProfile({ displayName: displayName.trim() });
       setCurrentActor(updated);
-      if (getToKnow) await api.setGetToKnow(true).catch(() => {});
+      if (getToKnow) {
+        const links = getToKnowLinks
+          .split(/[\s,]+/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+          .slice(0, 3);
+        await api.setGetToKnow(true, links).catch(() => {});
+      }
       advance('profile');
     } catch (err) {
       setError((err as Error).message);
@@ -240,6 +248,18 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
                   <b>{t('getToKnow.title')}</b>
                   <small>{t('getToKnow.hint')}</small>
                 </span>
+              </label>
+            )}
+            {facts?.daemonHouse && getToKnow && (
+              <label className="onboarding-field">
+                <span>{t('getToKnow.links')}</span>
+                <input
+                  type="text"
+                  value={getToKnowLinks}
+                  onChange={(e) => setGetToKnowLinks(e.target.value)}
+                  placeholder={t('getToKnow.linksPlaceholder')}
+                  maxLength={620}
+                />
               </label>
             )}
             {error && <div className="onboarding-error">{error}</div>}

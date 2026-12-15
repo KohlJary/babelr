@@ -96,7 +96,7 @@ describe('The House: who lives here', () => {
     const read = (headers: Record<string, string>) =>
       app.inject({ method: 'GET', url: `/users/${danaId}/get-to-know`, headers });
 
-    expect((await read(bearer(robo.token))).json()).toEqual({ on: null });
+    expect((await read(bearer(robo.token))).json()).toEqual({ on: null, links: [] });
     const set = await app.inject({
       method: 'PUT',
       url: '/me/get-to-know',
@@ -104,8 +104,24 @@ describe('The House: who lives here', () => {
       payload: { on: true },
     });
     expect(set.statusCode).toBe(200);
-    expect((await read(bearer(robo.token))).json()).toEqual({ on: true });
-    expect((await read({ cookie: dana.cookie })).json()).toEqual({ on: true });
+    expect((await read(bearer(robo.token))).json()).toEqual({ on: true, links: [] });
+    await app.inject({
+      method: 'PUT',
+      url: '/me/get-to-know',
+      headers: { cookie: dana.cookie },
+      payload: { on: true, links: [' dana.example ', '@dana@mastodon.example'] },
+    });
+    expect((await read({ cookie: dana.cookie })).json()).toEqual({
+      on: true,
+      links: ['dana.example', '@dana@mastodon.example'],
+    });
+    const tooMany = await app.inject({
+      method: 'PUT',
+      url: '/me/get-to-know',
+      headers: { cookie: dana.cookie },
+      payload: { on: true, links: ['a', 'b', 'c', 'd'] },
+    });
+    expect(tooMany.statusCode).toBe(400);
     // Another person can't read it.
     expect((await read({ cookie: kohl.cookie })).statusCode).toBe(404);
     await app.inject({
@@ -114,7 +130,8 @@ describe('The House: who lives here', () => {
       headers: { cookie: dana.cookie },
       payload: { on: false },
     });
-    expect((await read(bearer(robo.token))).json()).toEqual({ on: false });
+    // A no clears what they offered.
+    expect((await read(bearer(robo.token))).json()).toEqual({ on: false, links: [] });
     const bad = await app.inject({
       method: 'PUT',
       url: '/me/get-to-know',

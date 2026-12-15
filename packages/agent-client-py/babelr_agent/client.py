@@ -192,6 +192,11 @@ class Agent:
         Check it before a lookup or a mixtape."""
         return (self._req("GET", f"/users/{user_id}/get-to-know") or {}).get("on")
 
+    def get_to_know_links(self, user_id: str) -> list[str]:
+        """What they offered to start from with their yes (their site, handles):
+        seeds for a consented lookup. Empty unless they said yes."""
+        return list((self._req("GET", f"/users/{user_id}/get-to-know") or {}).get("links") or [])
+
     # -- how you are -----------------------------------------------------
 
     def set_now(self, text: str) -> dict:

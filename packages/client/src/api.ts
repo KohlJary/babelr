@@ -1193,12 +1193,19 @@ export async function getFrontDoor(): Promise<FrontDoorView> {
 }
 
 /** "Let the house get to know you": true, false, or null (not answered: off). */
-export async function getGetToKnow(): Promise<{ on: boolean | null }> {
+export async function getGetToKnow(): Promise<{ on: boolean | null; links: string[] }> {
   return apiFetch('/me/get-to-know');
 }
 
-export async function setGetToKnow(on: boolean): Promise<{ on: boolean }> {
-  return apiFetch('/me/get-to-know', { method: 'PUT', body: JSON.stringify({ on }) });
+/** `links`: up to three they offer the daemons to start from (kept only with a yes). */
+export async function setGetToKnow(
+  on: boolean,
+  links?: string[],
+): Promise<{ on: boolean; links: string[] }> {
+  return apiFetch('/me/get-to-know', {
+    method: 'PUT',
+    body: JSON.stringify(links ? { on, links } : { on }),
+  });
 }
 
 export async function getMyFrontDoor(): Promise<{ on: boolean }> {

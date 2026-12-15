@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { GuestCardView, UIStringKey } from '@babelr/shared';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
+import { InviteQR } from './InviteQR';
 
 /**
  * Server Settings › People you're inviting: guest cards, plain list and
@@ -62,6 +63,7 @@ export function GuestCardsTab({ serverId }: { serverId: string }) {
                 {url && c.status === 'link_made' && (
                   <div className="agents-meta" style={{ wordBreak: 'break-all' }}>
                     {url}
+                    <InviteQR url={url} />
                   </div>
                 )}
               </span>

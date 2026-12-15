@@ -9,6 +9,7 @@ import { TabbedView } from './TabbedView';
 import { LittleGuysTab } from './LittleGuysTab';
 import { GuestCardsTab } from './GuestCardsTab';
 import { ServerToolsTab } from '../plugins/ToolsSettings';
+import { InviteQR } from './InviteQR';
 
 interface ServerSettingsPanelProps {
   server: ServerView;
@@ -353,6 +354,7 @@ function InvitesTab({ serverId }: { serverId: string }) {
                 <button className="discover-join-btn" onClick={() => copyLink(inv.url)}>
                   {t('common.copy')}
                 </button>
+                <InviteQR url={inv.url} />
               </div>
             ))}
           </div>
