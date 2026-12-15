@@ -22,6 +22,9 @@ export interface CalRow {
   source?: string;
   daemon: string;
   label: string;
+  trigger?: string | null;
+  model?: string | null;
+  plan_item?: { plan?: string | null; plan_title?: string | null; item?: string | null } | null;
 }
 export interface CalUp {
   name: string;
@@ -120,6 +123,7 @@ export const CAL_STYLE = `
   color:#111;background:color-mix(in srgb,var(--hue) 85%,transparent);border:1px solid var(--hue);box-shadow:0 2px 8px -4px var(--hue)}
 .dbk-blk:hover,.dbk-chip:hover{filter:brightness(1.12);z-index:3}
 .dbk-blk[aria-pressed=true],.dbk-chip[aria-pressed=true]{outline:2px solid var(--text-primary,#fff);z-index:4}
+.dbk-blk[data-dim=true],.dbk-chip[data-dim=true]{opacity:.25}
 .dbk-chip{position:absolute;height:26px;border-radius:999px;padding:0 .55rem;font-size:.78rem;text-align:left;white-space:nowrap;cursor:pointer;font-family:inherit;z-index:2;
   color:var(--text-primary,#fff);background:var(--dbk-card);border:1px solid var(--hue);overflow:hidden;text-overflow:ellipsis}
 .dbk-blk .bt{font-size:.68rem;opacity:.75}
@@ -152,6 +156,8 @@ export function WeekView(props: {
   comingUp: CalUp[];
   selected: CalRow[] | null;
   onSelect: (rows: CalRow[]) => void;
+  /** With a plan selected: which rows served it (the rest dim). */
+  lit?: (row: CalRow) => boolean;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -209,6 +215,7 @@ export function WeekView(props: {
                 } as unknown as CSSProperties;
                 const pressed = !!props.selected && props.selected[0] === p.rows[0];
                 const r = p.rows[0];
+                const dim = props.lit ? !p.rows.some(props.lit) : undefined;
                 return p.type === 'block' ? (
                   <button
                     key={i}
@@ -216,6 +223,7 @@ export function WeekView(props: {
                     className="dbk-blk"
                     style={style}
                     aria-pressed={pressed}
+                    data-dim={dim}
                     title={`${r.label} · ${r.at.slice(11, 16)} · ${r.title}`}
                     onClick={() => props.onSelect(p.rows)}
                   >
@@ -229,6 +237,7 @@ export function WeekView(props: {
                     className="dbk-chip"
                     style={style}
                     aria-pressed={pressed}
+                    data-dim={dim}
                     title={`${r.label} · ${p.rows.length} at ${r.at.slice(11, 13)}:00`}
                     onClick={() => props.onSelect(p.rows)}
                   >

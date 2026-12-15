@@ -11,6 +11,8 @@ import {
   type CalUp,
 } from './calendar.js';
 import { shelve, unmark, type ShelfEntry, type ShelfItem } from './shelf.js';
+import { Horizons, HZ_STYLE } from './horizons.js';
+import { planKey } from './horizons-data.js';
 
 /**
  * The Daybook: every daemon, day by day. It opens on what the house has been up
@@ -27,6 +29,10 @@ interface Entry {
   title: string;
   detail?: string;
   source?: string;
+  /** Sessions: what started it (plan, schedule, event), its model, the plan item it served. */
+  trigger?: string | null;
+  model?: string | null;
+  plan_item?: { plan?: string | null; plan_title?: string | null; item?: string | null } | null;
 }
 interface ComingUp {
   name: string;
@@ -218,6 +224,7 @@ export function DaybookView(props: {
   const today = isoDay(new Date());
   const [anchor, setAnchor] = useState<string>(today);
   const [sel, setSel] = useState<CalRow[] | null>(null);
+  const [selPlan, setSelPlan] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -321,7 +328,18 @@ export function DaybookView(props: {
     at: r.at,
     title: r.title,
     detail: r.detail,
-    meta: `${kinds[r.kind] ?? r.kind}${r.source ? ` · ${r.source}` : ''}`,
+    meta: [
+      `${kinds[r.kind] ?? r.kind}${r.source ? ` · ${r.source}` : ''}`,
+      r.trigger
+        ? `started by ${r.trigger === 'plan' ? 'a plan' : r.trigger === 'event' ? 'something that happened' : 'the schedule'}`
+        : '',
+      r.model ? `on ${r.model}` : '',
+      r.plan_item?.item
+        ? `for “${r.plan_item.item}” (${r.plan_item.plan_title ?? r.plan_item.plan ?? 'a plan'})`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' · '),
   });
   const show = (item: ShelfItem) => props.openPreview?.(shelve(item));
   const showRows = (rs: Row[], kind?: string) =>
@@ -386,7 +404,7 @@ export function DaybookView(props: {
         } as CSSProperties
       }
     >
-      <style>{STYLE + CAL_STYLE}</style>
+      <style>{STYLE + CAL_STYLE + HZ_STYLE}</style>
       <header className="dbk-hero">
         <div className="dbk-kicker">📅 The Daybook</div>
         <h1 className="dbk-title">
@@ -602,6 +620,19 @@ export function DaybookView(props: {
               </div>
             </div>
 
+            <Horizons
+              rows={rows}
+              today={today}
+              hue={hue}
+              manyDaemons={shownBooks.length > 1}
+              selected={selPlan}
+              onSelect={setSelPlan}
+              onShowSession={(r) => (sidebar ? showRows([r]) : jump(r))}
+              onShowPlan={(rs, title) => {
+                if (sidebar && rs.length) showRows(rs, `Plan: ${title}`);
+              }}
+            />
+
             {(() => {
               const up = shownBooks.flatMap((b) => (b.coming_up ?? []).map((c) => ({ ...c, b })));
               const quiet = shownBooks.filter((b) => !b.error && !(b.coming_up ?? []).length);
@@ -769,6 +800,7 @@ export function DaybookView(props: {
                     if (sidebar) showRows(rs as Row[]);
                     setSel(sel && sel[0] === rs[0] ? null : rs);
                   }}
+                  lit={selPlan ? (r) => planKey(r) === selPlan : undefined}
                 />
               )}
               {view === 'month' && (

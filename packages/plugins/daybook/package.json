@@ -9,7 +9,8 @@
   "exports": {
     ".": "./manifest.ts",
     "./client-entry": "./client-entry.ts",
-    "./client": "./client.tsx"
+    "./client": "./client.tsx",
+    "./horizons-data": "./horizons-data.ts"
   },
   "dependencies": {
     "@babelr/plugin-sdk": "*",
