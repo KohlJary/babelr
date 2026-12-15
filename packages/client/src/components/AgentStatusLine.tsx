@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { AgentReplyStatusView } from '@babelr/shared';
 import { useT } from '../i18n/I18nProvider';
+import { KindBadge } from './KindBadge';
 
 /**
  * A reply that's been "working" this long without a word has most
@@ -14,10 +15,17 @@ interface Props {
   statuses: AgentReplyStatusView[];
   /** Present when the viewer wrote the message, so may ask for a retry. */
   onRetry?: (agentId: string) => Promise<void>;
+  /** What the reply answers, shown when it isn't the last message (so the
+   *  placeholder at the bottom says which message it's for). */
+  replyingTo?: string;
 }
 
-/** Under a message: which agents are answering it, and how it's going. */
-export function AgentStatusLine({ statuses, onRetry }: Props) {
+/**
+ * Where an agent's reply will appear (the end of the list), in its name:
+ * "Cass is replying", "Cass couldn't answer", Retry. It used to sit under the
+ * asker's message, which read as the asker's own status.
+ */
+export function AgentStatusLine({ statuses, onRetry, replyingTo }: Props) {
   const t = useT();
   const [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState<string | null>(null);
@@ -51,33 +59,43 @@ export function AgentStatusLine({ statuses, onRetry }: Props) {
               : t('messages.agentWorking', { name });
         const canRetry = onRetry && (failed || stalled);
         return (
-          <div
-            key={s.agent.id}
-            className={`agent-status-row ${failed || stalled ? 'agent-status-problem' : 'agent-status-pending'}`}
-          >
-            {!failed && !stalled && <span className="agent-status-dot" aria-hidden="true" />}
-            <span className="agent-status-label">{label}</span>
-            {failed && s.detail && <span className="agent-status-detail">({s.detail})</span>}
-            {canRetry && (
-              <button
-                type="button"
-                className="agent-status-retry"
-                disabled={busy === s.agent.id}
-                onClick={async () => {
-                  setBusy(s.agent.id);
-                  setError(null);
-                  try {
-                    await onRetry(s.agent.id);
-                  } catch (err) {
-                    setError(t('messages.agentRetryFailed', { error: (err as Error).message }));
-                  } finally {
-                    setBusy(null);
-                  }
-                }}
-              >
-                {t('messages.agentRetry')}
-              </button>
-            )}
+          <div key={s.agent.id} className="message reply-placeholder">
+            <div className="message-header">
+              <span className="message-author">{name}</span>
+              <KindBadge kind={s.agent.kind} memberKind={s.agent.memberKind} />
+              {replyingTo && (
+                <span className="reply-placeholder-re">
+                  {t('messages.replyingTo', { text: replyingTo })}
+                </span>
+              )}
+            </div>
+            <div
+              className={`agent-status-row ${failed || stalled ? 'agent-status-problem' : 'agent-status-pending'}`}
+            >
+              {!failed && !stalled && <span className="agent-status-dot" aria-hidden="true" />}
+              <span className="agent-status-label">{label}</span>
+              {failed && s.detail && <span className="agent-status-detail">({s.detail})</span>}
+              {canRetry && (
+                <button
+                  type="button"
+                  className="agent-status-retry"
+                  disabled={busy === s.agent.id}
+                  onClick={async () => {
+                    setBusy(s.agent.id);
+                    setError(null);
+                    try {
+                      await onRetry(s.agent.id);
+                    } catch (err) {
+                      setError(t('messages.agentRetryFailed', { error: (err as Error).message }));
+                    } finally {
+                      setBusy(null);
+                    }
+                  }}
+                >
+                  {t('messages.agentRetry')}
+                </button>
+              )}
+            </div>
           </div>
         );
       })}

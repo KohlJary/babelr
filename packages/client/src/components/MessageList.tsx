@@ -9,6 +9,7 @@ import type {
 import { useT } from '../i18n/I18nProvider';
 import type { CachedTranslation } from '../translation';
 import { MessageItem } from './MessageItem';
+import { AgentStatusLine } from './AgentStatusLine';
 
 interface MessageListProps {
   messages: MessageWithAuthor[];
@@ -112,16 +113,6 @@ export function MessageList({
             onToggleReaction={
               onToggleReaction ? (emoji) => onToggleReaction(item.message.id, emoji) : undefined
             }
-            agentStatuses={agentStatuses?.get(item.message.id)}
-            onRetryAgentReply={
-              // The author may ask for a retry, and so may the sponsor of an
-              // agent's message (the server agrees).
-              onRetryAgentReply &&
-              (actor?.id === item.message.authorId ||
-                (item.message.properties?.sponsor as { id?: string } | undefined)?.id === actor?.id)
-                ? (agentId) => onRetryAgentReply(item.message.id, agentId)
-                : undefined
-            }
             onReply={onOpenThread ? () => onOpenThread(item.message.id) : undefined}
             replyCount={item.message.replyCount}
             onEdit={
@@ -138,6 +129,31 @@ export function MessageList({
             onPin={onPinMessage ? () => onPinMessage(item.message.id) : undefined}
             onUnpin={onUnpinMessage ? () => onUnpinMessage(item.message.id) : undefined}
             highlighted={highlightMessageId === item.message.id}
+          />
+        );
+      })}
+      {messages.map((item, i) => {
+        // Replies under way go where the reply will land: after everything.
+        const statuses = agentStatuses?.get(item.message.id);
+        if (!statuses?.some((s) => s.state !== 'done')) return null;
+        const isLast = i === messages.length - 1;
+        const text = item.message.properties?.encrypted ? '' : item.message.content;
+        return (
+          <AgentStatusLine
+            key={`reply-${item.message.id}`}
+            statuses={statuses}
+            replyingTo={
+              isLast || !text ? undefined : text.length > 60 ? `${text.slice(0, 60)}…` : text
+            }
+            onRetry={
+              // The author may ask for a retry, and so may the sponsor of an
+              // agent's message (the server agrees).
+              onRetryAgentReply &&
+              (actor?.id === item.message.authorId ||
+                (item.message.properties?.sponsor as { id?: string } | undefined)?.id === actor?.id)
+                ? (agentId) => onRetryAgentReply(item.message.id, agentId)
+                : undefined
+            }
           />
         );
       })}

@@ -372,6 +372,7 @@ export const UI_STRINGS = {
   'messages.agentFailed': '{name} couldn’t answer',
   'messages.agentStalled': '{name} stopped replying',
   'messages.agentRetrying': 'Asked {name} to try again…',
+  'messages.replyingTo': 're: “{text}”',
   'messages.agentRetry': 'Retry',
   'messages.agentRetryFailed': 'Retry didn’t go through: {error}',
   'messages.dropFiles': 'Drop files here...',

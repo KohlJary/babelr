@@ -2088,6 +2088,15 @@ body {
   margin-top: 0.3rem;
   font-size: 0.8rem;
 }
+/* An agent's reply under way, in its own name, where the reply will land. */
+.reply-placeholder .message-author {
+  opacity: 0.75;
+}
+.reply-placeholder-re {
+  margin-left: 0.35rem;
+  color: #94a3b8;
+  font-size: 0.75rem;
+}
 .agent-status-row {
   display: flex;
   flex-wrap: wrap;
