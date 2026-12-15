@@ -10,6 +10,7 @@ import { useT } from '../i18n/I18nProvider';
 import type { CachedTranslation } from '../translation';
 import { MessageItem } from './MessageItem';
 import { AgentStatusLine } from './AgentStatusLine';
+import { foldActivity, folds } from './activityFold';
 
 interface MessageListProps {
   messages: MessageWithAuthor[];
@@ -86,6 +87,43 @@ export function MessageList({
 
   const t = useT();
 
+  const [openFolds, setOpenFolds] = useState<Set<string>>(() => new Set());
+
+  const renderItem = (item: MessageWithAuthor, i: number) => {
+    const prevItem = i > 0 ? messages[i - 1] : null;
+    // A row continues the one above only on the same side of a fold: speech after a
+    // folded run, or the first of a run, gets its own header.
+    const compact = prevItem?.author.id === item.author.id && folds(prevItem) === folds(item);
+    return (
+      <MessageItem
+        key={item.message.id}
+        data={item}
+        compact={compact}
+        translation={translations.get(item.message.id)}
+        isTranslating={isTranslating(item.message.id)}
+        actor={actor}
+        messageReactions={messageReactions?.get(item.message.id)}
+        onToggleReaction={
+          onToggleReaction ? (emoji) => onToggleReaction(item.message.id, emoji) : undefined
+        }
+        onReply={onOpenThread ? () => onOpenThread(item.message.id) : undefined}
+        replyCount={item.message.replyCount}
+        onEdit={onEditMessage ? (content) => onEditMessage(item.message.id, content) : undefined}
+        onDelete={onDeleteMessage ? () => onDeleteMessage(item.message.id) : undefined}
+        canDelete={
+          actor?.id === item.message.authorId ||
+          ['owner', 'admin', 'moderator'].includes(callerRole ?? '')
+        }
+        onConvertToWikiPage={onConvertToWikiPage ? () => onConvertToWikiPage(item) : undefined}
+        onPreviewEmbed={onPreviewEmbed}
+        isPinned={pinnedMessageIds?.has(item.message.id)}
+        onPin={onPinMessage ? () => onPinMessage(item.message.id) : undefined}
+        onUnpin={onUnpinMessage ? () => onUnpinMessage(item.message.id) : undefined}
+        highlighted={highlightMessageId === item.message.id}
+      />
+    );
+  };
+
   if (loading) {
     return <div className="message-list loading">{t('messages.loadingMessages')}</div>;
   }
@@ -98,38 +136,35 @@ export function MessageList({
         </button>
       )}
       {messages.length === 0 && <div className="no-messages">{t('messages.empty')}</div>}
-      {messages.map((item, i) => {
-        const prevItem = i > 0 ? messages[i - 1] : null;
-        const compact = prevItem?.author.id === item.author.id;
+      {foldActivity(messages).map((seg) => {
+        if (seg.kind === 'message') return renderItem(seg.item, seg.index);
+        const open = openFolds.has(seg.key);
+        const who = seg.items[0].author.displayName ?? seg.items[0].author.preferredUsername;
         return (
-          <MessageItem
-            key={item.message.id}
-            data={item}
-            compact={compact}
-            translation={translations.get(item.message.id)}
-            isTranslating={isTranslating(item.message.id)}
-            actor={actor}
-            messageReactions={messageReactions?.get(item.message.id)}
-            onToggleReaction={
-              onToggleReaction ? (emoji) => onToggleReaction(item.message.id, emoji) : undefined
-            }
-            onReply={onOpenThread ? () => onOpenThread(item.message.id) : undefined}
-            replyCount={item.message.replyCount}
-            onEdit={
-              onEditMessage ? (content) => onEditMessage(item.message.id, content) : undefined
-            }
-            onDelete={onDeleteMessage ? () => onDeleteMessage(item.message.id) : undefined}
-            canDelete={
-              actor?.id === item.message.authorId ||
-              ['owner', 'admin', 'moderator'].includes(callerRole ?? '')
-            }
-            onConvertToWikiPage={onConvertToWikiPage ? () => onConvertToWikiPage(item) : undefined}
-            onPreviewEmbed={onPreviewEmbed}
-            isPinned={pinnedMessageIds?.has(item.message.id)}
-            onPin={onPinMessage ? () => onPinMessage(item.message.id) : undefined}
-            onUnpin={onUnpinMessage ? () => onUnpinMessage(item.message.id) : undefined}
-            highlighted={highlightMessageId === item.message.id}
-          />
+          <div key={seg.key} className={`activity-fold${open ? ' activity-fold-open' : ''}`}>
+            <button
+              type="button"
+              className="activity-fold-line"
+              aria-expanded={open}
+              onClick={() =>
+                setOpenFolds((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(seg.key)) next.delete(seg.key);
+                  else next.add(seg.key);
+                  return next;
+                })
+              }
+            >
+              <span className="activity-fold-chevron" aria-hidden="true">
+                {open ? '▾' : '▸'}
+              </span>
+              {t(seg.items.length === 1 ? 'activity.didOne' : 'activity.didMany', {
+                name: who,
+                count: String(seg.items.length),
+              })}
+            </button>
+            {open && seg.items.map((item, k) => renderItem(item, seg.firstIndex + k))}
+          </div>
         );
       })}
       {messages.map((item, i) => {

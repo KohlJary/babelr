@@ -2088,6 +2088,30 @@ body {
   margin-top: 0.3rem;
   font-size: 0.8rem;
 }
+/* Speech vs activity: an agent's run of activity as one line that opens. */
+.activity-fold-line {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.15rem 0 0.15rem 3.25rem;
+  padding: 0.1rem 0.4rem;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.activity-fold-line:hover,
+.activity-fold-line:focus-visible {
+  background: rgba(148, 163, 184, 0.12);
+  color: #cbd5e1;
+}
+.activity-fold-open {
+  border-left: 2px solid rgba(148, 163, 184, 0.25);
+}
+
 /* An agent's reply under way, in its own name, where the reply will land. */
 .reply-placeholder .message-author {
   opacity: 0.75;

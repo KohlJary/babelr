@@ -191,3 +191,17 @@ def test_dm_requests_use_the_server_routes():
     a.decline_request("d2")
     assert calls == [("GET", "/dms/requests"), ("POST", "/dms/d1/request/accept"),
                      ("POST", "/dms/d2/request/decline")]
+
+
+def test_activity_is_marked_on_posts_and_dms():
+    from babelr_agent.client import Agent
+
+    a = Agent.__new__(Agent)
+    sent = []
+    a._req = lambda method, path, body=None: sent.append(body) or {}
+    a.post("c1", "synced 3 notes", activity="sync:1")
+    a.post("c1", "hello")
+    a.post("c1", "status", activity=True)
+    assert sent[0]["properties"] == {"activity": {"run": "sync:1"}}
+    assert "properties" not in sent[1]
+    assert sent[2]["properties"] == {"activity": {}}

@@ -372,6 +372,9 @@ export const UI_STRINGS = {
   'messages.agentFailed': '{name} couldn’t answer',
   'messages.agentStalled': '{name} stopped replying',
   'messages.agentRetrying': 'Asked {name} to try again…',
+  // Activity folds (MessageList, activityFold.ts)
+  'activity.didOne': '{name} did 1 thing',
+  'activity.didMany': '{name} did {count} things',
   'messages.replyingTo': 're: “{text}”',
   'messages.agentRetry': 'Retry',
   'messages.agentRetryFailed': 'Retry didn’t go through: {error}',

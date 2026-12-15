@@ -54,6 +54,8 @@ function cleanAttachment(raw: unknown): Attachment | null {
  * Tower's uploads.
  * Everything else, including any provenance-looking key, is dropped.
  */
+const ACTIVITY_RUN_RE = /^[\w:.-]{1,64}$/;
+
 export function sanitizeClientProperties(raw: unknown): Record<string, unknown> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
   const p = raw as Record<string, unknown>;
@@ -68,6 +70,16 @@ export function sanitizeClientProperties(raw: unknown): Record<string, unknown> 
   // answer to anything. A claim, like `encrypted`: clients decide what to
   // do with it (the house car app notifies for it unasked).
   if (p.reachOut === true) out.reachOut = true;
+
+  // The sender saying this is activity, not speech: a sync, a status, a
+  // tool's output. Clients fold an agent's run of them into one line you can
+  // open. Each member decides which of its own output is which. `run` groups
+  // one run's messages; without it, consecutive ones fold together.
+  if (p.activity === true) out.activity = {};
+  else if (p.activity && typeof p.activity === 'object' && !Array.isArray(p.activity)) {
+    const run = (p.activity as Record<string, unknown>).run;
+    out.activity = typeof run === 'string' && ACTIVITY_RUN_RE.test(run) ? { run } : {};
+  }
 
   // Written for the ear: a short version of an encrypted message for the
   // car to read aloud. Encrypted with the same key, its own IV; only with

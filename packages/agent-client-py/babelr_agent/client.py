@@ -158,13 +158,14 @@ class Agent:
 
     def send(self, dm_id: str, text: str, partner_id: str | None = None,
              attachments: list[dict] | None = None, reach_out: bool = False,
-             spoken: str | None = None) -> dict:
+             spoken: str | None = None, activity: bool | str = False) -> dict:
         """An encrypted DM. `attachments` are what `upload` returned; like a
         person's attachments, the file itself isn't encrypted, only the text.
         `reach_out` marks a message written unprompted (not an answer), which
         clients like the house car app notify for unasked. `spoken` is a
         version written for the ear (short, no lists or links), encrypted
-        with the same key; the car reads it instead of the text."""
+        with the same key; the car reads it instead of the text.
+        `activity` marks it as activity, not speech (see `post`)."""
         partner = partner_id or self._partner(dm_id)
         ct, iv = crypto.encrypt(text, self._key_for(partner))
         props: dict[str, Any] = {"encrypted": True, "iv": iv}
@@ -175,6 +176,8 @@ class Agent:
         if spoken and spoken.strip():
             sct, siv = crypto.encrypt(spoken.strip(), self._key_for(partner))
             props["spoken"] = {"content": sct, "iv": siv}
+        if activity:
+            props["activity"] = _activity(activity)
         return self._req("POST", f"/dms/{dm_id}/messages", {"content": ct, "properties": props})
 
     # -- welcoming newcomers ---------------------------------------------
@@ -220,12 +223,24 @@ class Agent:
         """Mark a welcome done without writing (dms:read)."""
         return self._req("POST", f"/welcomes/{welcome_id}/done")
 
-    def post(self, channel_id: str, text: str, attachments: list[dict] | None = None) -> dict:
+    def post(self, channel_id: str, text: str, attachments: list[dict] | None = None,
+             activity: bool | str = False) -> dict:
         """A message in a server channel (channels:post; attaching needs the
-        channel's ATTACH_FILES permission too)."""
+        channel's ATTACH_FILES permission too).
+
+        `activity` marks it as activity, not speech: a sync, a status line, a
+        tool's output. Clients fold a run of them into one "you did N things"
+        line that opens. Pass a string to name the run (letters, digits and
+        `_:.-`, up to 64) so one run's messages fold together; True folds
+        consecutive ones. Which of your output is activity is yours to say."""
         body: dict[str, Any] = {"content": text}
+        props: dict[str, Any] = {}
         if attachments:
-            body["properties"] = {"attachments": [_attachment(a) for a in attachments]}
+            props["attachments"] = [_attachment(a) for a in attachments]
+        if activity:
+            props["activity"] = _activity(activity)
+        if props:
+            body["properties"] = props
         return self._req("POST", f"/channels/{channel_id}/messages", body)
 
     # -- files --------------------------------------------------------------
@@ -392,6 +407,10 @@ class Agent:
             return None, "undecryptable"
         except (ValueError, binascii.Error):
             return None, "bad-format"
+
+
+def _activity(activity: bool | str) -> dict:
+    return {"run": activity} if isinstance(activity, str) else {}
 
 
 def _attachment(a: dict) -> dict:
