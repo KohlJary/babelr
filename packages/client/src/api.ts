@@ -1192,6 +1192,15 @@ export async function getFrontDoor(): Promise<FrontDoorView> {
   return apiFetch('/house/front');
 }
 
+/** "Let the house get to know you": true, false, or null (not answered: off). */
+export async function getGetToKnow(): Promise<{ on: boolean | null }> {
+  return apiFetch('/me/get-to-know');
+}
+
+export async function setGetToKnow(on: boolean): Promise<{ on: boolean }> {
+  return apiFetch('/me/get-to-know', { method: 'PUT', body: JSON.stringify({ on }) });
+}
+
 export async function getMyFrontDoor(): Promise<{ on: boolean }> {
   return apiFetch('/me/front-door');
 }

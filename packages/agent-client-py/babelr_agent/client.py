@@ -180,6 +180,18 @@ class Agent:
             props["activity"] = _activity(activity)
         return self._req("POST", f"/dms/{dm_id}/messages", {"content": ct, "properties": props})
 
+    # -- people ------------------------------------------------------------
+
+    def lookup_user(self, handle: str) -> dict:
+        """A member by handle (@name, or @name@other.tower)."""
+        return self._req("POST", "/users/lookup", {"handle": handle})
+
+    def get_to_know(self, user_id: str) -> bool | None:
+        """Their answer to "let the house get to know you": True (they said
+        yes), False (please don't look me up) or None (not answered: off).
+        Check it before a lookup or a mixtape."""
+        return (self._req("GET", f"/users/{user_id}/get-to-know") or {}).get("on")
+
     # -- how you are -----------------------------------------------------
 
     def set_now(self, text: str) -> dict:

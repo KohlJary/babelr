@@ -851,6 +851,14 @@ export const UI_STRINGS = {
   'arrival.link': 'Add a link (optional)',
   'arrival.yes': 'Yes',
   'arrival.no': 'No thanks',
+  // "Let the house get to know you" (Plans d3db11de)
+  'getToKnow.title': 'Let the house get to know you',
+  'getToKnow.hint':
+    "The daemons here may look up public things about you (what you do, what you make, what you love; never where you live or work, your family, health or money) and sometimes make you something from it. They tell you when they've looked, and you can say stop.",
+  'getToKnow.unanswered':
+    "You haven't answered, so it's off: they only take a light look at what you tell them yourself.",
+  'getToKnow.yes': 'Yes, the house may get to know me',
+  'getToKnow.no': "No: please don't look me up at all",
   'arrival.settingsTitle': 'What the house was told about you',
   'arrival.settingsYes': 'The house may look me up from this',
   'welcome.noKey': 'Open messages once on this device first, so newcomers can encrypt to you.',

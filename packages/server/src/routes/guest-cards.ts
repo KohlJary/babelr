@@ -449,6 +449,17 @@ export default async function guestCardRoutes(fastify: FastifyInstance) {
         .where(and(eq(inviteArrivals.id, arrivalId), eq(inviteArrivals.actorId, me.id)))
         .returning();
       if (!row) return reply.status(404).send({ error: 'Not found' });
+      // Their newest answer is their answer to "let the house get to know you".
+      await db
+        .update(actors)
+        .set({
+          properties: {
+            ...((me.properties as Record<string, unknown>) ?? {}),
+            getToKnow: consent,
+            getToKnowAt: new Date().toISOString(),
+          },
+        })
+        .where(eq(actors.id, me.id));
 
       await writeAuditLog(db, {
         serverId: row.serverId,

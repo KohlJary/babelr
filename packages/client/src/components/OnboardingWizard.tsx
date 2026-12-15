@@ -80,6 +80,9 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
 
   const [currentActor, setCurrentActor] = useState(actor);
   const [inviteText, setInviteText] = useState('');
+  // "Let the house get to know you": unticked by default, and unticked means
+  // not answered (off), never a silent yes. Changeable in Settings.
+  const [getToKnow, setGetToKnow] = useState(false);
 
   useEffect(() => {
     if (step === 'server') {
@@ -126,6 +129,7 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
     try {
       const updated = await api.updateProfile({ displayName: displayName.trim() });
       setCurrentActor(updated);
+      if (getToKnow) await api.setGetToKnow(true).catch(() => {});
       advance('profile');
     } catch (err) {
       setError((err as Error).message);
@@ -225,6 +229,19 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
                 maxLength={64}
               />
             </label>
+            {facts?.daemonHouse && (
+              <label className="onboarding-check">
+                <input
+                  type="checkbox"
+                  checked={getToKnow}
+                  onChange={(e) => setGetToKnow(e.target.checked)}
+                />
+                <span>
+                  <b>{t('getToKnow.title')}</b>
+                  <small>{t('getToKnow.hint')}</small>
+                </span>
+              </label>
+            )}
             {error && <div className="onboarding-error">{error}</div>}
             <div className="onboarding-actions">
               <button

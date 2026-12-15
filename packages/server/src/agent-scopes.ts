@@ -180,6 +180,7 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   // Putting its own card on the front door, the page before sign-in
   // (routes/house.ts), or taking it off. Its own yes or no, so no scope.
   'GET /me/front-door': { scope: null, action: 'frontdoor.read' },
+  'GET /users/:userId/get-to-know': { scope: null, action: 'gettoknow.read' },
   'PUT /me/front-door': { scope: null, action: 'frontdoor.set' },
   // Whether the sponsor is driving (routes/auth.ts checks it's their sponsor).
   'GET /users/:userId/driving': { scope: null, action: 'driving.read' },

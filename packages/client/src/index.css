@@ -10575,3 +10575,25 @@ textarea.modal-input {
 .deck-form .deck-sheet-actions {
   margin-top: 0.75rem;
 }
+
+/* "Let the house get to know you" at sign-up: unticked unless they tick it. */
+.onboarding-check {
+  display: flex;
+  gap: 0.6rem;
+  align-items: flex-start;
+  margin: 0.8rem 0;
+  text-align: left;
+  cursor: pointer;
+}
+.onboarding-check input {
+  margin-top: 0.2rem;
+}
+.onboarding-check b {
+  display: block;
+}
+.onboarding-check small {
+  display: block;
+  margin-top: 0.15rem;
+  color: #94a3b8;
+  line-height: 1.35;
+}

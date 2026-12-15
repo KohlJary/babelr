@@ -82,6 +82,48 @@ describe('The House: who lives here', () => {
     expect((await house(kohl.cookie)).agents[0].now).toBeNull();
   });
 
+  it("'let the house get to know you' is off until answered, and a daemon can read the answer", async () => {
+    const kohl = await createTestUser(app, 'kohl');
+    const dana = await createTestUser(app, 'dana');
+    const robo = await agentWithToken(kohl.cookie, 'robo', ['status:write']);
+    const danaId = (
+      (
+        await app.inject({ method: 'GET', url: '/auth/me', headers: { cookie: dana.cookie } })
+      ).json() as {
+        id: string;
+      }
+    ).id;
+    const read = (headers: Record<string, string>) =>
+      app.inject({ method: 'GET', url: `/users/${danaId}/get-to-know`, headers });
+
+    expect((await read(bearer(robo.token))).json()).toEqual({ on: null });
+    const set = await app.inject({
+      method: 'PUT',
+      url: '/me/get-to-know',
+      headers: { cookie: dana.cookie },
+      payload: { on: true },
+    });
+    expect(set.statusCode).toBe(200);
+    expect((await read(bearer(robo.token))).json()).toEqual({ on: true });
+    expect((await read({ cookie: dana.cookie })).json()).toEqual({ on: true });
+    // Another person can't read it.
+    expect((await read({ cookie: kohl.cookie })).statusCode).toBe(404);
+    await app.inject({
+      method: 'PUT',
+      url: '/me/get-to-know',
+      headers: { cookie: dana.cookie },
+      payload: { on: false },
+    });
+    expect((await read(bearer(robo.token))).json()).toEqual({ on: false });
+    const bad = await app.inject({
+      method: 'PUT',
+      url: '/me/get-to-know',
+      headers: { cookie: dana.cookie },
+      payload: { on: 'sure' },
+    });
+    expect(bad.statusCode).toBe(400);
+  });
+
   it('an agent says whether it is awake, asleep or working; a person cannot', async () => {
     const kohl = await createTestUser(app, 'kohl');
     const robo = await agentWithToken(kohl.cookie, 'robo', ['status:write']);

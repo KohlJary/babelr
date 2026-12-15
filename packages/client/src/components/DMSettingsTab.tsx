@@ -26,6 +26,7 @@ export function DMSettingsTab() {
   const [blocks, setBlocks] = useState<BlockView[]>([]);
   const [welcome, setWelcome] = useState<WelcomeSetting[]>([]);
   const [arrivals, setArrivals] = useState<ArrivalConsentView[]>([]);
+  const [getToKnow, setGetToKnowState] = useState<boolean | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -46,6 +47,10 @@ export function DMSettingsTab() {
       .getArrivals()
       .then(setArrivals)
       .catch(() => setArrivals([]));
+    api
+      .getGetToKnow()
+      .then((r) => setGetToKnowState(r.on))
+      .catch(() => setGetToKnowState(undefined));
   }, [t]);
 
   useEffect(load, [load]);
@@ -139,6 +144,31 @@ export function DMSettingsTab() {
               </label>
             ))}
           </fieldset>
+        </>
+      )}
+
+      {getToKnow !== undefined && (
+        <>
+          <h4>{t('getToKnow.title')}</h4>
+          <p className="settings-hint">{t('getToKnow.hint')}</p>
+          {getToKnow === null && <p className="settings-hint">{t('getToKnow.unanswered')}</p>}
+          {([true, false] as const).map((v) => (
+            <label key={String(v)} className="dm-policy-option">
+              <input
+                type="radio"
+                name="get-to-know"
+                checked={getToKnow === v}
+                disabled={busy}
+                onChange={() =>
+                  void act(async () => {
+                    const r = await api.setGetToKnow(v);
+                    setGetToKnowState(r.on);
+                  })
+                }
+              />
+              <span>{t(v ? 'getToKnow.yes' : 'getToKnow.no')}</span>
+            </label>
+          ))}
         </>
       )}
 

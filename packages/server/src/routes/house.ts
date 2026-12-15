@@ -78,6 +78,12 @@ function stateOf(a: Actor): MemberState | null {
     : null;
 }
 
+/** A person's answer to "let the house get to know you": true, false, or null (not asked). */
+export function getToKnowOf(a: Actor): boolean | null {
+  const v = props(a).getToKnow;
+  return typeof v === 'boolean' ? v : null;
+}
+
 export default async function houseRoutes(fastify: FastifyInstance) {
   const { db } = fastify;
 
@@ -311,6 +317,47 @@ export default async function houseRoutes(fastify: FastifyInstance) {
       .where(eq(actors.id, me.id));
     return { on };
   });
+
+  // "Let the house get to know you" (Plans d3db11de): a person's yes or no to
+  // the daemons looking them up (biographical lookups) and making them
+  // mixtapes. Off (null) until they answer; a no means no lookups at all.
+  // An invite's consent screen answers it too (guest-cards.ts).
+  fastify.get('/me/get-to-know', async (request, reply) => {
+    const me = request.actor;
+    if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+    return { on: getToKnowOf(me) };
+  });
+
+  fastify.put<{ Body: { on?: unknown } }>('/me/get-to-know', async (request, reply) => {
+    const me = request.actor;
+    if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+    const on = request.body?.on;
+    if (typeof on !== 'boolean')
+      return reply.status(400).send({ error: 'on must be true or false' });
+    await db
+      .update(actors)
+      .set({ properties: { ...props(me), getToKnow: on, getToKnowAt: new Date().toISOString() } })
+      .where(eq(actors.id, me.id));
+    return { on };
+  });
+
+  // What a daemon checks before a lookup or a mixtape: the person's answer
+  // (true, false, or null for not asked yet). Only an agent or service, or
+  // the person themself, reads it.
+  fastify.get<{ Params: { userId: string } }>(
+    '/users/:userId/get-to-know',
+    async (request, reply) => {
+      const me = request.actor;
+      if (!me) return reply.status(401).send({ error: 'Not authenticated' });
+      const { userId } = request.params;
+      if (me.id !== userId && !isSponsoredKind(me.kind)) {
+        return reply.status(404).send({ error: 'Not found' });
+      }
+      const [who] = await db.select().from(actors).where(eq(actors.id, userId)).limit(1);
+      if (!who) return reply.status(404).send({ error: 'Not found' });
+      return { on: getToKnowOf(who) };
+    },
+  );
 
   // An agent says what it's doing, in its own words. Empty text clears it.
   fastify.put<{ Body: { text?: unknown } }>('/me/now', async (request, reply) => {

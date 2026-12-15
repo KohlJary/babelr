@@ -221,3 +221,14 @@ def test_now_and_state_go_to_the_server_routes():
         ("PUT", "/me/state", {"state": "working", "model": "haiku"}),
         ("PUT", "/me/state", {"state": None, "model": None}),
     ]
+
+
+def test_get_to_know_reads_the_answer():
+    from babelr_agent.client import Agent
+
+    a = Agent.__new__(Agent)
+    calls = []
+    a._req = lambda method, path, body=None: calls.append((method, path, body)) or {"on": False, "id": "u1"}
+    assert a.get_to_know("u1") is False
+    a.lookup_user("@dana")
+    assert calls == [("GET", "/users/u1/get-to-know", None), ("POST", "/users/lookup", {"handle": "@dana"})]
