@@ -14,7 +14,7 @@ import { LinkPreviewCards } from './LinkPreview';
 import { ProfileCard } from './ProfileCard';
 import { AgentStatusLine } from './AgentStatusLine';
 import type { UIStringKey } from '@babelr/shared';
-import { KindBadge } from './KindBadge';
+import { AuthorKindBadge } from './KindBadge';
 
 interface MessageItemProps {
   data: MessageWithAuthor;
@@ -94,33 +94,6 @@ function IdiomGlosses({ idioms }: { idioms: IdiomAnnotation[] }) {
         </span>
       ))}
     </div>
-  );
-}
-
-/**
- * "agent" / "service" next to the author's name. Reads the provenance
- * the server stamped on the message (or the author's kind from the
- * server), never anything a client could claim.
- */
-function AuthorKindBadge({
-  author,
-  message,
-}: {
-  author: MessageWithAuthor['author'];
-  message: MessageWithAuthor['message'];
-}) {
-  const t = useT();
-  const props = message.properties as
-    | { authorKind?: string; sponsor?: { preferredUsername?: string } }
-    | undefined;
-  const kind = props?.authorKind ?? author.kind;
-  const sponsor = props?.sponsor?.preferredUsername;
-  return (
-    <KindBadge
-      kind={kind}
-      memberKind={author.memberKind}
-      title={sponsor ? t('agents.sponsoredBy', { name: sponsor }) : undefined}
-    />
   );
 }
 
@@ -460,6 +433,7 @@ export function MessageItem({
         onClick={onTouchSelect}
       >
         <span className="message-time-hover">{formatTime(message.published, t)}</span>
+        <AuthorKindBadge author={author} message={message} compact />
         <div className={contentClass}>
           {renderWithEmbeds(displayContent, {
             variant: 'chat',

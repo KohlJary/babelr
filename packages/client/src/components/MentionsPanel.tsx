@@ -5,6 +5,7 @@ import * as api from '../api';
 import { renderMarkdown } from '../utils/markdown';
 import { useT } from '../i18n/I18nProvider';
 import { ScrollListView } from './ScrollListView';
+import { AuthorKindBadge } from './KindBadge';
 
 interface MentionsPanelProps {
   onClose: () => void;
@@ -42,6 +43,7 @@ export function MentionsPanel({ onClose }: MentionsPanelProps) {
             <span className="mention-author">
               {item.author.displayName ?? item.author.preferredUsername}
             </span>
+            <AuthorKindBadge author={item.author} message={item.message} />
             <span className="mention-time">{formatDate(item.message.published)}</span>
           </div>
           <div

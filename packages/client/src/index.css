@@ -9003,6 +9003,14 @@ textarea.modal-input {
   color: #c4b5fd;
 }
 
+/* A continuation row keeps the badge, smaller, so a daemon's lines never read as a person's. */
+.author-kind-badge-compact {
+  margin: 0 0.35rem 0 0;
+  padding: 0 0.25rem;
+  font-size: 0.55rem;
+  opacity: 0.8;
+}
+
 /* Agents tab: the kill switch. Large tap targets for phones. */
 .agents-list {
   list-style: none;

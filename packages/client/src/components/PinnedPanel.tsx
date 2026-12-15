@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import type { MessageWithAuthor } from '@babelr/shared';
 import { useT } from '../i18n/I18nProvider';
+import { AuthorKindBadge } from './KindBadge';
 
 /** The pinned messages of the open conversation, each a card that jumps to it. */
 export function PinnedPanel({
@@ -39,6 +40,7 @@ export function PinnedPanel({
               <span className="message-embed-body">
                 <span className="message-embed-meta">
                   <strong>{authorName}</strong>
+                  <AuthorKindBadge author={item.author} message={item.message} />
                   {channelName && <> · #{channelName}</>}
                   {serverName && (
                     <>
