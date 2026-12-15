@@ -36,6 +36,7 @@ from mcp.types import CallToolResult, ImageContent, TextContent, ToolAnnotations
 from .auth import SCOPE, HouseAuth
 from .companion import Companion, CompanionError
 from .house import House
+from .plans import Plans
 from .repos import RepoError, Repos
 from .state import State
 
@@ -190,6 +191,22 @@ def build(stdio: bool = False) -> FastMCP:
         """Replace the content of a wiki page you created (read it first: this is the whole page,
         not a patch). summary: one line saying what changed; it's kept with the revision."""
         return safe(lambda: house.edit_wiki_page(slug, content, summary, title or None))
+
+    # The house's plans, read-only (daemon-core Plans a1d5baeb). See plans.py.
+    plans = Plans(agent, house._server_id)
+
+    @mcp.tool(annotations=READ)
+    def list_plans() -> list | dict:
+        """What the house is planning: each plan's goal, how many of its phases are approved
+        or done, and how many items are finished. Read-only."""
+        return safe(plans.list)
+
+    @mcp.tool(annotations=READ)
+    def read_plan(slug: str) -> dict[str, Any]:
+        """One plan in full, by its slug from list_plans: its phases (approved or not, and who
+        it's waiting on) and each item with its status and resolution. Read-only: changes,
+        approvals and comments happen in Babelr."""
+        return safe(lambda: plans.read(slug))
 
     # The house's copy of all of Kohl's repos: the whole codebase in one place, read-only.
     if os.environ.get("BABELR_MCP_REPOS"):
