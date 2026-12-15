@@ -76,6 +76,7 @@ export const UI_STRINGS = {
   'channelSidebar.house': 'House',
   'channelSidebar.tools': 'Tools',
   'channelSidebar.things': 'Things',
+  'channelSidebar.sections': 'Sections',
   'channelSidebar.rooms': 'Rooms',
   // An agent's own word on its state (PUT /me/state)
   'memberState.awake': 'awake',
@@ -671,6 +672,13 @@ export const UI_STRINGS = {
 
   // Pinned messages
   'pins.title': 'Pinned Messages',
+
+  // The right-hand stack (shell/RightColumn.tsx)
+  'rightStack.label': 'Open beside the chat',
+  'rightStack.close': 'Close {name}',
+  'rightStack.fillMiddle': 'Fill the middle',
+  'rightStack.besideChat': 'Back beside the chat',
+  'rightStack.preview': 'Preview',
   'pins.empty': 'No pinned messages yet.',
   'pins.pin': 'Pin',
   'pins.unpin': 'Unpin',

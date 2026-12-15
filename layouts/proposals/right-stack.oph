@@ -1,0 +1,41 @@
+# The right column as a stack (Plans: Babelr daemon-first, phase 10)
+
+@desktop  (> 1024px): a view opens beside the chat; panels stack, nothing evicts
+┌──────┐┌────────────────────┐┌─────────────────────────────────┐┌──────────────────────────────────────┐
+│ ◆Rail││ ◆ChannelSidebar    ││ ◆chat-panel (always the chat)   ││ ◆RightStack                          │
+│      ││ People             ││ ◆ChannelHeader                  ││ [Plans ×] [Thread ×] [Pins ×]   tabs │
+│      ││ Rooms              ││ ◆MessageList                    ││  (newest open first; a tab picks;    │
+│      ││ Things             ││                                 ││   × closes only that one)            │
+│      ││                    ││                                 ││┌────────────────────────────────────┐│
+│      ││                    ││                                 │││ the picked slot: a view (with  [⤢] ││
+│      ││                    ││                                 │││ to take the chat's place), embed,  ││
+│      ││                    ││ ◆MessageInput                   │││ thread, glossary, pins, room,      ││
+│      ││                    ││                                 │││ members                            ││
+└──────┘└────────────────────┘└─────────────────────────────────┘│└────────────────────────────────────┘│
+                                                                  └──────────────────────────────────────┘
+  - A view goes beside the chat when there's a conversation to keep; with none open (or the
+    House home), it fills the middle as before. [⤢] puts a side view in the middle; [⤡] back.
+  - One slot shows at a time; the rest keep their tab. Closing the shown one shows the one
+    opened before it. Nothing closes because something else opened.
+
+@tablet  (769-1024px): the stack is a sheet from the right, tabs at its top
+┌──────┐┌─────────────────────────────────────────┐┌───────────────────────────┐
+│ ◆Rail││ ◆chat-panel                             ││ ◆RightStack (sheet, 420px)│
+│      ││                                         ││ [Thread ×] [Pins ×]       │
+│      ││                                         ││ picked slot               │
+└──────┘└─────────────────────────────────────────┘└───────────────────────────┘
+  - Views fill the middle (as before); the members list stays out unless asked for.
+
+@phone  (≤ 768px): the stack is a bottom sheet; the drawer has tabs
+┌─────────────────────────────┐   ┌─────────────────────────────┐
+│ ◆Drawer                     │   │ ◆chat-panel                 │
+│ [People] [Rooms] [Things]   │   │                             │
+│  one section at a time      │   │─────────────────────────────│
+│                             │   │ ◆RightStack (bottom sheet)  │
+│                             │   │ ───  grab bar               │
+│                             │   │ [Thread ×] [Pins ×]         │
+│                             │   │ picked slot, scrolls        │
+└─────────────────────────────┘   └─────────────────────────────┘
+  - Tabs show only for sections that exist here (House: People, Things; a server: People
+    if it has daemons, Rooms, Things). A server opens on Rooms, the House on People.
+  - Message actions: a tap shows reply / react / more (TapHint says so once).

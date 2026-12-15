@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, it, expect } from 'vitest';
 import { initialShellState, shellReducer, type ShellState } from './shellState';
-import { topSlot } from './RightColumn';
+import { stackOrder, shownSlot } from './RightColumn';
 
 const s0: ShellState = initialShellState;
 
@@ -32,7 +32,7 @@ describe('shell state', () => {
     expect(landed.dmMode).toBe(true);
   });
 
-  it('closing a view clears its state; members in front clears the rest of the column', () => {
+  it('closing a view clears its state; asking for members closes nothing else', () => {
     const open = shellReducer(s0, { type: 'openView', id: 'wiki', state: { slug: 'x' } });
     expect(shellReducer(open, { type: 'closeView' })).toMatchObject({
       activeViewId: null,
@@ -42,11 +42,14 @@ describe('shell state', () => {
     s = shellReducer(s, { type: 'set', field: 'embedSidebar', value: { kind: 'page', slug: 'p' } });
     s = shellReducer(s, { type: 'showMembers' });
     expect(s).toMatchObject({
-      showPins: false,
-      embedSidebar: null,
+      showPins: true,
+      embedSidebar: { kind: 'page', slug: 'p' },
       showMembers: true,
       membersSheet: true,
     });
+    // A view open beside the chat stays open too.
+    const withView = shellReducer(open, { type: 'showMembers' });
+    expect(withView.activeViewId).toBe('wiki');
   });
 
   it('a setter takes a value or an updater, and a no-op keeps the same state', () => {
@@ -56,12 +59,28 @@ describe('shell state', () => {
   });
 });
 
-describe('right column', () => {
-  const slot = (id: string, active: boolean) => ({ id, active, render: () => id });
-  it('shows the first active slot in the stack', () => {
-    expect(topSlot([slot('embed', false), slot('thread', true), slot('members', true)])?.id).toBe(
+describe('right column: a stack, nothing evicts', () => {
+  it('what just opened goes on top; what is still open keeps its place', () => {
+    expect(stackOrder([], ['members'])).toEqual(['members']);
+    // Pins opens on a server: members stays, pins on top.
+    expect(stackOrder(['members'], ['pins', 'members'])).toEqual(['members', 'pins']);
+    // Then a thread: all three open, the thread on top.
+    expect(stackOrder(['members', 'pins'], ['thread', 'pins', 'members'])).toEqual([
+      'members',
+      'pins',
       'thread',
-    );
-    expect(topSlot([slot('embed', false)])).toBeNull();
+    ]);
+  });
+
+  it('closing one shows the one opened before it', () => {
+    const after = stackOrder(['members', 'pins', 'thread'], ['pins', 'members']);
+    expect(after).toEqual(['members', 'pins']);
+    expect(shownSlot(after, null)).toBe('pins');
+  });
+
+  it('a picked tab shows while it is open; closed, the top shows', () => {
+    expect(shownSlot(['members', 'pins', 'thread'], 'members')).toBe('members');
+    expect(shownSlot(['pins', 'thread'], 'members')).toBe('thread');
+    expect(shownSlot([], null)).toBeNull();
   });
 });

@@ -60,6 +60,7 @@ import { useVoiceJoin } from '../hooks/useVoiceJoin';
 import { usePins } from '../hooks/usePins';
 import { useDmPreviews } from '../hooks/useDmPreviews';
 import { RightColumn } from '../shell/RightColumn';
+import { useMediaQuery, NARROW } from '../hooks/useMediaQuery';
 import { ViewHostProvider } from '../shell/ViewHost';
 import { ShellModals } from '../shell/ShellModals';
 import { PinnedPanel } from './PinnedPanel';
@@ -335,6 +336,19 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
       : null;
   const roomMember = roomPeer ? (house?.agents.find((a) => a.id === roomPeer.id) ?? null) : null;
   const [roomOpen, toggleRoom] = useRoomOpen(roomPeer?.preferredUsername ?? null);
+  // A view opens beside the chat, in the right-hand stack, when there's a
+  // conversation to keep in view and the screen is wide enough for both. With
+  // no conversation open (or the House home, or a narrow screen) it fills the
+  // middle as before; ⤢ moves a side view to the middle, ⤡ back.
+  const narrow = useMediaQuery(NARROW);
+  const [viewExpanded, setViewExpanded] = useState(false);
+  // Asked-for slots that may already be open (members): bring them to the front.
+  const [stackFront, setStackFront] = useState({ id: '', seq: 0 });
+  useEffect(() => setViewExpanded(false), [activeViewId]);
+  const viewBeside =
+    !!activeViewId && activeViewId !== 'house' && !narrow && !!activeChannelId && !viewExpanded;
+  const viewInMain = !!activeViewId && !viewBeside;
+  const activeView = activeViewId ? getView(activeViewId) : undefined;
 
   const {
     messageReactions,
@@ -721,12 +735,10 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             onCreateChannel={() => setShowCreateChannel(true)}
             onNewDM={() => setShowNewDM(true)}
             onShowMembers={() => {
-              // The right column shows one thing at a time; members is near the
-              // bottom of its stack, so clear whatever sits in front of it (and
-              // on a narrow screen it opens as a sheet).
-              setThreadMessageId(null);
-              setThreadReplies([]);
+              // Members in front of the stack (on a narrow screen, as a sheet);
+              // nothing else on the right closes.
               showMembersPanel();
+              setStackFront((f) => ({ id: 'members', seq: f.seq + 1 }));
             }}
             onShowGlossary={() => setShowGlossary(true)}
             onShowServerSettings={
@@ -786,16 +798,23 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             />
           )}
           <div className="chat-panel">
-            {activeViewId && activeViewId !== 'house' && (
+            {viewInMain && activeViewId !== 'house' && (
               <PhoneViewBar onOpenDrawer={() => setDrawerClosed(false)} />
             )}
-            {(() => {
-              if (!activeViewId) return null;
-              const def = getView(activeViewId);
-              if (!def) return null;
-              return createElement(def.View, { host: viewHost, viewState });
-            })()}
-            {!activeViewId && (
+            {viewInMain && viewExpanded && !narrow && (
+              <button
+                type="button"
+                className="view-place-toggle view-place-toggle-main"
+                onClick={() => setViewExpanded(false)}
+                title={t('rightStack.besideChat')}
+              >
+                ⤡ {t('rightStack.besideChat')}
+              </button>
+            )}
+            {viewInMain &&
+              activeView &&
+              createElement(activeView.View, { host: viewHost, viewState })}
+            {!viewInMain && (
               <>
                 <ChannelHeader
                   channelName={headerName}
@@ -932,12 +951,50 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             )}
           </div>
 
-          {/* === The right column: one thing at a time, first active slot wins === */}
+          {/* === The right column: a stack; opening one thing closes nothing else === */}
           <RightColumn
+            front={stackFront}
+            fallback={
+              roomPeer && !roomOpen
+                ? () => (
+                    <button
+                      type="button"
+                      className="daemon-room-rail"
+                      onClick={toggleRoom}
+                      title={`Open ${roomPeer.displayName ?? roomPeer.preferredUsername}'s room`}
+                    >
+                      🪶
+                    </button>
+                  )
+                : undefined
+            }
             slots={[
+              {
+                // A view beside the chat (wide screens, with a conversation open).
+                id: 'view',
+                active: viewBeside && !!activeView,
+                label: activeView?.label ?? '',
+                wide: true,
+                onClose: closeView,
+                render: () => (
+                  <div className="view-beside">
+                    <button
+                      type="button"
+                      className="view-place-toggle"
+                      onClick={() => setViewExpanded(true)}
+                      title={t('rightStack.fillMiddle')}
+                    >
+                      ⤢ {t('rightStack.fillMiddle')}
+                    </button>
+                    {createElement(activeView!.View, { host: viewHost, viewState })}
+                  </div>
+                ),
+              },
               {
                 id: 'embed',
                 active: !!embedSidebar,
+                label: embedSidebar?.slug ?? t('rightStack.preview'),
+                onClose: () => setEmbedSidebar(null),
                 render: () => (
                   <EmbedSidebar
                     target={embedSidebar!}
@@ -951,6 +1008,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
               {
                 id: 'thread',
                 active: !!threadMessageId,
+                label: t('thread.title'),
+                onClose: closeThread,
                 render: () => (
                   <SidePanel title={t('thread.title')} onClose={closeThread} wide>
                     <ThreadPanel
@@ -966,6 +1025,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
               {
                 id: 'glossary',
                 active: showGlossary && !!activeChannelId,
+                label: t('glossary.title'),
+                onClose: () => setShowGlossary(false),
                 render: () => (
                   <SidePanel title={t('glossary.title')} onClose={() => setShowGlossary(false)}>
                     <GlossaryEditor
@@ -978,6 +1039,8 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
               {
                 id: 'pins',
                 active: showPins && !!activeChannelId,
+                label: t('pins.title'),
+                onClose: () => setShowPins(false),
                 render: () => (
                   <SidePanel title={t('pins.title')} onClose={() => setShowPins(false)}>
                     <PinnedPanel
@@ -991,48 +1054,43 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
                 ),
               },
               {
-                // A daemon's room beside her DM (or the rail that opens it).
+                // A daemon's room beside her DM (closed, the rail above opens it).
                 id: 'room',
-                active: !!roomPeer && !activeViewId,
-                render: () =>
-                  roomOpen ? (
-                    <div className="daemon-room-wrap">
-                      <button
-                        type="button"
-                        className="daemon-room-collapse"
-                        onClick={toggleRoom}
-                        title="Close her room"
-                      >
-                        <span className="daemon-room-collapse-icon">⟩</span>
-                        <span className="daemon-room-collapse-label">
-                          {t('channelHeader.backToConversation')}
-                        </span>
-                      </button>
-                      <DaemonRoom
-                        daemon={{
-                          name: roomPeer!.preferredUsername,
-                          label: roomPeer!.displayName ?? roomPeer!.preferredUsername,
-                          avatarUrl: roomPeer!.avatarUrl,
-                        }}
-                        member={roomMember}
-                        openView={openView}
-                        openEmbed={(kind, slug) => setEmbedSidebar({ kind, slug, expand: true })}
-                      />
-                    </div>
-                  ) : (
+                active: !!roomPeer && roomOpen,
+                label: roomPeer?.displayName ?? roomPeer?.preferredUsername ?? '',
+                onClose: toggleRoom,
+                render: () => (
+                  <div className="daemon-room-wrap">
                     <button
                       type="button"
-                      className="daemon-room-rail"
+                      className="daemon-room-collapse"
                       onClick={toggleRoom}
-                      title={`Open ${roomPeer!.displayName ?? roomPeer!.preferredUsername}'s room`}
+                      title="Close her room"
                     >
-                      🪶
+                      <span className="daemon-room-collapse-icon">⟩</span>
+                      <span className="daemon-room-collapse-label">
+                        {t('channelHeader.backToConversation')}
+                      </span>
                     </button>
-                  ),
+                    <DaemonRoom
+                      daemon={{
+                        name: roomPeer!.preferredUsername,
+                        label: roomPeer!.displayName ?? roomPeer!.preferredUsername,
+                        avatarUrl: roomPeer!.avatarUrl,
+                      }}
+                      member={roomMember}
+                      openView={openView}
+                      openEmbed={(kind, slug) => setEmbedSidebar({ kind, slug, expand: true })}
+                    />
+                  </div>
+                ),
               },
               {
                 id: 'members',
-                active: !!selectedServer && !dmMode && !activeViewId && showMembers,
+                active: !!selectedServer && !dmMode && showMembers,
+                label: t('members.title'),
+                onClose: hideMembers,
+                narrowHidden: !membersSheet,
                 render: () => (
                   <SidePanel
                     title={t('members.title')}
@@ -1070,7 +1128,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
           {/* The floating call widget, unless the full call view is showing. */}
           {voice.state.channelId &&
             !(
-              activeViewId === null &&
+              !viewInMain &&
               selectedChannel?.id === voice.state.channelId &&
               selectedChannel?.channelType === 'voice'
             ) && <FloatingVoice voice={voice} actor={actor} channels={channels} />}

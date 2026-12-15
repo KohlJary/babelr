@@ -10863,4 +10863,205 @@ textarea.modal-input {
 }
 .plans-work code {
   word-break: break-all;
+
+/* === The right column as a stack (shell/RightColumn.tsx) ===================
+   Every open panel keeps a tab; one shows at a time. A view can open here,
+   beside the chat, on wide screens. At 1024px and below the stack itself is
+   the sheet (from the right on tablets, from the bottom on phones) and the
+   panels inside it stop positioning themselves. */
+.right-stack {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  min-height: 0;
+}
+.right-stack-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.right-stack-body > .side-panel,
+.right-stack-body > .embed-sidebar,
+.right-stack-body > .daemon-room-wrap {
+  height: auto;
+}
+.right-stack-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.35rem 0.5rem;
+  overflow-x: auto;
+  flex-shrink: 0;
+  border-left: 1px solid #1f2937;
+  border-bottom: 1px solid #1f2937;
+  background: #0d1117;
+  scrollbar-width: thin;
+}
+.right-stack-tab {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  border: 1px solid #1f2937;
+  border-radius: 6px;
+  background: #111827;
+  max-width: 14rem;
+}
+.right-stack-tab.active {
+  border-color: #3b82f6;
+  background: #172033;
+}
+.right-stack-tab-pick {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.5rem;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.right-stack-tab.active .right-stack-tab-pick {
+  color: #e2e8f0;
+}
+.right-stack-tab-close {
+  background: none;
+  border: none;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.15rem 0.4rem 0.15rem 0;
+  line-height: 1;
+}
+.right-stack-tab-close:hover {
+  color: #e2e8f0;
+}
+
+/* A view beside the chat: a wide column (it was the whole middle before). */
+.view-beside {
+  width: clamp(380px, 36vw, 720px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+  border-left: 1px solid #1f2937;
+  background: #0b0f15;
+  overflow: hidden;
+}
+.view-place-toggle {
+  align-self: flex-end;
+  flex-shrink: 0;
+  margin: 0.3rem 0.5rem 0;
+  background: none;
+  border: 1px solid #1f2937;
+  border-radius: 6px;
+  color: #94a3b8;
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  cursor: pointer;
+}
+.view-place-toggle:hover {
+  color: #e2e8f0;
+  border-color: #334155;
+}
+
+@media (max-width: 1024px) {
+  .right-stack {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 60;
+    width: min(420px, 100%);
+    background: #111827;
+    box-shadow: -8px 0 24px rgba(0, 0, 0, 0.6);
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .right-stack-tabs {
+    border-left: none;
+  }
+  .right-stack-body {
+    flex-direction: column;
+  }
+  .right-stack-body > .side-panel,
+  .right-stack-body > .side-panel-wide,
+  .right-stack-body > .embed-sidebar,
+  .right-stack-body > .daemon-room-wrap {
+    position: static;
+    flex: 1;
+    min-height: 0;
+    width: 100% !important;
+    max-width: 100%;
+    padding: 0;
+    box-shadow: none;
+    border-left: none;
+  }
+  .right-stack-body .daemon-room {
+    width: 100%;
+  }
+}
+
+/* Phones: the stack is a bottom sheet, with a grab bar. */
+@media (max-width: 768px) {
+  .right-stack {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 86dvh;
+    border-radius: 14px 14px 0 0;
+    box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.65);
+    padding-top: 0;
+  }
+  .right-stack::before {
+    content: '';
+    display: block;
+    flex-shrink: 0;
+    width: 40px;
+    height: 4px;
+    border-radius: 2px;
+    background: #475569;
+    margin: 8px auto 6px;
+  }
+  .right-stack-tab-pick {
+    font-size: 0.9rem;
+    padding: 0.45rem 0.65rem;
+  }
+  .right-stack-tab-close {
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 1.1rem;
+  }
+}
+
+/* The drawer's sections: all of them, wider; on phones one at a time, from tabs. */
+.sidebar-phone-tabs {
+  display: none;
+}
+@media (max-width: 768px) {
+  .sidebar-phone-tabs {
+    display: flex;
+    gap: 0.35rem;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid #1f2937;
+    flex-shrink: 0;
+  }
+  .sidebar-phone-tab {
+    flex: 1;
+    min-height: 40px;
+    background: #111827;
+    border: 1px solid #1f2937;
+    border-radius: 8px;
+    color: #94a3b8;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .sidebar-phone-tab.active {
+    color: #e2e8f0;
+    border-color: #3b82f6;
+    background: #172033;
+  }
+  .sb-tab-people .sb-sec:not(.sb-people),
+  .sb-tab-rooms .sb-sec:not(.sb-rooms),
+  .sb-tab-things .sb-sec:not(.sb-things) {
+    display: none;
+  }
 }

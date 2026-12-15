@@ -63,7 +63,8 @@ export type ShellAction =
   | { type: 'closeView' }
   /** The House, unless something is already open. */
   | { type: 'landHouse' }
-  /** The members list in front: whatever sits before it on the right goes. */
+  /** The members list, asked for: opened (and a sheet on narrow screens).
+   *  Nothing else on the right closes; the stack brings it to the front. */
   | { type: 'showMembers' }
   | { [K in Field]: { type: 'set'; field: K; value: SetStateAction<ShellState[K]> } }[Field];
 
@@ -87,16 +88,7 @@ export function shellReducer(s: ShellState, a: ShellAction): ShellState {
       if (s.activeViewId) return s;
       return { ...s, dmMode: true, activeViewId: 'house', viewState: {}, drawerClosed: true };
     case 'showMembers':
-      return {
-        ...s,
-        embedSidebar: null,
-        showGlossary: false,
-        showPins: false,
-        activeViewId: null,
-        viewState: {},
-        showMembers: true,
-        membersSheet: true,
-      };
+      return { ...s, showMembers: true, membersSheet: true };
     case 'set': {
       const next = resolve(a.value as SetStateAction<unknown>, s[a.field]);
       if (Object.is(next, s[a.field])) return s;
