@@ -161,13 +161,19 @@ export function useChat(
 
   const { connected, send } = useWebSocket(!!actor, handleWsMessage);
 
-  // Load history when channel changes
+  // A DM's history can only be decrypted once E2E is ready and the recipient is known. Opened from
+  // its URL (a reload, a bookmark) the history arrived before either, stayed ciphertext, and was never
+  // tried again. Reloading when this key changes decrypts it as soon as it can be.
+  const e2eKey = isDM && e2eOptions?.e2e.ready ? e2eOptions.recipientId : '';
+
+  // Load history when channel changes, and for a DM again when E2E becomes available
   useEffect(() => {
     if (!channelId) {
       setMessages([]);
       return;
     }
 
+    let stale = false;
     setLoading(true);
     setMessages([]);
     setCursor(undefined);
@@ -180,6 +186,7 @@ export function useChat(
       if (isDM && e2e?.e2e.ready) {
         msgs = await e2e.e2e.decryptMsgs(msgs, e2e.recipientId);
       }
+      if (stale) return;
 
       setMessages(msgs);
       setHasMore(res.hasMore);
@@ -193,7 +200,10 @@ export function useChat(
         console.error('Failed to mark as read:', err);
       });
     }
-  }, [channelId, isDM]);
+    return () => {
+      stale = true;
+    };
+  }, [channelId, isDM, e2eKey]);
 
   // Subscribe via WS when channel and connection are ready
   useEffect(() => {
