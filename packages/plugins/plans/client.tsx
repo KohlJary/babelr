@@ -205,6 +205,13 @@ export function PlansView({
     }
   }, [chat]);
 
+  // A plan page with the host's thread (61201de1): the plan's discussion is its own thread,
+  // and an @robokohl or @daedalus there gets a turn (house-presence reads /mentions), so the
+  // DM pane, a second copy of Kohl's RoboKohl DM, isn't offered beside it.
+  const onPlanPage = !!(plan && !creating && !onYou && !goalSlug && !issueKey);
+  const planThread = onPlanPage && !!Thread && !!actor;
+  const showChat = chat && !planThread;
+
   // What's open, reported (debounced) so RoboKohl's replies are about it.
   const viewing = useRef<ViewingIn>({ view: 'map' });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -296,14 +303,18 @@ export function PlansView({
               ? `${awaitingMe} phase${awaitingMe === 1 ? '' : 's'} waiting on your yes`
               : 'Plans'}
         </span>
-        <button
-          type="button"
-          className={chat ? 'plans-primary' : 'plans-secondary'}
-          aria-pressed={chat}
-          onClick={() => setChat((c) => !c)}
-        >
-          Chat with RoboKohl
-        </button>
+        {planThread ? (
+          <span className="plans-meta">@robokohl in this plan's thread gets a turn</span>
+        ) : (
+          <button
+            type="button"
+            className={chat ? 'plans-primary' : 'plans-secondary'}
+            aria-pressed={chat}
+            onClick={() => setChat((c) => !c)}
+          >
+            Chat with RoboKohl
+          </button>
+        )}
         <button type="button" className="plans-primary" onClick={() => setCreating(true)}>
           New epic
         </button>
@@ -312,10 +323,8 @@ export function PlansView({
 
       <OpenedItem.Provider value={opened}>
         <div
-          className={`plans-layout${chat ? ' plans-layout-chat' : ''}${
-            !chat && !(plan && !creating && !onYou && !goalSlug && !issueKey)
-              ? ' plans-layout-two'
-              : ''
+          className={`plans-layout${showChat ? ' plans-layout-chat' : ''}${
+            !showChat && !onPlanPage ? ' plans-layout-two' : ''
           }`}
         >
           <nav className="plans-list" aria-label="Plans">
@@ -434,7 +443,7 @@ export function PlansView({
             )}
           </main>
 
-          {chat ? (
+          {showChat ? (
             <ChatPane routeBase={routeBase} agent="robokohl" dm={dm} />
           ) : (
             plan &&
