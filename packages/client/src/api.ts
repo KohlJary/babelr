@@ -13,6 +13,7 @@ import type {
   CreateServerInput,
   CreateChannelInput,
   AgentView,
+  AgentTokenView,
   HouseIntro,
   FrontDoorView,
   HouseView,
@@ -1188,6 +1189,15 @@ export { ApiError };
 // Agents and services this person sponsors
 export async function getMyAgents(): Promise<AgentView[]> {
   return apiFetch('/agents');
+}
+
+/** One agent's tokens, live and revoked (its sponsor only). */
+export async function getAgentTokens(agentId: string): Promise<AgentTokenView[]> {
+  return apiFetch(`/agents/${agentId}/tokens`);
+}
+
+export async function revokeAgentToken(agentId: string, tokenId: string): Promise<AgentTokenView> {
+  return apiFetch(`/agents/${agentId}/tokens/${tokenId}`, { method: 'DELETE' });
 }
 
 // The House: who lives here, and the intro its members wrote.

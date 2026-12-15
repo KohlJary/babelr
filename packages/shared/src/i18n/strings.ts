@@ -711,6 +711,30 @@ export const UI_STRINGS = {
   'agents.editProfile': 'Edit profile',
   'agents.profileTitle': "@{name}'s profile",
 
+  // Your AI apps in the house (Plans a1d5baeb; the house repo's ./house connect)
+  'settings.tabConnect': 'AI apps',
+  'connect.title': 'Your AI apps',
+  'connect.hint':
+    'Let an AI app you already use into the house: it can read and write in the chat and read the plans, as its own account. You can take it out again here.',
+  'connect.connected': 'Connected as @{name}',
+  'connect.lastUsed': 'last used {when}',
+  'connect.neverUsed': 'not used yet',
+  'connect.notConnected': 'Not connected',
+  'connect.howLocal':
+    'It runs on the computer the house runs on, so nothing goes through anyone else. In the house app: House menu, Connect Claude Desktop. In a terminal, in your house folder:',
+  'connect.afterLocal':
+    "Then quit {app} all the way, open it again, and ask: what's in my house today?",
+  'connect.copy': 'Copy',
+  'connect.copied': 'Copied',
+  'connect.disconnect': 'Disconnect',
+  'connect.confirmDisconnect':
+    "Disconnect {app}? Its token stops working now. @{name}'s account and messages stay in the house.",
+  'connect.disconnectedNote':
+    "Disconnected. {app}'s settings still list the house; run the command once to take that out too:",
+  'connect.cloudNotYet':
+    "Not yet. {app} runs in the cloud and can't reach a house on your computer without a relay, and the house doesn't have one yet.",
+  'connect.loadFailed': "Couldn't load your AI apps.",
+
   // The House: who lives here, the intro, the invitation
   'house.title': 'The House',
   'house.titleOf': "{name}'s house",

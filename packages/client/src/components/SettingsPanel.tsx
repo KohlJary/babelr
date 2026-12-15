@@ -12,6 +12,7 @@ import { FrontDoorSetting } from '../house/FrontDoor';
 import { NewPasswordField } from './NewPasswordField';
 import { TabbedView } from './TabbedView';
 import { AgentsTab } from './AgentsTab';
+import { ConnectTab } from './ConnectTab';
 import { DMSettingsTab } from './DMSettingsTab';
 import { MyToolsTab } from '../plugins/ToolsSettings';
 
@@ -469,6 +470,7 @@ export function SettingsPanel({ actor, onClose, onActorUpdate, initialTab }: Set
     { id: 'account', label: t('settings.tabAccount') },
     { id: 'messages', label: t('settings.tabMessages') },
     { id: 'agents', label: t('settings.tabAgents') },
+    { id: 'connect', label: t('settings.tabConnect') },
     { id: 'tools', label: t('tools.tab') },
   ];
 
@@ -497,6 +499,8 @@ export function SettingsPanel({ actor, onClose, onActorUpdate, initialTab }: Set
             return <DMSettingsTab />;
           case 'agents':
             return <AgentsTab />;
+          case 'connect':
+            return <ConnectTab />;
           case 'tools':
             return <MyToolsTab />;
           default:

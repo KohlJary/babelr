@@ -9256,6 +9256,27 @@ textarea.modal-input {
   opacity: 0.8;
 }
 
+/* AI apps tab (ConnectTab): the agents tab's rows, plus a command to copy. */
+.connect-how {
+  margin-top: 0.5rem;
+}
+
+.connect-command {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.35rem 0;
+}
+
+.connect-command code {
+  flex: 1;
+  min-width: 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 6px;
+  background: #0e0e0e;
+  overflow-wrap: anywhere;
+}
+
 /* Agents tab: the kill switch. Large tap targets for phones. */
 .agents-list {
   list-style: none;
