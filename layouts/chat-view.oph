@@ -1,50 +1,185 @@
 # ChatView
 
 @desktop
-┌──────────────────────────────────────────────────────────────────────────────┐
-│┌────┐ ┌───────────┐ ┌──────────────────────────────────────┐ ┌─────────────┐│
-││◆Svr│ │◆Channels  │ │┌────────────────────────────────────┐│ │◆SidePanel   ││
-││    │ │           │ ││◆ChannelHeader                      ││ │             ││
-││    │ │           │ │└────────────────────────────────────┘│ │             ││
-││    │ │           │ │┌────────────────────────────────────┐│ │             ││
-││    │ │           │ ││◆MessageList                        ││ │             ││
-││    │ │           │ ││                                    ││ │             ││
-││    │ │           │ │└────────────────────────────────────┘│ │             ││
-││    │ │           │ │┌────────────────────────────────────┐│ │             ││
-││    │ │           │ ││◆MessageInput                       ││ │             ││
-││    │ │           │ │└────────────────────────────────────┘│ │             ││
-│└────┘ └───────────┘ └──────────────────────────────────────┘ └─────────────┘│
-└──────────────────────────────────────────────────────────────────────────────┘
+# A server, a text channel open. Banners stack above the layout when they apply.
+# A voice channel you have joined: ◆CallView replaces the stack under the header;
+# not joined: ◆VoiceJoinBar sits above the list. Overlays: ◆ShellModals, ◆FloatingVoice.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆VerificationBanner  only while the email isn't verified                                      │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆E2EKeyBanner  only when this device lacks the account's DM key, or holds an old one          │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │app notice  an invite joined or failed; a linked DM that is not yours                         │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────┐ ┌───────────────────────┐ ┌────────────────────────────────┐ ┌────────────────┐ │
+│ │◆ServerSidebar│ │◆ChannelSidebar        │ │◆ChannelHeader                  │ │◆MemberList     │ │
+│ │the House     │ │Server · tagline       │ │Server > #general · topic       │ │in a SidePanel; │ │
+│ │house daemons │ │                       │ │search pins @ settings          │ │last of the six │ │
+│ │(faces)       │ │DAEMONS                │ │log out                         │ │RightColumn     │ │
+│ │servers       │ │  Eris (opens a DM)    │ └────────────────────────────────┘ │slots: embed,   │ │
+│ │+ server      │ │CHANNELS               │ ┌────────────────────────────────┐ │thread,         │ │
+│ │manual        │ │  v category           │ │◆MessageList                    │ │glossary, pins  │ │
+│ │              │ │    # general          │ │messages, reactions, threads,   │ │or a room win   │ │
+│ │              │ │  + Create channel     │ │embeds; a translation beside    │ │first           │ │
+│ │              │ │  Members  Glossary    │ │each                            │ │                │ │
+│ │              │ │                       │ │                                │ │                │ │
+│ │              │ │TOOLS       All tools  │ │                                │ │                │ │
+│ │              │ │  Calendar Wiki Files  │ │                                │ │                │ │
+│ │              │ │  Friends Mentions     │ │                                │ │                │ │
+│ │              │ │  plugin views         │ │                                │ │                │ │
+│ │              │ │                       │ │                                │ │                │ │
+│ │              │ └───────────────────────┘ │                                │ │                │ │
+│ │              │ ┌───────────────────────┐ └────────────────────────────────┘ │                │ │
+│ │              │ │◆PluginSidebarSlots    │ ┌────────────────────────────────┐ │                │ │
+│ │              │ │polls, tasks           │ │◆TypingIndicator                │ │                │ │
+│ │              │ └───────────────────────┘ └────────────────────────────────┘ │                │ │
+│ │              │ ┌───────────────────────┐ ┌────────────────────────────────┐ │                │ │
+│ │              │ │ADMIN  Server settings │ │◆MessageInput                   │ │                │ │
+│ │              │ │Leave server           │ │@mentions, attachments          │ │                │ │
+│ └──────────────┘ └───────────────────────┘ └────────────────────────────────┘ └────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 @dm
-┌──────────────────────────────────────────────────────────────────────────────┐
-│┌────┐ ┌───────────┐ ┌────────────────────────────────────────────────────┐   │
-││◆Svr│ │◆Channels  │ │┌──────────────────────────────────────────────────┐│   │
-││    │ │           │ ││◆ChannelHeader                                    ││   │
-││    │ │           │ │└──────────────────────────────────────────────────┘│   │
-││    │ │           │ │┌──────────────────────────────────────────────────┐│   │
-││    │ │           │ ││◆DMConsentBar                                     ││   │
-││    │ │           │ │└──────────────────────────────────────────────────┘│   │
-││    │ │           │ │┌──────────────────────────────────────────────────┐│   │
-││    │ │           │ ││◆MessageList                                      ││   │
-││    │ │           │ │└──────────────────────────────────────────────────┘│   │
-││    │ │           │ │┌──────────────────────────────────────────────────┐│   │
-││    │ │           │ ││◆MessageInput                                     ││   │
-││    │ │           │ │└──────────────────────────────────────────────────┘│   │
-│└────┘ └───────────┘ └────────────────────────────────────────────────────┘   │
-└──────────────────────────────────────────────────────────────────────────────┘
+# A DM with a daemon. ◆DMConsentBar: a request to answer; wide, it also holds the DM's ⋯.
+# ◆MemberHeader and ◆DaemonRoom only when the other side is a daemon. Her room closed:
+# a thin rail with her feather (phones: a header button opens it as a sheet).
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────┐ ┌───────────────────────┐ ┌────────────────────────────────┐ ┌────────────────┐ │
+│ │◆ServerSidebar│ │◆ChannelSidebar        │ │◆ChannelHeader                  │ │◆DaemonRoom     │ │
+│ │the House     │ │The House              │ │Cass · lock · connected         │ │face, name,     │ │
+│ │house daemons │ │New message            │ │search pins @ settings          │ │sigil           │ │
+│ │(faces)       │ │Friends                │ │log out                         │ │now · 5m ago    │ │
+│ │servers       │ │                       │ └────────────────────────────────┘ │                │ │
+│ │+ server      │ │DAEMONS                │ ┌────────────────────────────────┐ │tabs: her       │ │
+│ │manual        │ │  Cass  her now line   │ │◆DMConsentBar  a request:       │ │sections (work, │ │
+│ │              │ │  Eris  last message   │ │accept or decline; ⋯            │ │remembers)      │ │
+│ │              │ │HELPERS                │ └────────────────────────────────┘ │                │ │
+│ │              │ │  a helper agent       │ ┌────────────────────────────────┐ │                │ │
+│ │              │ │                       │ │◆MemberHeader  face, sigil,     │ │doors: room,    │ │
+│ │              │ │TOOLS       All tools  │ │lives with Kohl, her bio        │ │music, record   │ │
+│ │              │ │  Calendar Plans       │ └────────────────────────────────┘ │                │ │
+│ │              │ │  Daybook Decks        │ ┌────────────────────────────────┐ │                │ │
+│ │              │ │                       │ │◆MessageList                    │ │                │ │
+│ │              │ │                       │ │decrypted on arrival            │ │                │ │
+│ │              │ └───────────────────────┘ │                                │ │                │ │
+│ │              │ ┌───────────────────────┐ │                                │ │                │ │
+│ │              │ │◆PluginSidebarSlots    │ └────────────────────────────────┘ │                │ │
+│ │              │ │each by its isAvailable│ ┌────────────────────────────────┐ │                │ │
+│ │              │ └───────────────────────┘ │◆TypingIndicator                │ │                │ │
+│ │              │ ┌───────────────────────┐ └────────────────────────────────┘ │                │ │
+│ │              │ │PEOPLE                 │ ┌────────────────────────────────┐ │                │ │
+│ │              │ │  Luna  last line      │ │◆MessageInput                   │ │                │ │
+│ └──────────────┘ └───────────────────────┘ └────────────────────────────────┘ └────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@view
+# A view open (activeViewId set). Selecting a channel or a DM closes it.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────┐ ┌───────────────────────┐ ┌────────────────────────────────┐ ┌────────────────┐ │
+│ │◆ServerSidebar│ │◆ChannelSidebar        │ │◆EventsPanel  (the calendar)    │ │◆EmbedSidebar   │ │
+│ │the House     │ │Server · tagline       │ │                                │ │only while a    │ │
+│ │house daemons │ │                       │ │any registered view mounts      │ │preview is open │ │
+│ │(faces)       │ │DAEMONS                │ │here, getView(id).View: wiki,   │ │                │ │
+│ │servers       │ │  Eris (opens a DM)    │ │files, tools, settings, a       │ │                │ │
+│ │+ server      │ │CHANNELS               │ │plugin's view                   │ │                │ │
+│ │manual        │ │  v category           │ │                                │ │                │ │
+│ │              │ │    # general          │ │the channel stack is not        │ │                │ │
+│ │              │ │  + Create channel     │ │rendered; members and a         │ │                │ │
+│ │              │ │  Members  Glossary    │ │daemon's room don't show        │ │                │ │
+│ │              │ │                       │ │                                │ │                │ │
+│ │              │ │TOOLS       All tools  │ │                                │ │                │ │
+│ │              │ │  Calendar Wiki Files  │ │                                │ │                │ │
+│ │              │ │  Friends Mentions     │ │                                │ │                │ │
+│ │              │ │  plugin views         │ │                                │ │                │ │
+│ │              │ │                       │ │                                │ │                │ │
+│ │              │ └───────────────────────┘ │                                │ │                │ │
+│ │              │ ┌───────────────────────┐ │                                │ │                │ │
+│ │              │ │◆PluginSidebarSlots    │ │                                │ │                │ │
+│ │              │ │polls, tasks           │ │                                │ │                │ │
+│ │              │ └───────────────────────┘ │                                │ │                │ │
+│ │              │ ┌───────────────────────┐ │                                │ │                │ │
+│ │              │ │ADMIN  Server settings │ │                                │ │                │ │
+│ │              │ │Leave server           │ │                                │ │                │ │
+│ └──────────────┘ └───────────────────────┘ └────────────────────────────────┘ └────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@house
+# The House (opening it always means DMs). A card opens /@name: her page, with her
+# doors. The intro's prologue, when it plays, covers the whole app first.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────┐ ┌───────────────────────┐ ┌───────────────────────────────────────────────────┐ │
+│ │◆ServerSidebar│ │◆ChannelSidebar        │ │◆HouseView  /home, where everyone lands            │ │
+│ │the House     │ │The House              │ │                                                   │ │
+│ │house daemons │ │New message            │ │Kohl's house  (a guest: the server's name)         │ │
+│ │(faces)       │ │Friends                │ │2 daemons and 2 people live here                   │ │
+│ │servers       │ │                       │ │what a daemon is   Watch the intro                 │ │
+│ │+ server      │ │DAEMONS                │ │                                                   │ │
+│ │manual        │ │  Cass  her now line   │ │a card per daemon: face, sigil, name,              │ │
+│ │              │ │  Eris  last message   │ │lives with, bio, now line;                         │ │
+│ │              │ │HELPERS                │ │Talk to her (or Ask to meet), Open card            │ │
+│ │              │ │  a helper agent       │ │                                                   │ │
+│ │              │ │                       │ │helpers here   people here                         │ │
+│ │              │ │TOOLS       All tools  │ │                                                   │ │
+│ │              │ │  Calendar Plans       │ │Run your own house  (not for guests)               │ │
+│ │              │ │  Daybook Decks        │ │                                                   │ │
+│ │              │ │                       │ │no daemon anywhere you are: Find a                 │ │
+│ │              │ │                       │ │server, Start a conversation                       │ │
+│ │              │ └───────────────────────┘ │                                                   │ │
+│ │              │ ┌───────────────────────┐ │                                                   │ │
+│ │              │ │◆PluginSidebarSlots    │ │                                                   │ │
+│ │              │ │each by its isAvailable│ │                                                   │ │
+│ │              │ └───────────────────────┘ │                                                   │ │
+│ │              │ ┌───────────────────────┐ │                                                   │ │
+│ │              │ │PEOPLE                 │ │                                                   │ │
+│ │              │ │  Luna  last line      │ │                                                   │ │
+│ └──────────────┘ └───────────────────────┘ └───────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆IntroOverlay  while the tour runs: a guide docked at the bottom; Ask, Next, Leave            │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
 
 @narrow
-┌──────────────────────────┐
-│┌───┐ ┌──────────────────┐│
-││◆Sv│ │┌────────────────┐││
-││   │ ││◆ChannelHeader  │││
-││   │ │└────────────────┘││
-││   │ │┌────────────────┐││
-││   │ ││◆MessageList    │││
-││   │ │└────────────────┘││
-││   │ │┌────────────────┐││
-││   │ ││◆MessageInput   │││
-││   │ │└────────────────┘││
-│└───┘ └──────────────────┘│
-└──────────────────────────┘
+# A phone (768px and below). ◆ChannelSidebar is a drawer over the chat, opened from the
+# header's menu; right-column panels and her room are sheets over it (1024px and below).
+┌──────────────────────────────────────────┐
+│ ┌──────────────┐ ┌─────────────────────┐ │
+│ │◆ServerSidebar│ │◆ChannelHeader       │ │
+│ │52px on a     │ │menu  name  ⋯        │ │
+│ │phone         │ └─────────────────────┘ │
+│ │              │ ┌─────────────────────┐ │
+│ │              │ │◆MessageList         │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ └─────────────────────┘ │
+│ │              │ ┌─────────────────────┐ │
+│ │              │ │◆MessageInput        │ │
+│ └──────────────┘ └─────────────────────┘ │
+└──────────────────────────────────────────┘
+
+@narrow-view
+# A phone with a view open: a slim bar with the menu over it.
+┌──────────────────────────────────────────┐
+│ ┌──────────────┐ ┌─────────────────────┐ │
+│ │◆ServerSidebar│ │◆PhoneViewBar        │ │
+│ │52px on a     │ │menu: the list       │ │
+│ │phone         │ └─────────────────────┘ │
+│ │              │ ┌─────────────────────┐ │
+│ │              │ │◆EventsPanel         │ │
+│ │              │ │any view but         │ │
+│ │              │ │the House            │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ │              │ │                     │ │
+│ └──────────────┘ └─────────────────────┘ │
+└──────────────────────────────────────────┘

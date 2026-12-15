@@ -1,0 +1,178 @@
+# Components
+
+Every ◆Name drawn in this folder's diagrams, with the file that defines it. Each `## ◆Name` heading
+below is what `daedalus oph check` resolves a ◆ reference against. No diagrams here.
+
+## ◆AgentsTab
+`packages/client/src/components/AgentsTab.tsx`
+
+## ◆ArrivalConsent
+`packages/client/src/components/ArrivalConsent.tsx`
+
+## ◆AuthForm
+`packages/client/src/components/AuthForm.tsx`
+
+## ◆CallView
+`packages/client/src/components/CallView.tsx`
+
+## ◆ChannelHeader
+`packages/client/src/components/ChannelHeader.tsx`
+
+## ◆ChannelSettingsPanel
+`packages/client/src/components/ChannelSettingsPanel.tsx`
+
+## ◆ChannelSidebar
+`packages/client/src/components/ChannelSidebar.tsx`
+
+## ◆ChatView
+`packages/client/src/components/ChatView.tsx`
+
+## ◆CreateEventModal
+`packages/client/src/components/CreateEventModal.tsx`
+
+## ◆DaemonDoors
+`packages/client/src/components/DaemonRoom.tsx`
+
+## ◆DaemonRoom
+`packages/client/src/components/DaemonRoom.tsx`
+
+## ◆DaybookView
+`packages/plugins/daybook/client.tsx`
+
+## ◆DMConsentBar
+`packages/client/src/components/DMConsentBar.tsx`
+
+## ◆DMKeyBackup
+`packages/client/src/components/DMKeyBackup.tsx`
+
+## ◆DMSettingsTab
+`packages/client/src/components/DMSettingsTab.tsx`
+
+## ◆E2EKeyBanner
+`packages/client/src/components/E2EKeyBanner.tsx`
+
+## ◆EmbedSidebar
+`packages/client/src/components/EmbedSidebar.tsx`
+
+## ◆EventDetailPanel
+`packages/client/src/components/EventDetailPanel.tsx`
+
+## ◆EventsMonthView
+`packages/client/src/components/EventsMonthView.tsx`
+
+## ◆EventsPanel
+`packages/client/src/components/EventsPanel.tsx`
+
+## ◆EventsWeekView
+`packages/client/src/components/EventsWeekView.tsx`
+
+## ◆FilesPanel
+`packages/client/src/components/FilesPanel.tsx`
+
+## ◆FloatingVoice
+`packages/client/src/shell/FloatingVoice.tsx`
+
+## ◆FriendsPanel
+`packages/client/src/components/FriendsPanel.tsx`
+
+## ◆FrontDoor
+`packages/client/src/house/FrontDoor.tsx`
+
+## ◆GlossaryEditor
+`packages/client/src/components/GlossaryEditor.tsx`
+
+## ◆GuestCardsTab
+`packages/client/src/components/GuestCardsTab.tsx`
+
+## ◆HouseView
+`packages/client/src/house/HouseView.tsx`
+
+## ◆I18nProvider
+`packages/client/src/i18n/I18nProvider.tsx`
+
+## ◆IntroOverlay
+`packages/client/src/house/IntroOverlay.tsx`
+
+## ◆LinkPhone
+`packages/client/src/components/LinkPhone.tsx`
+
+## ◆LittleGuysTab
+`packages/client/src/components/LittleGuysTab.tsx`
+
+## ◆MemberHeader
+`packages/client/src/components/DaemonRoom.tsx`
+
+## ◆MemberList
+`packages/client/src/components/MemberList.tsx`
+
+## ◆MentionsPanel
+`packages/client/src/components/MentionsPanel.tsx`
+
+## ◆MessageInput
+`packages/client/src/components/MessageInput.tsx`
+
+## ◆MessageItem
+`packages/client/src/components/MessageItem.tsx`
+
+## ◆MessageList
+`packages/client/src/components/MessageList.tsx`
+
+## ◆OnboardingWizard
+`packages/client/src/components/OnboardingWizard.tsx`
+
+## ◆PhoneViewBar
+`packages/client/src/components/PhoneViewBar.tsx`
+
+## ◆PinnedPanel
+`packages/client/src/components/PinnedPanel.tsx`
+
+## ◆PluginSidebarSlots
+`packages/client/src/plugins/PluginSidebarSlots.tsx`
+
+## ◆RightColumn
+`packages/client/src/shell/RightColumn.tsx`
+
+## ◆RolesPanel
+`packages/client/src/components/RolesPanel.tsx`
+
+## ◆ScrollListView
+`packages/client/src/components/ScrollListView.tsx`
+
+## ◆ServerSettingsPanel
+`packages/client/src/components/ServerSettingsPanel.tsx`
+
+## ◆ServerSidebar
+`packages/client/src/components/ServerSidebar.tsx`
+
+## ◆SettingsPanel
+`packages/client/src/components/SettingsPanel.tsx`
+
+## ◆ShellModals
+`packages/client/src/shell/ShellModals.tsx`
+
+## ◆TabbedView
+`packages/client/src/components/TabbedView.tsx`
+
+## ◆ThreadPanel
+`packages/client/src/components/ThreadPanel.tsx`
+
+## ◆ToolsView
+`packages/client/src/views/ToolsView.tsx`
+
+## ◆TwoFactorChallenge
+`packages/client/src/components/TwoFactorChallenge.tsx`
+
+## ◆TwoFactorSettings
+`packages/client/src/components/TwoFactorSettings.tsx`
+
+## ◆TypingIndicator
+`packages/client/src/components/TypingIndicator.tsx`
+
+## ◆VerificationBanner
+`packages/client/src/components/VerificationBanner.tsx`
+
+## ◆VoiceJoinBar
+`packages/client/src/components/VoiceJoinBar.tsx`
+
+## ◆WikiPanel
+`packages/client/src/components/WikiPanel.tsx`

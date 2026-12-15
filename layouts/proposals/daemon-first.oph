@@ -1,4 +1,13 @@
 # ChatView: daemon-first (proposal)
+#
+# As built, checked 2026-12-14 (partly built, so it stays a proposal):
+#   built: daemon faces on the rail (ServerSidebar); Daemons with now lines and People with
+#   last lines (ChannelSidebar); Calendar and Plans under Tools; her room with Now and the
+#   header card (DaemonRoom, MemberHeader); the room as a sheet on phones; the badge on
+#   compact rows too (46c55f6).
+#   not built: a now line in the header; Today/sessions, Commitments, "this reply: what
+#   moved"; the AgentStrip on phones; ‹ instead of ☰. @today-agent-dm is out of date
+#   (the sidebar is grouped; Leave/Block live in the DMConsentBar's ⋯).
 
 @today-agent-dm
 ┌──────────────────────────────────────────────────────────────────────────────┐

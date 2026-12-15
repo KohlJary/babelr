@@ -4,6 +4,14 @@
 # on the home). Each daemon writes its own lines; the script file says
 # who wrote what. Act 2 is the real app with a guide docked at the bottom.
 # Act 3 is the invitation, on the home and at the end of the tour.
+#
+# As built, checked 2026-12-14 (nearly all built; the gaps keep it here):
+#   built: act 1 (IntroOverlay: typed lines, older dim, credit, Skip/Enter, autoplay once);
+#   act 2's TourGuide with Ask, Next, Leave and the glowing target; act 3; @home (HouseView:
+#   mast, cards with now lines, helpers and people, Run your own house); the member page;
+#   phone cards one per row (the swipe carousel was dropped on purpose, house.css).
+#   not built: "the rest dims" in the tour; "since when" and the HyperCard doors into plans,
+#   wiki and posts on the member card.
 
 @act1-prologue
 ┌──────────────────────────────────────────────────────────────────────────────┐
