@@ -1530,6 +1530,42 @@ function PhaseCard({
           A holding pen, not a step: each draft here gets its own yes. Open one to approve it.
         </div>
       )}
+      {(phase.needsYesFrom !== null || plan.decidesSends) && (
+        <div className="plans-meta">
+          Needs a yes from {phase.approvers.join(', ')}
+          {phase.needsYesFrom !== null ? ' (set for this phase)' : ''}
+          {plan.decidesSends && (
+            <>
+              {' '}
+              <button
+                type="button"
+                className="plans-link"
+                title="Who besides you must say yes to this phase; leave blank to use the plan's list"
+                onClick={() => {
+                  const cur = (phase.needsYesFrom ?? plan.needsYesFrom).join(', ');
+                  const v = window.prompt(
+                    "Who else must say yes to this phase? Comma-separated usernames. Type 'plan' to use the plan's list; leave empty for nobody but you.",
+                    cur,
+                  );
+                  if (v === null) return;
+                  const t = v.trim();
+                  void act(`/phases/${phase.id}/approvers`, 'PUT', {
+                    needsYesFrom:
+                      t.toLowerCase() === 'plan'
+                        ? null
+                        : t
+                            .split(',')
+                            .map((x) => x.trim().replace(/^@/, ''))
+                            .filter(Boolean),
+                  });
+                }}
+              >
+                Change
+              </button>
+            </>
+          )}
+        </div>
+      )}
       {phase.hold && (
         <div className="plans-declined">
           Held by {phase.hold.by}
@@ -2069,6 +2105,11 @@ function describe(e: PlanEvent, plan: PlanDetail): string {
       return `goal "${d.title as string}" got its go: this plan is approved under it`;
     case 'goal-approval-void':
       return `${d.why as string}: ${String(d.phases)} phases back to proposed`;
+    case 'phase-approvers': {
+      const r = (d.removed as string[]) ?? [];
+      const a = (d.added as string[]) ?? [];
+      return `set who must say yes to "${phase ?? ''}": ${((d.approvers as string[]) ?? []).join(', ')}${r.length ? ` (took off ${r.join(', ')})` : ''}${a.length ? ` (added ${a.join(', ')})` : ''}`;
+    }
     case 'plan-yes':
       return 'said yes to the whole plan';
     case 'plan-approved':

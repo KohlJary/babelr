@@ -1682,4 +1682,49 @@ describe('a plan discussion is the plan thread (61201de1)', () => {
       ).toBe(200);
     });
   });
+
+  describe("a phase's own approvers (Kohl only)", () => {
+    it('Kohl takes Cass off one phase; nobody else can; the record says who was taken off', async () => {
+      const h = await house();
+      const { slug, phaseId } = await planWithPhase(h, { needsYesFrom: ['cass'] });
+      const two = (
+        await call('POST', `/plans/${slug}/phases`, h.carol, { title: 'Histories' })
+      ).json().phases[1].id as string;
+      await call('POST', `/phases/${phaseId}/propose`, h.carol);
+      await call('POST', `/phases/${two}/propose`, h.carol);
+      let d = (await call('POST', `/phases/${two}/approve`, h.kohl)).json();
+      expect(d.phases[1]).toMatchObject({ status: 'proposed', awaiting: ['cass'] });
+
+      for (const who of [h.cass, h.carol]) {
+        expect(
+          (await call('PUT', `/phases/${two}/approvers`, who, { needsYesFrom: [] })).status,
+        ).toBe(403);
+      }
+      // Kohl's yes was already in: with cass off, it's approved.
+      d = (await call('PUT', `/phases/${two}/approvers`, h.kohl, { needsYesFrom: [] })).json();
+      expect(d.phases[1]).toMatchObject({
+        status: 'approved',
+        needsYesFrom: [],
+        approvers: ['kohl'],
+      });
+      // The other phase still inherits the plan's list.
+      expect(d.phases[0]).toMatchObject({ needsYesFrom: null, approvers: ['kohl', 'cass'] });
+      // Cass can no longer approve, hold or decline that phase.
+      expect((await call('POST', `/phases/${two}/hold`, h.cass)).status).toBe(403);
+
+      const events = (await call('GET', `/plans/${slug}/events`, h.cass)).json();
+      const ev = events.find((e: { action: string }) => e.action === 'phase-approvers');
+      expect(ev.detail).toMatchObject({ removed: ['cass'], added: [], approvers: ['kohl'] });
+      expect(ev.actor.name).toBe('kohl');
+
+      // Adding someone to an approved phase takes it back: their yes is their own.
+      d = (
+        await call('PUT', `/phases/${two}/approvers`, h.kohl, { needsYesFrom: ['carol'] })
+      ).json();
+      expect(d.phases[1]).toMatchObject({ status: 'proposed', approvers: ['kohl', 'carol'] });
+      // Back to the plan's list.
+      d = (await call('PUT', `/phases/${two}/approvers`, h.kohl, { needsYesFrom: null })).json();
+      expect(d.phases[1]).toMatchObject({ needsYesFrom: null, approvers: ['kohl', 'cass'] });
+    });
+  });
 });

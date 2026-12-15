@@ -204,6 +204,11 @@ export interface PlanPhase {
   hold: { by: string; at: string; reason: string } | null;
   /** Approved or changed without an approver looking: shown in the digest until seen. */
   unseen: Unseen | null;
+  /** This phase's own required approvers besides the owner, when Kohl set
+   * them; null inherits the plan's needsYesFrom. */
+  needsYesFrom: string[] | null;
+  /** Usernames whose yes approves this phase. */
+  approvers: string[];
   /** When it last became proposed (the silence clock). */
   proposedAt: string | null;
   /** Usernames still to say yes, while proposed. */
@@ -475,7 +480,14 @@ interface PhaseRow {
   held_at: string | Date | null;
   hold_reason: string;
   unseen: Unseen | null;
+  needs_yes_from: string[] | string | null;
 }
+
+/** A phase's own needsYesFrom, or null when it inherits the plan's. */
+const phaseNeeds = (f: { needs_yes_from?: string[] | string | null }): string[] | null =>
+  f.needs_yes_from === null || f.needs_yes_from === undefined
+    ? null
+    : json<string[]>(f.needs_yes_from);
 interface ItemRow {
   id: string;
   plan_id: string;
@@ -838,6 +850,11 @@ export default definePlugin({
         );
       `,
     },
+    {
+      id: 7,
+      name: 'phase-approvers',
+      up: `ALTER TABLE plugin_plans_phases ADD COLUMN IF NOT EXISTS needs_yes_from JSONB;`,
+    },
   ],
 
   serverRoutes: async (fastify) => {
@@ -884,10 +901,13 @@ export default definePlugin({
       return rows[0]?.name ?? n;
     }
 
-    async function approversOf(plan: Plan): Promise<string[]> {
+    /** Whose yes approves: the server's owner, then the phase's own
+     * needsYesFrom when it has one (else the plan's), then the goal's owner
+     * under a goal with a go. */
+    async function approversOf(plan: Plan, needs: string[] | null = null): Promise<string[]> {
       const owner = await ownerName(plan.serverId);
       const out = owner ? [owner] : [];
-      for (const raw of plan.needsYesFrom) {
+      for (const raw of needs ?? plan.needsYesFrom) {
         const n = await accountName(raw);
         if (!out.some((o) => o.toLowerCase() === n.toLowerCase())) out.push(n);
       }
@@ -944,6 +964,13 @@ export default definePlugin({
       return w.whole ? { how: 'whole', names: need, extra: {} } : null;
     }
 
+    async function phaseApprovers(plan: Plan, phaseId: string): Promise<string[]> {
+      const rows = (await db.execute(
+        sql`SELECT needs_yes_from FROM plugin_plans_phases WHERE id = ${phaseId}`,
+      )) as unknown as { needs_yes_from: string[] | string | null }[];
+      return approversOf(plan, rows[0] ? phaseNeeds(rows[0]) : null);
+    }
+
     /** Under a cover, a draft or proposed phase is approved now (as far as the cover speaks). */
     async function applyCover(
       plan: Plan,
@@ -952,7 +979,7 @@ export default definePlugin({
       surface: string,
       unseen: Unseen | null,
     ): Promise<boolean> {
-      const c = await coverOf(plan);
+      const c = await coverOf(plan, await phaseApprovers(plan, phaseId));
       if (!c) return false;
       return approveWithout(
         plan,
@@ -1033,7 +1060,7 @@ export default definePlugin({
             WHERE id = ${phaseId} AND status IN ('draft', 'proposed') AND held_by IS NULL`,
       )) as unknown as { status: PhaseStatus }[];
       if (!cur.length) return false;
-      const approvers = await approversOf(plan);
+      const approvers = await phaseApprovers(plan, phaseId);
       const said = (await db.execute(
         sql`SELECT actor_name FROM plugin_plans_approvals WHERE phase_id = ${phaseId}`,
       )) as unknown as { actor_name: string }[];
@@ -1286,6 +1313,11 @@ export default definePlugin({
       const approvers = await approversOf(plan);
       const whole = await wholeOf(plan, approvers);
       const goal = await goalOfPlan(plan);
+      const own = new Map<string, string[]>();
+      for (const f of phases) {
+        const n = phaseNeeds(f);
+        if (n) own.set(f.id, await approversOf(plan, n));
+      }
       return {
         ...plan,
         underGoal: goal
@@ -1301,7 +1333,10 @@ export default definePlugin({
         phases: phases.map((f) => {
           const mine = approvals.filter((a) => a.phase_id === f.id);
           const pen = isPen(items, f.id);
+          const its = own.get(f.id) ?? approvers;
           return {
+            needsYesFrom: phaseNeeds(f),
+            approvers: its,
             id: f.id,
             position: Number(f.position),
             title: f.title,
@@ -1322,7 +1357,7 @@ export default definePlugin({
             awaiting:
               f.status === 'proposed' && !pen && !f.held_by
                 ? awaiting(
-                    approvers,
+                    its,
                     mine.map((a) => a.actor_name),
                   )
                 : [],
@@ -1649,7 +1684,7 @@ export default definePlugin({
       try {
         const actor = me(request);
         const { plan, phase } = await phaseFor(actor, request.params.id);
-        const approvers = await approversOf(plan);
+        const approvers = await approversOf(plan, phaseNeeds(phase));
         const mine = actor.preferredUsername.toLowerCase();
         if (!approvers.some((n) => n.toLowerCase() === mine)) {
           throw new PlanError(
@@ -1710,7 +1745,7 @@ export default definePlugin({
         try {
           const actor = me(request);
           const { plan, phase } = await phaseFor(actor, request.params.id);
-          const approvers = await approversOf(plan);
+          const approvers = await approversOf(plan, phaseNeeds(phase));
           if (!approvers.some((n) => n.toLowerCase() === actor.preferredUsername.toLowerCase())) {
             throw new PlanError('only an approver can decline a phase', 403);
           }
@@ -1778,7 +1813,7 @@ export default definePlugin({
         try {
           const actor = me(request);
           const { plan, phase } = await phaseFor(actor, request.params.id);
-          const approvers = await approversOf(plan);
+          const approvers = await approversOf(plan, phaseNeeds(phase));
           if (!approvers.some((n) => n.toLowerCase() === actor.preferredUsername.toLowerCase())) {
             throw new PlanError('only an approver can reopen a phase', 403);
           }
@@ -2186,6 +2221,77 @@ export default definePlugin({
       },
     );
 
+    // Kohl sets who must say yes to one phase (Kohl, 2026-12-15: a phase of
+    // synthetic daemons only needn't wait on Cass, whose line is her data).
+    // needsYesFrom replaces the plan's list for this phase; null inherits it.
+    // The server's owner, as a person, only: nobody else, and no agent.
+    fastify.put<{ Params: { id: string }; Body: { needsYesFrom?: unknown } }>(
+      '/phases/:id/approvers',
+      async (request, reply) => {
+        try {
+          const actor = me(request);
+          const { plan, phase } = await phaseFor(actor, request.params.id);
+          if (!(await isServerOwner(plan.serverId, actor))) {
+            throw new PlanError(
+              "only the server's owner, from their own account, sets a phase's approvers",
+              403,
+            );
+          }
+          const raw = request.body?.needsYesFrom;
+          const want = raw === null ? null : names(raw);
+          const before = phaseNeeds(phase);
+          if (JSON.stringify(want) === JSON.stringify(before)) return await detail(plan, actor);
+          const was = await approversOf(plan, before);
+          const now = await approversOf(plan, want);
+          const lower = (xs: string[]) => xs.map((x) => x.toLowerCase());
+          const removed = was.filter((n) => !lower(now).includes(n.toLowerCase()));
+          const added = now.filter((n) => !lower(was).includes(n.toLowerCase()));
+          const surface = surfaceOf(request.headers, actor);
+          await db.execute(
+            sql`UPDATE plugin_plans_phases
+                SET needs_yes_from = ${want === null ? null : JSON.stringify(want)}::jsonb, updated_at = NOW()
+                WHERE id = ${phase.id}`,
+          );
+          // Removed people see it in the plan's history, by name.
+          await log(
+            plan,
+            actor,
+            surface,
+            'phase-approvers',
+            { before, after: want, removed, added, approvers: now },
+            { phaseId: phase.id },
+          );
+          if (added.length && phase.status === 'approved') {
+            // Someone newly required hasn't said yes to what's approved.
+            await voidApproval(plan, phase.id, actor, surface, true);
+          } else if (phase.status === 'proposed' && !phase.held_by) {
+            // Fewer to wait on: if everyone left has said yes, it's approved.
+            const said = (await db.execute(
+              sql`SELECT actor_name FROM plugin_plans_approvals WHERE phase_id = ${phase.id}`,
+            )) as unknown as { actor_name: string }[];
+            if (
+              said.length &&
+              awaiting(
+                now,
+                said.map((r) => r.actor_name),
+              ).length === 0
+            ) {
+              await setPhase(plan, phase, actor, surface, 'approved', 'phase-approved', {
+                how: 'click',
+                approvers: now,
+                why: 'everyone still required had said yes',
+              });
+            } else {
+              await applyCover(plan, phase.id, actor, surface, null);
+            }
+          }
+          return await detail(plan, actor);
+        } catch (err) {
+          return fail(reply, err);
+        }
+      },
+    );
+
     // Hold: an approver's veto. The phase stays proposed (an approved one
     // goes back) whatever else says yes, until its holder lifts it.
     fastify.post<{ Params: { id: string }; Body: { reason?: unknown } }>(
@@ -2194,7 +2300,7 @@ export default definePlugin({
         try {
           const actor = me(request);
           const { plan, phase } = await phaseFor(actor, request.params.id);
-          if (!isApprover(await approversOf(plan), actor)) {
+          if (!isApprover(await approversOf(plan, phaseNeeds(phase)), actor)) {
             throw new PlanError('only an approver can hold a phase', 403);
           }
           if (!['draft', 'proposed', 'approved'].includes(phase.status)) {
@@ -2266,7 +2372,7 @@ export default definePlugin({
       try {
         const actor = me(request);
         const { plan, phase } = await phaseFor(actor, request.params.id);
-        if (!isApprover(await approversOf(plan), actor)) {
+        if (!isApprover(await approversOf(plan, phaseNeeds(phase)), actor)) {
           throw new PlanError('only an approver can mark a phase seen', 403);
         }
         await db.execute(sql`UPDATE plugin_plans_phases SET unseen = NULL WHERE id = ${phase.id}`);
