@@ -23,7 +23,12 @@ beforeEach(async () => {
 });
 
 async function inject(method: 'GET' | 'POST', url: string, cookie: string, payload?: object) {
-  const res = await app.inject({ method, url, headers: { cookie }, ...(payload ? { payload } : {}) });
+  const res = await app.inject({
+    method,
+    url,
+    headers: { cookie },
+    ...(payload ? { payload } : {}),
+  });
   return { status: res.statusCode, json: () => JSON.parse(res.body) };
 }
 
@@ -48,18 +53,34 @@ async function house() {
 describe('thing threads', () => {
   it('gives every member the same thread for a thing, and a different one per thing', async () => {
     const { kohl, robin, serverId } = await house();
-    const a = await inject('POST', `/servers/${serverId}/things/plan/a-stranger-can-run-a-daemon/thread`, kohl.cookie);
+    const a = await inject(
+      'POST',
+      `/servers/${serverId}/things/plan/a-stranger-can-run-a-daemon/thread`,
+      kohl.cookie,
+    );
     expect(a.status).toBe(200);
-    const again = await inject('POST', `/servers/${serverId}/things/plan/a-stranger-can-run-a-daemon/thread`, robin.cookie);
+    const again = await inject(
+      'POST',
+      `/servers/${serverId}/things/plan/a-stranger-can-run-a-daemon/thread`,
+      robin.cookie,
+    );
     expect(again.json().chatId).toBe(a.json().chatId);
-    const poll = await inject('POST', `/servers/${serverId}/things/poll/a-stranger-can-run-a-daemon/thread`, kohl.cookie);
+    const poll = await inject(
+      'POST',
+      `/servers/${serverId}/things/poll/a-stranger-can-run-a-daemon/thread`,
+      kohl.cookie,
+    );
     expect(poll.json().chatId).not.toBe(a.json().chatId);
   });
 
   it('works as a channel for members: post, then read back', async () => {
     const { robin, kohl, serverId } = await house();
-    const { chatId } = (await inject('POST', `/servers/${serverId}/things/poll/lunch/thread`, robin.cookie)).json();
-    const sent = await inject('POST', `/channels/${chatId}/messages`, robin.cookie, { content: 'tacos' });
+    const { chatId } = (
+      await inject('POST', `/servers/${serverId}/things/poll/lunch/thread`, robin.cookie)
+    ).json();
+    const sent = await inject('POST', `/channels/${chatId}/messages`, robin.cookie, {
+      content: 'tacos',
+    });
     expect(sent.status).toBeLessThan(300);
     const read = await inject('GET', `/channels/${chatId}/messages`, kohl.cookie);
     expect(JSON.stringify(read.json())).toContain('tacos');
@@ -67,9 +88,16 @@ describe('thing threads', () => {
 
   it('refuses people outside the server, to open or to post', async () => {
     const { robin, mallory, serverId } = await house();
-    expect((await inject('POST', `/servers/${serverId}/things/plan/x/thread`, mallory.cookie)).status).toBe(403);
-    const { chatId } = (await inject('POST', `/servers/${serverId}/things/plan/x/thread`, robin.cookie)).json();
-    expect((await inject('POST', `/channels/${chatId}/messages`, mallory.cookie, { content: 'hi' })).status).toBe(403);
+    expect(
+      (await inject('POST', `/servers/${serverId}/things/plan/x/thread`, mallory.cookie)).status,
+    ).toBe(403);
+    const { chatId } = (
+      await inject('POST', `/servers/${serverId}/things/plan/x/thread`, robin.cookie)
+    ).json();
+    expect(
+      (await inject('POST', `/channels/${chatId}/messages`, mallory.cookie, { content: 'hi' }))
+        .status,
+    ).toBe(403);
     expect((await inject('GET', `/channels/${chatId}/messages`, mallory.cookie)).status).toBe(403);
   });
 
@@ -82,7 +110,12 @@ describe('thing threads', () => {
 
   it('refuses a bad kind or slug', async () => {
     const { kohl, serverId } = await house();
-    expect((await inject('POST', `/servers/${serverId}/things/PLAN/x/thread`, kohl.cookie)).status).toBe(400);
-    expect((await inject('POST', `/servers/${serverId}/things/plan/-leading-dash/thread`, kohl.cookie)).status).toBe(400);
+    expect(
+      (await inject('POST', `/servers/${serverId}/things/PLAN/x/thread`, kohl.cookie)).status,
+    ).toBe(400);
+    expect(
+      (await inject('POST', `/servers/${serverId}/things/plan/-leading-dash/thread`, kohl.cookie))
+        .status,
+    ).toBe(400);
   });
 });

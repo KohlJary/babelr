@@ -45,7 +45,8 @@ export function ThingThread({
   const chat = useChat(actor, chatId, false);
   const { settings } = useTranslationSettings();
   const { translations, isTranslating } = useTranslation(chat.messages, settings);
-  if (failed) return <div className="thing-thread thing-thread-empty">{t('things.threadUnavailable')}</div>;
+  if (failed)
+    return <div className="thing-thread thing-thread-empty">{t('things.threadUnavailable')}</div>;
   return (
     <section className="thing-thread">
       <h4 className="thing-thread-title">{t('things.thread')}</h4>
@@ -62,7 +63,11 @@ export function ThingThread({
         actor={actor}
       />
       <TypingIndicator users={chat.typingUsers} />
-      <MessageInput onSend={chat.sendMessage} disabled={!chat.connected} onTyping={chat.notifyTyping} />
+      <MessageInput
+        onSend={chat.sendMessage}
+        disabled={!chat.connected}
+        onTyping={chat.notifyTyping}
+      />
     </section>
   );
 }
