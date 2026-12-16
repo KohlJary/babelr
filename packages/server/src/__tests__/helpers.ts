@@ -32,6 +32,7 @@ import auditRoutes from '../routes/audit.ts';
 import searchRoutes from '../routes/search.ts';
 import agentRoutes from '../routes/agents.ts';
 import houseRoutes from '../routes/house.ts';
+import agentPanelRoutes from '../routes/agent-panel.ts';
 import pluginSettingsRoutes from '../routes/plugin-settings.ts';
 import locationRoutes from '../routes/location.ts';
 import serverAgentRoutes from '../routes/server-agents.ts';
@@ -170,6 +171,7 @@ export async function createTestApp(
   await app.register(auditRoutes);
   await app.register(searchRoutes);
   await app.register(houseRoutes);
+  await app.register(agentPanelRoutes);
   await app.register(pluginSettingsRoutes);
   await app.register(locationRoutes);
   await app.register(agentRoutes);

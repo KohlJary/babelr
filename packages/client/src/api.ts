@@ -1214,6 +1214,22 @@ export async function getFrontDoor(): Promise<FrontDoorView> {
   return apiFetch('/house/front');
 }
 
+/** An agent's panel (Plans 45ef447c), if it shows you one: null when it has
+ *  none or didn't name you, which the server answers alike (404). */
+export async function getAgentPanel(
+  userId: string,
+): Promise<import('@babelr/shared').AgentPanel | null> {
+  try {
+    const r = await apiFetch<{ panel: import('@babelr/shared').AgentPanel | null }>(
+      `/users/${encodeURIComponent(userId)}/panel`,
+    );
+    return r.panel;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 404) return null;
+    throw err;
+  }
+}
+
 /** "Let the house get to know you": true, false, or null (not answered: off). */
 export async function getGetToKnow(): Promise<{ on: boolean | null; links: string[] }> {
   return apiFetch('/me/get-to-know');

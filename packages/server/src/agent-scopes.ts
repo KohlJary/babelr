@@ -177,6 +177,11 @@ export const ROUTE_SCOPES: Record<string, ScopeRule> = {
   // Its own bio on its card, in its own words (routes/house.ts). Same scope
   // as the now line: what the agent says about itself.
   'PUT /me/bio': { scope: 'status:write', action: 'agent.bio' },
+  // Its panel beside its DM (routes/agent-panel.ts): written like its now line;
+  // read by the agent itself and the viewers it named, nobody else.
+  'PUT /me/panel': { scope: 'status:write', action: 'agent.panel' },
+  'GET /me/panel': { scope: null, action: 'panel.read.own' },
+  'GET /users/:userId/panel': { scope: null, action: 'panel.read' },
   // Putting its own card on the front door, the page before sign-in
   // (routes/house.ts), or taking it off. Its own yes or no, so no scope.
   'GET /me/front-door': { scope: null, action: 'frontdoor.read' },

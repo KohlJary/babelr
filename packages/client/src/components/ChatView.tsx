@@ -41,6 +41,7 @@ import type { EmbedNavCtx } from '../embeds/registry';
 import { isDaemon, parseWikiRefs, type WikiRefKind } from '@babelr/shared';
 import { getEmbed } from '../embeds/registry';
 import { DaemonRoom, MemberHeader, useRoomOpen } from './DaemonRoom';
+import { AgentPanelView, useAgentPanel } from './AgentPanel';
 import { getView, listViews, type ViewHostContext, type ViewState } from '../views/registry';
 import { useVoice } from '../hooks/useVoice';
 import { useMembers } from '../hooks/useMembers';
@@ -336,6 +337,17 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
       : null;
   const roomMember = roomPeer ? (house?.agents.find((a) => a.id === roomPeer.id) ?? null) : null;
   const [roomOpen, toggleRoom] = useRoomOpen(roomPeer?.preferredUsername ?? null);
+  // An agent's own panel (Plans 45ef447c), if it shows you one: in a daemon's
+  // room as a tab, beside any other agent's DM as its own slot.
+  const dmAgent =
+    dmMode && selectedDM && selectedDM.participants.length === 2
+      ? (selectedDM.participants.find((p) => p.id !== actor.id && !!p.kind) ?? null)
+      : null;
+  const agentPanel = useAgentPanel(dmAgent?.id ?? null);
+  const panelPeer = agentPanel && dmAgent && !roomPeer ? dmAgent : null;
+  const [panelOpen, togglePanel] = useRoomOpen(
+    panelPeer ? `panel.${panelPeer.preferredUsername}` : null,
+  );
   // A view opens beside the chat, in the right-hand stack, when there's a
   // conversation to keep in view and the screen is wide enough for both. With
   // no conversation open (or the House home, or a narrow screen) it fills the
@@ -834,13 +846,23 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
                     (c) => (c.unread ?? 0) > 0 && !(dmMode && c.id === selectedDM?.id),
                   )}
                   menuItems={dmMode && selectedDM ? dmMenuItems(selectedDM) : undefined}
-                  onOpenRoom={roomPeer && !roomOpen ? toggleRoom : undefined}
+                  onOpenRoom={
+                    roomPeer && !roomOpen
+                      ? toggleRoom
+                      : panelPeer && !panelOpen
+                        ? togglePanel
+                        : undefined
+                  }
                   roomLabel={
                     roomPeer
                       ? t('channelHeader.roomOf', {
                           name: roomPeer.displayName ?? roomPeer.preferredUsername,
                         })
-                      : undefined
+                      : panelPeer
+                        ? t('channelHeader.panelOf', {
+                            name: panelPeer.displayName ?? panelPeer.preferredUsername,
+                          })
+                        : undefined
                   }
                 />
                 {voice.state.channelId &&
@@ -1079,10 +1101,33 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
                         avatarUrl: roomPeer!.avatarUrl,
                       }}
                       member={roomMember}
+                      panel={agentPanel}
                       openView={openView}
                       openEmbed={(kind, slug) => setEmbedSidebar({ kind, slug, expand: true })}
                     />
                   </div>
+                ),
+              },
+              {
+                // Any other agent's panel beside its DM, when it shows you one.
+                id: 'agent-panel',
+                active: !!panelPeer && panelOpen,
+                label: t('channelHeader.panelOf', {
+                  name: panelPeer?.displayName ?? panelPeer?.preferredUsername ?? '',
+                }),
+                onClose: togglePanel,
+                render: () => (
+                  <SidePanel
+                    title={
+                      agentPanel?.title ??
+                      t('channelHeader.panelOf', {
+                        name: panelPeer!.displayName ?? panelPeer!.preferredUsername,
+                      })
+                    }
+                    onClose={togglePanel}
+                  >
+                    <AgentPanelView panel={agentPanel!} />
+                  </SidePanel>
                 ),
               },
               {

@@ -114,3 +114,35 @@ export interface HouseIntro {
   /** The last word, and the invitation. */
   end: { by: string; text: string | null; cta: string; href: string };
 }
+
+/**
+ * An agent's panel (Plans 45ef447c): what an agent shows beside its DM, in
+ * its own words, to the viewers it chose. Babelr only stores and shows it;
+ * it never knows what the agent is. Plain text only: no HTML, no markup.
+ */
+export type PanelBlock =
+  | { type: 'text'; text: string }
+  | { type: 'facts'; items: { label: string; value: string }[] }
+  | { type: 'list'; items: string[] }
+  | { type: 'link'; label: string; url: string };
+
+export interface PanelSection {
+  id: string;
+  title: string;
+  blocks: PanelBlock[];
+}
+
+/**
+ * Who sees it, besides the agent itself: local usernames, plus two words,
+ * `@sponsor` (the person who sponsors the agent) and `@everyone` (anyone
+ * signed in to this Babelr). Empty: nobody but the agent.
+ */
+export type PanelViewer = string;
+
+export interface AgentPanel {
+  title: string | null;
+  sections: PanelSection[];
+  updatedAt: string;
+  /** Only in the agent's own copy: who it shows the panel to. */
+  viewers?: PanelViewer[];
+}

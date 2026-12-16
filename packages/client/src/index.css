@@ -9637,6 +9637,47 @@ textarea.modal-input {
   overflow-y: auto;
   padding: 0.5rem 0.9rem;
 }
+/* An agent's own panel (Plans 45ef447c): plain text, facts, lists, links. */
+.agent-panel {
+  padding: 0.25rem 0;
+  overflow-wrap: anywhere;
+}
+.agent-panel-section + .agent-panel-section {
+  margin-top: 0.9rem;
+}
+.agent-panel-section h3 {
+  font-size: 0.95em;
+  margin: 0 0 0.35rem;
+}
+.agent-panel-text {
+  white-space: pre-wrap;
+  margin: 0 0 0.5rem;
+}
+.agent-panel-facts {
+  margin: 0 0 0.5rem;
+}
+.agent-panel-facts div {
+  display: flex;
+  gap: 0.5rem;
+}
+.agent-panel-facts dt {
+  opacity: 0.65;
+  min-width: 6rem;
+}
+.agent-panel-facts dd {
+  margin: 0;
+}
+.agent-panel-list {
+  margin: 0 0 0.5rem;
+  padding-left: 1.1rem;
+}
+.agent-panel-link {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+}
+.agent-panel-updated {
+  margin-top: 0.75rem;
+}
 .daemon-room-doors {
   display: flex;
   flex-wrap: wrap;

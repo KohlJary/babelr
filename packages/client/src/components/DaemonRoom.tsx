@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MIT
 import { createElement, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import type { HouseMember } from '@babelr/shared';
+import type { AgentPanel } from '@babelr/shared';
 import { useResizableWidth } from '../hooks/useResizableWidth';
+import { AgentPanelView } from './AgentPanel';
 import { usePluginSettings } from '../plugins/plugin-settings';
 import {
   useDaemonDoors,
@@ -23,7 +25,11 @@ interface DaemonRoomProps {
   member?: HouseMember | null;
   openView: (id: string, state?: Record<string, unknown>) => void;
   openEmbed: (kind: string, slug: string) => void;
+  /** The panel the daemon publishes itself (Plans 45ef447c), if it shows you one. */
+  panel?: AgentPanel | null;
 }
+
+const PANEL_TAB = 'agent:panel';
 
 const openKey = (name: string) => `babelr.room.${name}.open`;
 
@@ -74,13 +80,18 @@ function ago(at: string): string {
   return h < 24 ? `${h} h ago` : `${Math.round(h / 24)} d ago`;
 }
 
-export function DaemonRoom({ daemon, member, openView, openEmbed }: DaemonRoomProps) {
+export function DaemonRoom({ daemon, member, openView, openEmbed, panel }: DaemonRoomProps) {
   const { width, onHandleDown } = useResizableWidth('room', 340);
   const sections = useSections(daemon.name);
   const inline = sections.filter((s) => s.place === 'section');
   const doors = sections.filter((s) => s.place === 'door');
   const [tab, setTab] = useState<string | null>(null);
-  const active = inline.find((s) => `${s.pluginId}:${s.id}` === tab) ?? inline[0];
+  // Its own panel is a tab beside the plugins' sections; with no section, it's the room.
+  const showPanel = !!panel && (tab === PANEL_TAB || inline.length === 0);
+  const active = showPanel
+    ? undefined
+    : (inline.find((s) => `${s.pluginId}:${s.id}` === tab) ?? inline[0]);
+  const tabCount = inline.length + (panel ? 1 : 0);
   const props = (s: DaemonSectionDefinition): DaemonSectionProps => ({
     daemon: { name: daemon.name, label: daemon.label },
     routeBase: s.routeBase,
@@ -107,7 +118,7 @@ export function DaemonRoom({ daemon, member, openView, openEmbed }: DaemonRoomPr
         </div>
       </header>
 
-      {inline.length > 1 && (
+      {tabCount > 1 && (
         <nav className="daemon-room-tabs">
           {inline.map((s) => {
             const key = `${s.pluginId}:${s.id}`;
@@ -122,11 +133,22 @@ export function DaemonRoom({ daemon, member, openView, openEmbed }: DaemonRoomPr
               </button>
             );
           })}
+          {panel && (
+            <button
+              type="button"
+              className={`daemon-room-tab${showPanel ? ' active' : ''}`}
+              onClick={() => setTab(PANEL_TAB)}
+            >
+              {panel.title ?? 'Panel'}
+            </button>
+          )}
         </nav>
       )}
 
       <div className="daemon-room-body">
-        {active?.render ? (
+        {showPanel ? (
+          <AgentPanelView panel={panel!} />
+        ) : active?.render ? (
           (createElement(active.render as never, props(active)) as ReactNode)
         ) : (
           <p className="daemon-room-muted">

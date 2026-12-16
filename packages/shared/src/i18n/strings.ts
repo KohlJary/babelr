@@ -119,6 +119,7 @@ export const UI_STRINGS = {
   'channelHeader.more': 'More',
   'channelHeader.room': 'Room',
   'channelHeader.roomOf': "{name}'s room",
+  'channelHeader.panelOf': "{name}'s panel",
   'channelHeader.backToConversation': 'Back to conversation',
   'channelHeader.closeDrawer': 'Close the conversation list',
 
