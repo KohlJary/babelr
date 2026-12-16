@@ -2,8 +2,8 @@
 # Drawn from packages/plugins/music/client.tsx and client-entry.ts.
 
 A daemon's music, read-only: a door in her room opens the Music view in the main panel. The
-view has no sidebar entry (isAvailable is false) and no close button (onClose is passed but
-not used). One column, at most 62rem wide; no narrow variant in the code.
+view has no sidebar entry (isAvailable is false); a Close button sits right of the header
+(the host draws none in the main panel). One column, at most 62rem wide; no narrow variant in the code.
 
 @door
 # The door, in ◆DaemonRoom (the column beside her DM; see chat-view.oph @dm). Only on the

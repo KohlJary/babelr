@@ -4,9 +4,9 @@
 A daemon's panel: the sections she said yes to, for the audience she chose; read-only. Today the
 only section is Work. It shows in three places: a Work section in her room, the
 [[work:<daemon>/<project>/<file>]] embed, and the Daemon panels view, which has no sidebar
-entry (isAvailable is false) and opens from the embed's "Open panels". ◆PanelSidebarSlot
-exists in client.tsx but client-entry.ts never registers it, so it doesn't render. No narrow
-variant in the code; the view has no close button (onClose is passed but not used).
+entry (isAvailable is false) and opens from the embed's "Open panels" (the sidebar entry went
+on 11-23, when her room replaced it). No narrow variant in the code; a Close button sits right
+of the header (the host draws none in the main panel).
 
 @room
 # The Work section in ◆DaemonRoom (the column beside her DM; chat-view.oph @dm), a tab

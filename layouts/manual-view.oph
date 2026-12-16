@@ -7,8 +7,9 @@
 
 @desktop
 # Resolving the manual server's id: renders nothing. If that call fails, the view closes.
-# isManual only changes the title and the embed prefix ([[man:slug]], not [[wiki:slug]]).
-# [+ New page], [Edit] and [Delete] render as on any wiki; what the server allows isn't drawn.
+# isManual changes the title and the embed prefix ([[man:slug]], not [[wiki:slug]]), and
+# makes it read-only: no New page, Edit, Delete, Set as home or Restore (the server refuses
+# every write to the manual; nobody is a member of it).
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
 │◆WikiPanel  isManual                                                                            │
 │ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
@@ -16,11 +17,11 @@
 │ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
 │ ┌──────────────────────┐ ┌──────────────────────────────────────┐ ┌──────────────────────────┐ │
 │ │wiki-sidebar          │ │wiki-content                          │ │wiki-right-sidebar        │ │
-│ │[+ New page]          │ │Parent / This page                    │ │[Discussion] [History]    │ │
+│ │                      │ │Parent / This page                    │ │[Discussion] [History]    │ │
 │ │[Search pages…]       │ │Title                                 │ │[Linked from (n)] if any  │ │
-│ │                      │ │[Edit] [Delete]                       │ │                          │ │
-│ │TAGS  (any tagged)    │ │(no Set as home: no role              │ │as in the wiki            │ │
-│ │                      │ │is passed)                            │ │                          │ │
+│ │                      │ │(read-only: no Edit or Delete)        │ │                          │ │
+│ │TAGS  (any tagged)    │ │                                      │ │as in the wiki            │ │
+│ │                      │ │                                      │ │                          │ │
 │ │PAGES                 │ │[[man:slug]] copy ·                   │ │                          │ │
 │ │▾ a page              │ │Last edited by name                   │ │                          │ │
 │ │   child page         │ │                                      │ │                          │ │

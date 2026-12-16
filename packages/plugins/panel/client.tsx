@@ -71,21 +71,6 @@ function useDaemons(routeBase: string): Daemon[] | null {
   return list;
 }
 
-export function PanelSidebarSlot(props: { host: unknown; routeBase: string }) {
-  const host = props.host as { openView: (id: string) => void };
-  const daemons = useDaemons(props.routeBase);
-  if (!daemons || daemons.length === 0) return null;
-  return (
-    <button
-      type="button"
-      className="sidebar-item add-channel"
-      onClick={() => host.openView('panel')}
-    >
-      🪶 Daemon panels
-    </button>
-  );
-}
-
 /** **bold**, *italic* and `code` inside a line, as React nodes (no HTML is injected). */
 function inline(text: string): ReactNode[] {
   const out: ReactNode[] = [];
@@ -210,7 +195,12 @@ export function PanelView(props: { routeBase: string; onClose: () => void }) {
 
   return (
     <section style={wrap}>
-      <h2 style={{ margin: '0 0 0.5rem' }}>🪶 Daemon panels</h2>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+        <h2 style={{ margin: '0 0 0.5rem' }}>🪶 Daemon panels</h2>
+        <button type="button" onClick={props.onClose} style={{ marginLeft: 'auto' }}>
+          Close
+        </button>
+      </div>
       {daemons && daemons.length === 0 && (
         <p style={muted}>No daemon has shared a panel with you.</p>
       )}

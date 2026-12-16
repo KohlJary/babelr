@@ -123,6 +123,7 @@ const STYLE = `
              radial-gradient(30% 40% at 90% 80%,color-mix(in srgb,var(--h2) 22%,transparent),transparent 70%);
   filter:blur(8px);opacity:.9}
 .dbk-hero>*{position:relative}
+.dbk-hero>.dbk-close{position:absolute;top:1rem;right:1rem}
 .dbk-kicker{text-transform:uppercase;letter-spacing:.18em;font-size:.72rem;color:var(--dbk-mute)}
 .dbk-title{font-size:clamp(2rem,4vw,3.2rem);font-weight:800;line-height:1.05;margin:.3rem 0 .4rem;letter-spacing:-.02em}
 .dbk-sub{color:var(--dbk-mute);max-width:46rem;margin:0}
@@ -421,6 +422,9 @@ export function DaybookView(props: {
     >
       <style>{STYLE + CAL_STYLE + HZ_STYLE}</style>
       <header className="dbk-hero">
+        <button type="button" className="dbk-pill dbk-close" onClick={props.onClose}>
+          Close
+        </button>
         <div className="dbk-kicker">📅 The Daybook</div>
         <h1 className="dbk-title">
           {books && books.length

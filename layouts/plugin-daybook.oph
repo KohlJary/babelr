@@ -5,8 +5,8 @@
 A house plugin: each daemon's record, day by day, read from her vessel; only what she said
 yes to. One view, "Daybook" in the sidebar everywhere (always available), a single tall page
 that scrolls. Clicking almost anything puts it on a shelf and opens it in the embed sidebar
-(a daybook embed, ◆DaybookPreview); the embed has no inline card. The view has no close
-button (onClose is passed but not used).
+(a daybook embed, ◆DaybookPreview); the embed has no inline card. A Close pill sits in the
+hero's top-right corner (the host draws none in the main panel).
 
 @desktop
 # ◆DaybookView, top of the page. Sections below the hero show only once a book has loaded.

@@ -147,7 +147,12 @@ export function MusicView(props: { routeBase: string; onClose: () => void; who?:
 
   return (
     <section style={wrap}>
-      <h2 style={{ margin: '0 0 0.5rem' }}>🎧 {props.who ? `${props.who}’s music` : 'Music'}</h2>
+      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
+        <h2 style={{ margin: '0 0 0.5rem' }}>🎧 {props.who ? `${props.who}’s music` : 'Music'}</h2>
+        <button type="button" onClick={props.onClose} style={{ marginLeft: 'auto' }}>
+          Close
+        </button>
+      </div>
       {error && <p>{error}</p>}
       {!log && !error && <p style={muted}>Loading…</p>}
       {log && (

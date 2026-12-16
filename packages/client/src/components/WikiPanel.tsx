@@ -141,7 +141,10 @@ export function WikiPanel({
     useWikiPages(serverId);
   const { settings: translationSettings } = useTranslationSettings();
 
-  const isMod = ['owner', 'admin', 'moderator'].includes(callerRole ?? '');
+  // The Manual is a read-only guide nobody is a member of: the server refuses every
+  // write to it, so don't offer any (callerRole here is the selected server's, not its).
+  const readOnly = !!isManual;
+  const isMod = !readOnly && ['owner', 'admin', 'moderator'].includes(callerRole ?? '');
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState<WikiPageView | null>(null);
@@ -570,9 +573,11 @@ export function WikiPanel({
 
       <div className="wiki-body">
         <aside className="wiki-sidebar">
-          <button className="auth-submit wiki-new-btn" onClick={() => beginCreate()}>
-            + {t('wiki.createPage')}
-          </button>
+          {!readOnly && (
+            <button className="auth-submit wiki-new-btn" onClick={() => beginCreate()}>
+              + {t('wiki.createPage')}
+            </button>
+          )}
 
           <input
             className={`auth-input wiki-search-input ${searching ? 'searching' : ''}`}
@@ -728,12 +733,16 @@ export function WikiPanel({
                       {isCurrentPageHome ? t('wiki.unsetHome') : t('wiki.setAsHome')}
                     </button>
                   )}
-                  <button className="voice-control-btn" onClick={beginEdit}>
-                    {t('wiki.editPage')}
-                  </button>
-                  <button className="voice-control-btn leave" onClick={handleDelete}>
-                    {t('wiki.deletePage')}
-                  </button>
+                  {!readOnly && (
+                    <>
+                      <button className="voice-control-btn" onClick={beginEdit}>
+                        {t('wiki.editPage')}
+                      </button>
+                      <button className="voice-control-btn leave" onClick={handleDelete}>
+                        {t('wiki.deletePage')}
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
               <div className="wiki-content-meta">
@@ -1111,21 +1120,23 @@ export function WikiPanel({
                           {' · '}
                           {new Date(viewingRevision.editedAt).toLocaleString()}
                         </span>
-                        <button
-                          className="friends-btn accept"
-                          onClick={async () => {
-                            const res = await api.restoreWikiRevision(
-                              serverId,
-                              currentPage.slug,
-                              viewingRevision.revisionNumber,
-                            );
-                            setCurrentPage(res.page);
-                            setSidebarTab(null);
-                            setViewingRevision(null);
-                          }}
-                        >
-                          {t('wiki.restoreRevision')}
-                        </button>
+                        {!readOnly && (
+                          <button
+                            className="friends-btn accept"
+                            onClick={async () => {
+                              const res = await api.restoreWikiRevision(
+                                serverId,
+                                currentPage.slug,
+                                viewingRevision.revisionNumber,
+                              );
+                              setCurrentPage(res.page);
+                              setSidebarTab(null);
+                              setViewingRevision(null);
+                            }}
+                          >
+                            {t('wiki.restoreRevision')}
+                          </button>
+                        )}
                       </div>
                       <div className="wiki-content-body">
                         {renderWithEmbeds(viewingRevision.content, {
