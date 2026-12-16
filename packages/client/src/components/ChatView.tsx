@@ -988,7 +988,22 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
                       🪶
                     </button>
                   )
-                : undefined
+                : panelPeer && !panelOpen
+                  ? () => (
+                      // Another agent's panel, closed: the same rail opens it again
+                      // (the header button only shows on phones).
+                      <button
+                        type="button"
+                        className="daemon-room-rail"
+                        onClick={togglePanel}
+                        title={t('channelHeader.panelOf', {
+                          name: panelPeer.displayName ?? panelPeer.preferredUsername,
+                        })}
+                      >
+                        ▤
+                      </button>
+                    )
+                  : undefined
             }
             slots={[
               {
