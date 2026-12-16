@@ -2,7 +2,8 @@
 # Drawn from packages/client/src/views/register-builtin.ts (FilesView), components/FilesPanel.tsx,
 # index.css (.files-*, .file-*). View id 'files', only with a server selected (no server: renders
 # nothing). viewState.fileId opens that file's detail and folder on mount (not found: stays on
-# the list). No narrow rules of its own: on a phone the same split sits under ◆PhoneViewBar.
+# the list). On a phone (768px and under) it sits under ◆PhoneViewBar; an open file takes the
+# whole pane (the list hides; its × goes back) and its description and comments stack.
 
 @desktop
 # Opens at the root folder. A failed folder load says files.loadFailed in the list's place.

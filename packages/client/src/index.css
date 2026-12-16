@@ -8417,6 +8417,28 @@ textarea.modal-input {
   overflow-y: auto;
   min-height: 0;
 }
+/* Phone: an open file takes the whole pane (its × goes back to the list), and its
+   description and comments stack instead of splitting a narrow column in three. */
+@media (max-width: 768px) {
+  .files-browser.has-detail {
+    display: none;
+  }
+  .file-detail-split {
+    flex-direction: column;
+    overflow-y: auto;
+  }
+  .file-detail-info,
+  .file-detail-comments {
+    flex: none;
+    overflow-y: visible;
+    padding: 0;
+    border-right: none;
+  }
+  .file-detail-info {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid #2a2a2a;
+  }
+}
 .files-list {
   display: flex;
   flex-direction: column;
