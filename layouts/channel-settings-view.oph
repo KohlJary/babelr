@@ -1,0 +1,33 @@
+# ChannelSettingsView
+# Drawn from: packages/client/src/views/register-builtin.ts (ChannelSettingsView),
+# components/ChannelSettingsPanel.tsx, TabbedView.tsx, ChannelSidebar.tsx
+
+@desktop
+# Opened from a channel row's settings button in ◆ChannelSidebar, which owners,
+# admins and moderators see. The channel id rides in viewState; if it isn't one of
+# the server's channels nothing renders. Mounts where any view does (chat-view.oph
+# @view); no layout of its own for phones.
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│◆ChannelSettingsPanel  a ◆TabbedView with one tab                                 │
+│ ┌──────────────────────────────────────────────────────────────────────────────┐ │
+│ │Channel Settings · #general                                                  ×│ │
+│ └──────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────┐ │
+│ │General                                                                       │ │
+│ │the only tab                                                                  │ │
+│ └──────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆GeneralTab                                                                   │ │
+│ │ ┌──────────────────────────────────────────────────────────────────────────┐ │ │
+│ │ │Name         [                ]                                           │ │ │
+│ │ │Category     [ Leave blank for no category ]                              │ │ │
+│ │ │Topic        [ One-line topic shown in the channel header ]               │ │ │
+│ │ │Description  [ textarea, 5 rows ]                                         │ │ │
+│ │ │Slow mode (seconds)  [ 0 ]  and its hint                                  │ │ │
+│ │ └──────────────────────────────────────────────────────────────────────────┘ │ │
+│ │ ┌──────────────────────────────────────────────────────────────────────────┐ │ │
+│ │ │Save changes                                                              │ │ │
+│ │ │status: Saved / the error                                                 │ │ │
+│ │ └──────────────────────────────────────────────────────────────────────────┘ │ │
+│ └──────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────┘

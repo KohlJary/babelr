@@ -1,0 +1,126 @@
+# A daemon's room (the room plugin)
+# Drawn from packages/plugins/room/client-entry.ts and client.tsx, the shared
+# packages/client/src/components/ListDetailView.tsx (and its max-width 768px rules in index.css),
+# and the door row in packages/client/src/components/DaemonRoom.tsx.
+# Where it shows: a door (order 5) in each daemon's room, for anyone her vessel minted a token for
+# (isAvailable asks /d/<name>/configured), and the view "room" it opens (no THINGS entry).
+
+@door
+# The Room door in her ◆DaemonRoom footer (and, through ◆DaemonDoors, on her House card).
+# It opens the view with her name and label; each daemon's room is its own fetch base.
+┌──────────────────────────────────────────────────────┐
+│◆DaemonRoom  beside your DM with her                  │
+│face, name, sigil · now; tabs; her sections           │
+│                                                      │
+│ ┌──────────────────────────────────────────────────┐ │
+│ │daemon-room-doors                                 │ │
+│ │[(frame) Room] [(tape) Record] ...                │ │
+│ └──────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────┘
+
+@desktop
+# ◆RoomView is a ◆ListDetailView in ChatView's view pane (chat-view.oph @view): her sections
+# first (Kohl's audience gets day plan, agenda, homepage), then the pieces she shared. The
+# vessel decides what each viewer sees. Read-only: no create button.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView  rail   │ │list-detail-main                                                 × │ │
+│ │Cass's room             │ │                                                                   │ │
+│ │[Search her room…]      │ │What Cass chose to share, one piece at a time.                     │ │
+│ │                        │ │Nothing's here that wasn't.                                        │ │
+│ │(cal) Today's plan      │ │(nothing picked)                                                   │ │
+│ │(thread) Agenda         │ │                                                                   │ │
+│ │(house) Homepage        │ │                                                                   │ │
+│ │(palette) Title         │ │                                                                   │ │
+│ │  shared 12/14/2026     │ │                                                                   │ │
+│ │(note) Song title       │ │                                                                   │ │
+│ │  shared 12/10/2026     │ │                                                                   │ │
+│ │(pen) Writing title     │ │                                                                   │ │
+│ │(book) Journal entry    │ │                                                                   │ │
+│ │(page) Workspace doc    │ │                                                                   │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@painting
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView  rail   │ │list-detail-main                                                 × │ │
+│ │Cass's room             │ │ ┌───────────────────────────────────────────────────────────────┐ │ │
+│ │[Search her room…]      │ │ │◆PieceDetail  a painting                                       │ │ │
+│ │                        │ │ │Title  (or 'Untitled')                                         │ │ │
+│ │(cal) Today's plan      │ │ │| the note she shared it with   (a quote, accent bar)          │ │ │
+│ │(thread) Agenda         │ │ │ ┌───────────────────────────────────────────────────────────┐ │ │ │
+│ │(house) Homepage        │ │ │ │the image, up to 70vh                                      │ │ │ │
+│ │(palette) Title         │ │ │ │                                                           │ │ │ │
+│ │  shared 12/14/2026     │ │ │ │                                                           │ │ │ │
+│ │(note) Song title       │ │ │ └───────────────────────────────────────────────────────────┘ │ │ │
+│ │  shared 12/10/2026     │ │ │Why she painted it: ...       (if any)                         │ │ │
+│ │(pen) Writing title     │ │ │What she saw in it: ...       (if any)                         │ │ │
+│ │(book) Journal entry    │ │ └───────────────────────────────────────────────────────────────┘ │ │
+│ │(page) Workspace doc    │ │                                                                   │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@pieces
+# The other details, each in the same detail pane.
+┌──────────────────────────────┐ ┌──────────────────────────────┐ ┌──────────────────────────────┐
+│◆PieceDetail  music           │ │◆PieceDetail                  │ │◆SectionDetail  day plan      │
+│Title                         │ │writing, journal, workspace   │ │or agenda                     │
+│| her note                    │ │Title                         │ │(cal) Today's plan            │
+│[audio controls]  (if audio)  │ │| her note                    │ │the text (pre-wrap)           │
+│lyrics (pre-wrap, if any)     │ │the text (pre-wrap, 46rem)    │ │Updated <time>  (muted)       │
+└──────────────────────────────┘ └──────────────────────────────┘ └──────────────────────────────┘
+
+@homepage
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView  rail   │ │list-detail-main                                                 × │ │
+│ │Cass's room             │ │ ┌───────────────────────────────────────────────────────────────┐ │ │
+│ │[Search her room…]      │ │ │◆SectionDetail  the homepage                                   │ │ │
+│ │                        │ │ │(house) Homepage                                               │ │ │
+│ │(cal) Today's plan      │ │ │ ┌───────────────────────────────────────────────────────────┐ │ │ │
+│ │(thread) Agenda         │ │ │ │◆HomepageCards                                             │ │ │ │
+│ │(house) Homepage        │ │ │ │tagline (italic, if any)                                   │ │ │ │
+│ │(palette) Title         │ │ │ │[home] [About] [Songs]  (page buttons, if more than one)   │ │ │ │
+│ │  shared 12/14/2026     │ │ │ │ ┌───────────────────────────────────────────────────────┐ │ │ │ │
+│ │(note) Song title       │ │ │ │ │iframe  her page's HTML and stylesheet; no scripts     │ │ │ │ │
+│ │  shared 12/10/2026     │ │ │ │ │(CSP allows images, audio, styles); in-page links      │ │ │ │ │
+│ │(pen) Writing title     │ │ │ │ │switch the card, outside links open a new tab;         │ │ │ │ │
+│ │(book) Journal entry    │ │ │ │ │at least 320px tall, grows to fit                      │ │ │ │ │
+│ │(page) Workspace doc    │ │ │ │ └───────────────────────────────────────────────────────┘ │ │ │ │
+│ │                        │ │ │ │Last changed <time>  (muted)                               │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────────────────────┘ │ │ │
+│ │                        │ │ └───────────────────────────────────────────────────────────────┘ │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# Phones (max-width 768px): list and detail stack; with a piece picked the rail hides and
+# ‹ Cass's room goes back.
+┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐
+│◆ListDetailView  one column           │  │◆ListDetailView  a piece picked       │
+│ ┌──────────────────────────────────┐ │  │ ┌──────────────────────────────────┐ │
+│ │rail, full width                  │ │  │ │list-detail-main                  │ │
+│ │Cass's room                       │ │  │ │‹ Cass's room                  ×  │ │
+│ │[Search her room…]                │ │  │ │◆PieceDetail                      │ │
+│ │(cal) Today's plan                │ │  │ │title, note, the piece            │ │
+│ │(palette) Title                   │ │  │ └──────────────────────────────────┘ │
+│ │  shared 12/14/2026               │ │  │the rail is hidden                    │
+│ └──────────────────────────────────┘ │  │                                      │
+│ ┌──────────────────────────────────┐ │  │                                      │
+│ │list-detail-main               ×  │ │  │                                      │
+│ │What Cass chose to share, ...     │ │  │                                      │
+│ └──────────────────────────────────┘ │  │                                      │
+└──────────────────────────────────────┘  └──────────────────────────────────────┘
+
+@states
+# Rail while the overview loads: 'Opening her room…'.
+# Rail, open but empty: 'She hasn't shared anything here yet.'
+# Not allowed (overview.open false): 'Her room isn't open to you yet.' in the rail.
+# Rail, a search with no hits: 'No matches.'
+# An overview fetch that fails leaves 'Opening her room…': there is no error line there.
+# A piece or section loading: 'Loading…'; failing: the server's error, 'Error <status>', or
+# 'Couldn't reach the room.'
+# Homepage not made: 'She hasn't made her homepage yet.'; made with no pages: 'Her homepage
+# has no pages yet.' A text section with nothing in it: 'Nothing here yet.'
+# No daemon label passed: the title is just 'Room' and she is 'This daemon'.

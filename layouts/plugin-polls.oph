@@ -1,0 +1,111 @@
+# Polls (plugin)
+# Drawn from packages/plugins/polls/client.tsx, client-entry.ts, and the shared
+# packages/client/src/components/ListDetailView.tsx it renders through.
+
+Polls shows up in three places: a sidebar slot (servers only), a view in the main panel
+(no toolbar entry; the slot and a poll card open it), and the [[poll:slug]] embed. Votes
+sync live over the plugin:polls:updated WebSocket event.
+
+@desktop
+# The Polls view (◆PollsView in a ◆ListDetailView), a poll selected. Where a view mounts,
+# see chat-view.oph @view. The list is the current server's polls (all of them in a DM).
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView rail    │ │× close (top right)                                            │ │
+│ │Polls · Server name     │ │┌──────────────────────────────────────────────────────────┐   │ │
+│ │+ New poll              │ ││◆PollPreview                                              │   │ │
+│ │[Search polls…]         │ ││question                                                  │   │ │
+│ │                        │ ││Closed  (badge, once closed)                              │   │ │
+│ │a row per poll:         │ ││                                                          │   │ │
+│ │  question              │ ││an option per row, a button:                              │   │ │
+│ │  date · closed         │ ││  bar to its %  label  n (pct%)                           │   │ │
+│ │                        │ ││  picked: your vote, marked                               │   │ │
+│ │                        │ ││  disabled when closed or voting                          │   │ │
+│ │                        │ ││                                                          │   │ │
+│ │                        │ ││n votes · votes are public: everyone                      │   │ │
+│ │                        │ ││here sees yours · click another option                    │   │ │
+│ │                        │ ││to change your vote (each when it applies)                │   │ │
+│ │                        │ ││Vote failed — try again.  (on error)                      │   │ │
+│ │                        │ │└──────────────────────────────────────────────────────────┘   │ │
+│ │                        │ │┌──────────────────────────────────────────────────────────┐   │ │
+│ │                        │ ││embed hint                                                │   │ │
+│ │                        │ ││Embed anywhere: [[poll:slug]]  Copy                       │   │ │
+│ │                        │ │└──────────────────────────────────────────────────────────┘   │ │
+│ └────────────────────────┘ │                                                               │ │
+│                            │                                                               │ │
+│                            └───────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@create
+# "+ New poll": the detail becomes ◆CreatePollForm; the rail stays.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView rail    │ │× close                                                        │ │
+│ │Polls · Server name     │ │┌────────────────────────────────────────────────────────────┐ │ │
+│ │+ New poll              │ ││◆CreatePollForm                                             │ │ │
+│ │[Search polls…]         │ ││Create poll                                                 │ │ │
+│ │rows                    │ ││Question  [What should we decide?]                          │ │ │
+│ │                        │ ││Options                                                     │ │ │
+│ │                        │ ││  [Option 1]                                                │ │ │
+│ │                        │ ││  [Option 2]  ×  (× once there are 3+)                      │ │ │
+│ │                        │ ││  + Add option  (up to 10)                                  │ │ │
+│ │                        │ ││Question is required. / At least 2 options are required.    │ │ │
+│ │                        │ ││Create poll  (Creating… while it sends)                     │ │ │
+│ │                        │ │└────────────────────────────────────────────────────────────┘ │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@empty
+# No polls yet, nothing selected. A search with no hits says "No matches." instead.
+# A selected poll still loading: "Loading poll…" in the detail.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView rail    │ │× close                                                        │ │
+│ │Polls · Server name     │ │Select a poll from the left, or click “New poll” to create one.│ │
+│ │+ New poll              │ │                                                               │ │
+│ │[Search polls…]         │ │                                                               │ │
+│ │No polls yet. Click     │ │                                                               │ │
+│ │“New poll” to create    │ │                                                               │ │
+│ │one.                    │ │                                                               │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# 768px and below (index.css): rail and detail stack. With a poll selected the rail hides
+# and a back link (‹ Polls · Server name) tops the detail. Left: nothing selected; right: a poll.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐           │
+│ │ ┌──────────────────────────────────┐ │  │ ┌──────────────────────────────────┐ │           │
+│ │ │◆ListDetailView rail              │ │  │ │‹ Polls · Server name   ×         │ │           │
+│ │ │Polls · Server name               │ │  │ │◆PollPreview                      │ │           │
+│ │ │+ New poll                        │ │  │ │question, option bars, footer     │ │           │
+│ │ │[Search polls…]                   │ │  │ │embed hint  Copy                  │ │           │
+│ │ │rows                              │ │  │ └──────────────────────────────────┘ │           │
+│ │ └──────────────────────────────────┘ │  └──────────────────────────────────────┘           │
+│ │ ┌──────────────────────────────────┐ │                                                     │
+│ │ │detail (nothing selected)         │ │                                                     │
+│ │ │Select a poll from the left…      │ │                                                     │
+│ │ └──────────────────────────────────┘ │                                                     │
+│ └──────────────────────────────────────┘                                                     │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@sidebar
+# ◆PollsSidebarSlot in ◆PluginSidebarSlots, only while a server is selected (not in DMs).
+# One button; it opens the Polls view.
+┌──────────────────────────┐
+│◆PollsSidebarSlot         │
+│(chart) Polls             │
+└──────────────────────────┘
+
+@embed
+# [[poll:slug]] in a message: ◆PollInline, a button that opens the preview in the embed
+# sidebar (◆EmbedSidebar); "View poll" there opens the Polls view on that poll.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐           │
+│ │◆PollInline                           │  │◆PollPreview  (in the embed sidebar)  │           │
+│ │(chart) question                      │  │question, Closed badge                │           │
+│ │n votes · label leading · closed      │  │option bars you vote on               │           │
+│ │                                      │  │footer hints, error                   │           │
+│ │loading: (chart) Loading poll…        │  │loading: Loading poll…                │           │
+│ └──────────────────────────────────────┘  └──────────────────────────────────────┘           │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘

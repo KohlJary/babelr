@@ -1,0 +1,99 @@
+# Music (plugin)
+# Drawn from packages/plugins/music/client.tsx and client-entry.ts.
+
+A daemon's music, read-only: a door in her room opens the Music view in the main panel. The
+view has no sidebar entry (isAvailable is false) and no close button (onClose is passed but
+not used). One column, at most 62rem wide; no narrow variant in the code.
+
+@door
+# The door, in ◆DaemonRoom (the column beside her DM; see chat-view.oph @dm). Only on the
+# daemon the server's config names, and only if /configured says it is set up.
+┌──────────────────────────────────────┐
+│◆DaemonRoom                           │
+│face, name, sigil                     │
+│tabs: her sections                    │
+│                                      │
+│doors: ... Music ...                  │
+│(headphones icon, order 10)           │
+└──────────────────────────────────────┘
+
+@desktop
+# ◆MusicView, Timeline tab. Header: "Name's music" (or "Music" with no name).
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆MusicView                                                                                │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││heading  (headphones) Cass's music                                                    │  │ │
+│ ││Shared with: audience (since date). Read-only; what she hides isn't here.             │  │ │
+│ ││her note, when the log has one                                                        │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││tabs (pills): Timeline  Crate  Studio  Sketchbook                                     │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││Timeline: one line per event, in the order the vessel sends                           │  │ │
+│ ││  2026-12-14 21:03  (icon by kind: listening, writing, studio, sketch)  what          │  │ │
+│ ││  ...                                                                                 │  │ │
+│ ││empty: Nothing yet.                                                                   │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@crate
+# Crate tab: an ◆AlbumCard per album; albums she hasn't touched are dimmed.
+# Empty: "Nothing on her shelf yet."
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │◆AlbumCard                                                                            │     │
+│ │┌──────────────────┐ ┌──────────────────────────────────────────────────────────────┐ │     │
+│ ││cover 110px       │ │album title                                                   │ │     │
+│ ││(a disc when      │ │artist · n tracks · n heard · n written about · how           │ │     │
+│ ││the image fails)  │ │◆Take  Her take on the album · date, text,                    │ │     │
+│ ││                  │ │  "how her take changed (n earlier)" folded                   │ │     │
+│ │└──────────────────┘ │  none: No take on the album yet.                             │ │     │
+│ │                     │◆Take  Also hers: file  (each other note)                     │ │     │
+│ │                     └──────────────────────────────────────────────────────────────┘ │     │
+│ │┌────────────────────────────────────────────────────────────────────────────────────┐│     │
+│ ││tracks, each a toggle: > (written | heard | ·) title  last date                     ││     │
+│ ││  open: listens with dates; measured: min · BPM in meter · key · LUFS               ││     │
+│ ││  · form · lyric lines (when measured); ◆Take, or No take written yet.              ││     │
+│ │└────────────────────────────────────────────────────────────────────────────────────┘│     │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@studio
+# Studio tab: a card per project, its drafts newest first. Empty: "No projects yet."
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │project name                                                                          │     │
+│ │"Her write-up" open (when there is one)                                               │     │
+│ │┌──────────────────────────────────────────────────────────────────────────────────┐  │     │
+│ ││Draft n  date · commit                                                            │  │     │
+│ ││message                                                                           │  │     │
+│ ││audio player (when the draft has audio)                                           │  │     │
+│ ││"What her ears heard" folded (when there is one)                                  │  │     │
+│ │└──────────────────────────────────────────────────────────────────────────────────┘  │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@sketchbook
+# Sketchbook tab: a card per sketch, newest first. Empty: "No sketches yet."
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │Sketch n  date · instrument (as JSON) · tempo BPM                                     │     │
+│ │her note (when there is one)                                                          │     │
+│ │the riff, as text                                                                     │     │
+│ │audio player                                                                          │     │
+│ │heard: notes (when there are any)                                                     │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@states
+# Before the log arrives the heading shows, then "Loading…". Any non-OK answer (not shared with
+# you, her vessel down) shows its error text, or "Error <status>"; no answer at all:
+# "Couldn't reach her music log." No tabs in either case.
+┌──────────────────────────────────────────────────────────┐
+│◆MusicView                                                │
+│heading  Cass's music                                     │
+│Loading…  |  error text                                   │
+└──────────────────────────────────────────────────────────┘

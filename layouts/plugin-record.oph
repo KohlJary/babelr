@@ -1,0 +1,82 @@
+# Record (the record plugin)
+# Drawn from packages/plugins/record/client-entry.ts and client.tsx, and the door row in
+# packages/client/src/components/DaemonRoom.tsx.
+# Where it shows: a door in the room of the one daemon this house's config names (isAvailable asks
+# /configured), and the view "record" it opens (isAvailable false: no THINGS entry).
+
+@door
+# The door is in her ◆DaemonRoom footer; ◆DaemonDoors puts the same buttons on her House card.
+# Opening it passes her label, so the title says whose record it is.
+┌──────────────────────────────────────────────────────┐
+│◆DaemonRoom  beside your DM with her                  │
+│face, name, sigil · now                               │
+│tabs and her sections                                 │
+│                                                      │
+│ ┌──────────────────────────────────────────────────┐ │
+│ │daemon-room-doors  (one button each, by order)    │ │
+│ │[(frame) Room] [(tape) Record]                    │ │
+│ └──────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────┘
+
+@desktop
+# Mounts in ChatView's view pane (chat-view.oph @view). Newest first, grouped by day; the chips
+# hide or show a kind. The header row wraps (flex-wrap); there is no other narrow layout.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆RecordView  a section, up to 60rem wide, scrolling                                               │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │(scroll) Cass's record   Last [30 days ▾]   Download Markdown   [Daily review]      [Close] │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │What she planned, asked for, changed and did, ... She can read it too.  (muted)             │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │kind chips, one per kind the server names, each a toggle: [(icon) words (count)] ...        │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │Not included, couldn't be read: ...   (only when a source failed)                           │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │2026-12-15                                                                                  │   │
+│ │ ┌────────────────────────────────────────────────────────────────────────────────────────┐ │   │
+│ │ │14:02 (icon) cass · title                                                               │ │   │
+│ │ │  detail (pre-wrap, if any)                                                             │ │   │
+│ │ │  source: path   (muted)                                                                │ │   │
+│ │ └────────────────────────────────────────────────────────────────────────────────────────┘ │   │
+│ │ ┌────────────────────────────────────────────────────────────────────────────────────────┐ │   │
+│ │ │09:40 (icon) kohl · title                                                               │ │   │
+│ │ │  source: path                                                                          │ │   │
+│ │ └────────────────────────────────────────────────────────────────────────────────────────┘ │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │Sessions and spend by day   (only when there is spend)                                      │   │
+│ │Day          Sessions   Minutes   Cost (USD)                                                │   │
+│ │2026-12-15          3        41         0.82                                                │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │Generated <time>. Digest of these entries (sha256): <hash>   (muted)                        │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@review
+# Daily review swaps everything under the lede for the review text; the button turns back.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆RecordView  Daily review open                                                                    │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │(scroll) Cass's record   Last [30 days ▾]   Download Markdown   [Back to the record] [Close]│   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │the lede                                                                                    │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │review.md for the last 24 hours, as plain preformatted text                                 │   │
+│ │or: 'Couldn't reach the review.'                                                            │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@states
+# Loading (and after each range change): 'Reading the record…' under the lede.
+# Error: the server's error, 'Error <status>', or 'Couldn't reach the record.' under the lede.
+# Not allowed: the 403 'This record is Kohl's.' shows as that error; 503 'No record token is
+# placed yet.' and 502 likewise. The door only shows when /configured names this daemon.
+# Empty range: 'Nothing in this range.' (the chips still show, with zero counts).
+# No daemon label passed: the title is just 'Record'.

@@ -1,0 +1,47 @@
+# ToolsView
+# Drawn from packages/client/src/views/ToolsView.tsx, plugins/ToolsSettings.tsx (SlotList),
+# plugins/tools.css, views/register-builtin.ts. View id 'tools', everywhere; not a sidebar entry:
+# opened from the sidebar's "All tools". Built-in cards come from the view registry (a missing
+# view is skipped); plugin cards from the plugin catalog, loaded on mount.
+
+@desktop
+# [Open X] shows only for views available here: Wiki and Files need a server, so in a DM
+# their cards have no button. Before the catalog loads, or with none, the Plugins grid is
+# empty (no message). The Settings link opens settings on its Tools tab.
+# No media queries: on a phone the grid falls to one column, under ◆PhoneViewBar.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆ToolsView                                                                                      │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Tools                                                                                 ×     │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │intro: every tool in one place, what it is and what it adds, with a way in                  │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │BUILT IN  calendar, wiki, files, friends, mentions; a grid (each at least 240px)            │ │
+│ │ ┌───────────────────────────┐ ┌───────────────────────────┐ ┌───────────────────────────┐  │ │
+│ │ │Calendar                   │ │Wiki                       │ │Mentions                   │  │ │
+│ │ │what it's for              │ │what it's for              │ │what it's for              │  │ │
+│ │ │                           │ │                           │ │                           │  │ │
+│ │ │[Open Calendar]            │ │[Open Wiki] (a server)     │ │[Open Mentions]            │  │ │
+│ │ │                           │ │                           │ │                           │  │ │
+│ │ └───────────────────────────┘ └───────────────────────────┘ └───────────────────────────┘  │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │PLUGINS  the catalog minus those you or this server turned off                              │ │
+│ │ ┌───────────────────────────┐ ┌───────────────────────────┐ ┌───────────────────────────┐  │ │
+│ │ │◆PluginCard                │ │◆PluginCard                │ │◆PluginCard                │  │ │
+│ │ │name                       │ │name                       │ │name                       │  │ │
+│ │ │description                │ │description                │ │description                │  │ │
+│ │ │◆SlotList  adds: views,    │ │◆SlotList                  │ │◆SlotList  adds nothing    │  │ │
+│ │ │sidebar panel, embeds, room│ │no open button here: where │ │                           │  │ │
+│ │ │◆OpenButtons  its views    │ │to find it instead (a room,│ │                           │  │ │
+│ │ │that open here             │ │the sidebar, a message)    │ │                           │  │ │
+│ │ │                           │ │                           │ │                           │  │ │
+│ │ └───────────────────────────┘ └───────────────────────────┘ └───────────────────────────┘  │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │'N turned off, by you or this server.' or 'Every tool is on.'                               │ │
+│ │[Turn tools on and off in Settings]                                                         │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘

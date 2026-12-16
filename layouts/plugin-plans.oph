@@ -1,0 +1,368 @@
+# Plans: the views plans-jira.oph doesn't draw (the plans plugin)
+# Drawn from packages/plugins/plans/client-entry.ts, client.tsx and jira.tsx (WorkPanel,
+# GoalsList), and the .plans-* rules in packages/client/src/index.css (grid; 1100px and 700px).
+# Where it shows: the view "plans" (icon (map), everywhere: true, always available: THINGS in
+# every server and the House), and the embed [[plan:slug]] (inline card, preview, Open plan).
+# plans-jira.oph has the Board, Backlog and issue pages; this file has the shell, the full On you
+# dashboard, a plan (epic) page with its phases, outreach drafts and pitches, goals, a new plan,
+# the RoboKohl chat pane, the work panel, the embeds, and the narrow layouts.
+
+@on-you
+# The Dashboard tab as the code draws it today (plans-jira.oph @dashboard has a sketch of it):
+# ◆OnYouView, the default when no link names a plan. Map/List shows only when there are acts;
+# List swaps the map block for 'Next' (◆ItemRow each, open). No side pane: two columns.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PlansView                                                                                        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar  [← Back]  2 phases waiting on your yes  [Chat with RoboKohl]  [New epic]           │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────┐ ┌────────────────────────────────────────────────────────────────────────┐  │
+│ │plans-list        │ │◆OnYouView  plans-main                                                  │  │
+│ │> Dashboard       │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │  waiting on you, │ │ │◆Pitches  'Pitches waiting on you' (only when there are any)        │ │  │
+│ │  assigned to you │ │ │ ┌────────────────────────────────────────────────────────────────┐ │ │  │
+│ │  Board           │ │ │ │Daedalus asks · asked · waits for a drive                       │ │ │  │
+│ │  Backlog         │ │ │ │The question, bold                                              │ │ │  │
+│ │  Goals           │ │ │ │context (hint)                                                  │ │ │  │
+│ │                  │ │ │ │1. option one (recommended)  [Pick]                             │ │ │  │
+│ │EPICS             │ │ │ │2. option two ← picked                                          │ │ │  │
+│ │ ┌──────────────┐ │ │ │ │[Yes, go with 2] [No]   Later                                   │ │ │  │
+│ │ │Doors         │ │ │ │ │confirmed: Going with: ...  [Reverse]                           │ │ │  │
+│ │ │active · 1/3  │ │ │ │ └────────────────────────────────────────────────────────────────┘ │ │  │
+│ │ │phases · 4/9  │ │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │ │items         │ │ │On you                                              [Map] [List]        │  │
+│ │ │Needs your yes│ │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │ └──────────────┘ │ │ │◆Waiting  Waiting on you (3)                                        │ │  │
+│ │ ┌──────────────┐ │ │ │[Goal]     title · carried by robokohl · done-means        [Go]     │ │  │
+│ │ │Daemon        │ │ │ │[Phase]    Epic → Phase · its goal               [Approve] [Hold]   │ │  │
+│ │ │draft · 0/1   │ │ │ │[Decision] title · epic · why                          [Decide]     │ │  │
+│ │ └──────────────┘ │ │ │[Send]     title · epic · why                [Read and decide]      │ │  │
+│ │                  │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │                  │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │                  │ │ │◆DashboardLists                                                     │ │  │
+│ │                  │ │ │Assigned to me (n)   HS-12 title · status · epic  (up to 15)        │ │  │
+│ │                  │ │ │Recently done        HS-9 title · Done · epic      (up to 8)        │ │  │
+│ │                  │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │                  │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │                  │ │ │Moved under your yes  (only when any)                               │ │  │
+│ │                  │ │ │phase title · epic · what changed            [Hold] [Seen]          │ │  │
+│ │                  │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │                  │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │                  │ │ │◆ActHeader  Act 1 · name   4 walked · 1 lit · 6 ahead   [Act ▾]     │ │  │
+│ │                  │ │ │ ┌────────────────────────────────┐ ┌─────────────────────────────┐ │ │  │
+│ │                  │ │ │ │◆ActMap  drawn bottom to top    │ │plans-map-panel              │ │ │  │
+│ │                  │ │ │ │(crown) the act's goal, top     │ │the picked step as an        │ │ │  │
+│ │                  │ │ │ │nodes: rank, glyph, title;      │ │◆ItemRow, open, with         │ │ │  │
+│ │                  │ │ │ │done ✓, stuck ✕, lit = next     │ │'in Epic · Phase ·           │ │ │  │
+│ │                  │ │ │ │lines walked / ahead / broken   │ │open in plan'                │ │ │  │
+│ │                  │ │ │ │a node click picks it           │ │or 'Pick a step on the map.' │ │ │  │
+│ │                  │ │ │ └────────────────────────────────┘ └─────────────────────────────┘ │ │  │
+│ │                  │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │                  │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │                  │ │ │Next, off the map  (ready steps not on the map)  ◆ItemRow ...       │ │  │
+│ │                  │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │                  │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │                  │ │ │▸ More on you (n)   ▸ Waiting on something first (n)                │ │  │
+│ │                  │ │ │▸ Stuck behind something declined (n)   ▸ In flight (n)             │ │  │
+│ │                  │ │ │▸ Shipped this week (n)                                             │ │  │
+│ │                  │ │ │each row: ◆ItemRow + why · unlocks n · stale · waiting on ·         │ │  │
+│ │                  │ │ │ranked by ...  [↑] [↓] [let RoboKohl rank it]  (↑↓ for Kohl)        │ │  │
+│ │                  │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ └──────────────────┘ └────────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@plan
+# An epic picked in the rail: ◆PlanBody in the middle, ◆History on the right. With the host's
+# thread, the bar says '@robokohl in this plan's thread gets a turn' instead of the chat toggle.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PlansView                                                                                        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar  [← Back]  Plans   @robokohl in this plan's thread gets a turn  [New epic]          │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────┐ ┌────────────────────────────────────────────────┐ ┌──────────────────────┐ │
+│ │plans-list        │ │◆PlanBody                                       │ │◆History              │ │
+│ │  Dashboard       │ │Doors  [Copy link]  [active ▾]                  │ │[Discussion] [Every-  │ │
+│ │  waiting on you, │ │by robokohl · approves: kohl                    │ │thing (n)]            │ │
+│ │  assigned to you │ │· silence approves after 24h                    │ │                      │ │
+│ │  Board           │ │Under goal 'title' (owner): ...                 │ │Earlier discussion    │ │
+│ │  Backlog         │ │ ┌────────────────────────────────────────────┐ │ │@kohl comment · time  │ │
+│ │  Goals           │ │ │◆WorkPanel  compact: totals only            │ │ │@robokohl approved    │ │
+│ │                  │ │ └────────────────────────────────────────────┘ │ │phase ... · surface · │ │
+│ │EPICS             │ │Whole plan approved (...) / [Approve plan]      │ │time                  │ │
+│ │ ┌──────────────┐ │ │  / [Revoke plan approval]                      │ │                      │ │
+│ │ │> Doors       │ │ │goal (bold line), sequencing (markdown)         │ │ ┌──────────────────┐ │ │
+│ │ │active · 1/3  │ │ │Edit goal and sequencing                        │ │ │plans-thread      │ │ │
+│ │ │phases · 4/9  │ │ │ ┌────────────────────────────────────────────┐ │ │ │the host's        │ │ │
+│ │ │items         │ │ │ │◆Pitches  'Pitches' for this plan           │ │ │ │ThingThread for   │ │ │
+│ │ │Needs your yes│ │ │ └────────────────────────────────────────────┘ │ │ │this plan (with a │ │ │
+│ │ └──────────────┘ │ │ ┌────────────────────────────────────────────┐ │ │ │thread host); else│ │ │
+│ │ ┌──────────────┐ │ │ │◆PhaseCard  (one per phase)                 │ │ │ │[Say something    │ │ │
+│ │ │Daemon        │ │ │ └────────────────────────────────────────────┘ │ │ │ about this plan] │ │ │
+│ │ │draft · 0/1   │ │ │ ┌────────────────────────────────────────────┐ │ │ │[Send]            │ │ │
+│ │ └──────────────┘ │ │ │◆PhaseCard                                  │ │ │ └──────────────────┘ │ │
+│ │                  │ │ └────────────────────────────────────────────┘ │ │                      │ │
+│ │                  │ │ ┌────────────────────────────────────────────┐ │ │                      │ │
+│ │                  │ │ │Not in a phase  ◆ItemRow ...  (if any)      │ │ │                      │ │
+│ │                  │ │ └────────────────────────────────────────────┘ │ │                      │ │
+│ │                  │ │[New phase title        ] [Add phase]           │ │                      │ │
+│ └──────────────────┘ └────────────────────────────────────────────────┘ └──────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@phase
+# One ◆PhaseCard on the plan page; a holding pen says each draft gets its own yes, and hides
+# the phase actions. The focused phase (#phase= in the URL) is highlighted.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PhaseCard                                                                                    │
+│Phase 2  Title   [proposed]   [Copy link]                                                     │
+│its goal                                                                                      │
+│Needs a yes from kohl, cass (set for this phase) Change   (Change: Kohl only)                 │
+│Held by kohl: reason. It stays proposed until lifted.                                         │
+│Approved by silence / under goal / under the whole plan's yes (if not a click)                │
+│Yes from kohl. Waiting on cass.  (proposed; notes that drafts need their own yes)             │
+│Declined: reason                                                                              │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │◆ItemRow  closed: key, kind, title, labels, @owner, status                            │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘     │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │◆ItemRow  open                                                                        │     │
+│ │HS-12 [build] Title  label  @daedalus  in progress                                    │     │
+│ │the body (markdown)                                                                   │     │
+│ │Resolution: ...   (if any)                                                            │     │
+│ │added by robokohl                                                                     │     │
+│ │[Start] / [Mark done] [Decline] / [Reopen]   ('Mark done' asks what shipped)          │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘     │
+│+ Add item  →  [kind ▾] [Title] [Owner] / [Details (markdown)] / [Cancel] [Add item]          │
+│  (adding to an approved phase shows a warning)                                               │
+│[Propose for approval] [Approve phase] [Decline] [Mark phase done] [Hold] [Lift hold]         │
+│[Reopen]   (each only in the state it applies to; Decline asks 'Why not?')                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@outreach
+# An outreach item: its body is a draft to send, decided here (Review sends people to it).
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆ItemRow  an outreach item, open: status reads the send state                                 │
+│HS-30 [outreach] Title  @robokohl  pending                                                    │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆SendPanel                                                                                │ │
+│ │#ref · to <who> · room <room> · approval line (bold) · held: note                         │ │
+│ │ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │ │
+│ │ │the draft, preformatted (plans-draft)                                                 │ │ │
+│ │ │                                                                                      │ │ │
+│ │ │                                                                                      │ │ │
+│ │ └──────────────────────────────────────────────────────────────────────────────────────┘ │ │
+│ │[Approve rev 2] [Hold] [Veto] [Mark sent]     (Kohl's own account only)                   │ │
+│ │Hold:  [Note (optional): not now because…]  [Cancel] [Hold it]                            │ │
+│ │Veto:  [Why not? (required)]                [Cancel] [Veto]                               │ │
+│ │Mark sent:  'Mark rev 2 as sent?'           [Cancel] [It went out]                        │ │
+│ │anyone else: 'Only Kohl, from Kohl's own account, approves a send.'                       │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@goals
+# The Goals tab (◆GoalsList). A click opens the goal page.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PlansView                                                                                        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar  [← Back]  2 phases waiting on your yes  [Chat with RoboKohl]  [New epic]           │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────┐ ┌────────────────────────────────────────────────────────────────────────┐  │
+│ │plans-list        │ │◆GoalsList                                                              │  │
+│ │  Dashboard       │ │Goals                                                                   │  │
+│ │  waiting on you, │ │[Go]       Get Kohl hired · carried by robokohl · 3 epics               │  │
+│ │  assigned to you │ │[proposed] title · carried by ... · 1 epic                              │  │
+│ │  Board           │ │'No goals yet.' when none                                               │  │
+│ │  Backlog         │ │                                                                        │  │
+│ │> Goals           │ │                                                                        │  │
+│ │                  │ │                                                                        │  │
+│ │EPICS             │ │                                                                        │  │
+│ │ ┌──────────────┐ │ │                                                                        │  │
+│ │ │Doors         │ │ │                                                                        │  │
+│ │ │active · 1/3  │ │ │                                                                        │  │
+│ │ │phases · 4/9  │ │ │                                                                        │  │
+│ │ │items         │ │ │                                                                        │  │
+│ │ │Needs your yes│ │ │                                                                        │  │
+│ │ └──────────────┘ │ │                                                                        │  │
+│ │ ┌──────────────┐ │ │                                                                        │  │
+│ │ │Daemon        │ │ │                                                                        │  │
+│ │ │draft · 0/1   │ │ │                                                                        │  │
+│ │ └──────────────┘ │ │                                                                        │  │
+│ └──────────────────┘ └────────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@goal
+# A goal page (#goal=slug). No side pane.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PlansView                                                                                        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar  [← Back]  2 phases waiting on your yes  [Chat with RoboKohl]  [New epic]           │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────┐ ┌────────────────────────────────────────────────────────────────────────┐  │
+│ │plans-list        │ │◆GoalBody                                                               │  │
+│ │  Dashboard       │ │Title   [Goal · approved]   [Copy link]                                 │  │
+│ │  waiting on you, │ │carried by robokohl · go from kohl, <time>                              │  │
+│ │  assigned to you │ │[Go]  or  [Revoke go] (asks why)        (only with canGo)               │  │
+│ │  Board           │ │Done means: ...                                                         │  │
+│ │  Backlog         │ │summary (markdown)                                                      │  │
+│ │  Goals           │ │What still comes to Kohl  (markdown, if any)                            │  │
+│ │                  │ │Plans under it: Epic title  status   ('None filed yet.')                │  │
+│ │EPICS             │ │History: time  actor  action: reason                                    │  │
+│ │ ┌──────────────┐ │ │ ┌────────────────────────────────────────────────────────────────────┐ │  │
+│ │ │Doors         │ │ │ │◆WorkPanel  compact                                                 │ │  │
+│ │ │active · 1/3  │ │ │ └────────────────────────────────────────────────────────────────────┘ │  │
+│ │ │phases · 4/9  │ │ │                                                                        │  │
+│ │ │items         │ │ │                                                                        │  │
+│ │ │Needs your yes│ │ │                                                                        │  │
+│ │ └──────────────┘ │ │                                                                        │  │
+│ │ ┌──────────────┐ │ │                                                                        │  │
+│ │ │Daemon        │ │ │                                                                        │  │
+│ │ │draft · 0/1   │ │ │                                                                        │  │
+│ │ └──────────────┘ │ │                                                                        │  │
+│ └──────────────────┘ └────────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@new
+# New epic in the bar: the form takes the main column until Create or Cancel.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PlansView                                                                                        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar  [← Back]  2 phases waiting on your yes  [Chat with RoboKohl]  [New epic]           │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────┐ ┌────────────────────────────────────────────────────────────────────────┐  │
+│ │plans-list        │ │◆NewPlan                                                                │  │
+│ │  Dashboard       │ │New plan                                                                │  │
+│ │  waiting on you, │ │Server     [server ▾]                                                   │  │
+│ │  assigned to you │ │Title      [                                   ]                        │  │
+│ │  Board           │ │Goal       [                                   ]                        │  │
+│ │  Backlog         │ │Sequencing (why this order; markdown)  [       ]                        │  │
+│ │  Goals           │ │Also needs a yes from (usernames, e.g. cass if it                       │  │
+│ │                  │ │concerns her)  [cass]                                                   │  │
+│ │EPICS             │ │error (if any)                  [Cancel] [Create plan]                  │  │
+│ │ ┌──────────────┐ │ │                                                                        │  │
+│ │ │Doors         │ │ │                                                                        │  │
+│ │ │active · 1/3  │ │ │                                                                        │  │
+│ │ │phases · 4/9  │ │ │                                                                        │  │
+│ │ │items         │ │ │                                                                        │  │
+│ │ │Needs your yes│ │ │                                                                        │  │
+│ │ └──────────────┘ │ │                                                                        │  │
+│ │ ┌──────────────┐ │ │                                                                        │  │
+│ │ │Daemon        │ │ │                                                                        │  │
+│ │ │draft · 0/1   │ │ │                                                                        │  │
+│ │ └──────────────┘ │ │                                                                        │  │
+│ └──────────────────┘ └────────────────────────────────────────────────────────────────────────┘  │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@chat
+# Chat with RoboKohl on: ◆ChatPane takes the side column on any page without a plan thread.
+# The on/off is kept in localStorage. What's open is reported to the server for RoboKohl.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆PlansView                                                                                        │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar  [← Back]  Plans  [Chat with RoboKohl] (pressed)  [New epic]                        │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────┐ ┌────────────────────────────────────────────────┐ ┌──────────────────────┐ │
+│ │plans-list        │ │plans-main                                      │ │◆ChatPane             │ │
+│ │> Dashboard       │ │whatever is open                                │ │@robokohl             │ │
+│ │  waiting on you, │ │(the plan's History                             │ │sees what you have    │ │
+│ │  assigned to you │ │is replaced)                                    │ │open here             │ │
+│ │  Board           │ │                                                │ │                      │ │
+│ │  Backlog         │ │                                                │ │the DM, decrypted;    │ │
+│ │  Goals           │ │                                                │ │[queue] cards fold    │ │
+│ │                  │ │                                                │ │                      │ │
+│ │EPICS             │ │                                                │ │[Ask @robokohl        │ │
+│ │ ┌──────────────┐ │ │                                                │ │ about what's open]   │ │
+│ │ │Doors         │ │ │                                                │ │[Send]                │ │
+│ │ │active · 1/3  │ │ │                                                │ │                      │ │
+│ │ │phases · 4/9  │ │ │                                                │ │                      │ │
+│ │ │items         │ │ │                                                │ │                      │ │
+│ │ │Needs your yes│ │ │                                                │ │                      │ │
+│ │ └──────────────┘ │ │                                                │ │                      │ │
+│ │ ┌──────────────┐ │ │                                                │ │                      │ │
+│ │ │Daemon        │ │ │                                                │ │                      │ │
+│ │ │draft · 0/1   │ │ │                                                │ │                      │ │
+│ │ └──────────────┘ │ │                                                │ │                      │ │
+│ └──────────────────┘ └────────────────────────────────────────────────┘ └──────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@work
+# ◆WorkPanel (jira.tsx): full under an issue (plans-jira.oph @issue), compact on plan and goal
+# pages. From the house work ledger, for the server owner and the readers they name.
+┌──────────────────────────────────────────────┐ ┌──────────────────────────────────────────────┐
+│◆WorkPanel  full (an issue)                   │ │◆WorkPanel  compact (a plan, a goal)          │
+│Work                                          │ │Work                                          │
+│3h wall · 1h active · 4.7M tokens             │ │the totals line                               │
+│(120k out) · 3 commits · 2 spans              │ │Models: ...                                   │
+│· @daedalus                                   │ │no spans                                      │
+│Models: ...                                   │ │[Download (Markdown)] [JSON] [Share link…]    │
+│▸ <start> · @agent · outcome · wall,          │ │                                              │
+│  active · tokens  (one per span:             │ │Share link… is the owner's; 'Who sees         │
+│  window, repo, tokens, models, turns,        │ │this' shows when the server says who          │
+│  tools, commits)                             │ │reads it.                                     │
+│[Download (Markdown)] [JSON] [Share link…]    │ │No read access: the panel isn't drawn.        │
+│Who sees this: you, @robokohl. Change         │ │No spans: 'No work recorded in the            │
+│Link (expires <time>): <url>                  │ │ledger.'                                      │
+└──────────────────────────────────────────────┘ └──────────────────────────────────────────────┘
+
+@embeds
+# [[plan:slug]] in a message, and in the host's embed sidebar; both refresh every 15 seconds.
+┌────────────────────────────────────────────┐  ┌────────────────────────────────────────────────┐
+│◆PlanInline  in a message                   │  │◆EmbedSidebar  Plan    [Open plan] ×            │
+│(map) Doors                                 │  │ ┌────────────────────────────────────────────┐ │
+│1 of 3 phases approved · 9 items            │  │ │◆PlanPreview                                │ │
+│· 1 waiting on your yes                     │  │ │Doors                                       │ │
+│loading: a muted card                       │  │ │goal                                        │ │
+│'Plan not found (or not in your             │  │ │Phase 1 Title [approved]                    │ │
+│servers)'                                   │  │ │  its goal                                  │ │
+│                                            │  │ │  [build] item title @owner                 │ │
+│                                            │  │ │1 of 3 phases approved. Updates             │ │
+│                                            │  │ │every 15 seconds; approve phases in         │ │
+│                                            │  │ │Plans.                                      │ │
+│                                            │  │ │'Loading plan…' / 'Plan not found.'         │ │
+│                                            │  │ └────────────────────────────────────────────┘ │
+└────────────────────────────────────────────┘  └────────────────────────────────────────────────┘
+
+@medium
+# max-width 1100px: two columns; the side pane drops under the main column.
+┌────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────────────────────────────────────────────┐ │
+│ │plans-bar                                                       │ │
+│ └────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────┐ ┌─────────────────────────────────────────────┐   │
+│ │plans-list    │ │plans-main                                   │   │
+│ │13rem         │ │                                             │   │
+│ │tabs, epics   │ │                                             │   │
+│ └──────────────┘ └─────────────────────────────────────────────┘   │
+│                  ┌─────────────────────────────────────────────┐   │
+│                  │◆History or ◆ChatPane, column 2              │   │
+│                  └─────────────────────────────────────────────┘   │
+└────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# max-width 700px: one column, in this order.
+┌──────────────────────────────────────┐
+│ ┌──────────────────────────────────┐ │
+│ │plans-bar  (wraps)                │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │plans-list  tabs and epics, full  │ │
+│ │width, above everything           │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │plans-main                        │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │◆History or ◆ChatPane             │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+
+@states
+# Bar while the list loads: 'Loading…'; with nothing waiting: 'Plans'.
+# Errors: plans-error under the bar (list, plan or action); the On you, goal and chat panes
+# have their own. Rail with no plans: 'No plans yet.'; main with no plan: 'Pick a plan, or
+# start one.'
+# On you loading: 'Loading…' (or its error). Waiting, empty: 'Nothing needs your yes.' Next,
+# empty: 'Nothing's waiting on you.' Assigned and done lists: 'Nothing assigned to you.',
+# 'Nothing done yet.' Pitches with none: not drawn.
+# Goal loading: 'Loading…'. History, empty: 'Nothing yet.' Chat with no DM: 'No DM with
+# @robokohl yet. Start one, then come back.' (compose disabled).
+# Not allowed: approve, go, hold and send buttons show only to who may use them (canApprove,
+# canGo, decidesSends); the server's refusal shows in plans-error.

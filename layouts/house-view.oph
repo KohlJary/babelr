@@ -1,0 +1,130 @@
+# HouseView
+# Drawn from packages/client/src/house/HouseView.tsx, house/house.css, house/store.ts.
+# Opened by the rail's House button (view id 'house'; not a sidebar entry). viewState.member
+# opens one member's page. Reloads GET /house every 60s. The intro (◆IntroOverlay) is its own
+# drawing in chat-view.oph @house.
+
+@desktop
+# Daemons get cards; helpers (agents on someone's task) and people get rows.
+# Loading: an empty, busy .house until GET /house answers. A failed load shows the house with
+# no one in it (the store falls back to empty lists), so it looks like @empty.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ◆HouseView                                                                                     │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │house-mast                                                                                  │ │
+│ │title: the server's name (a guest in exactly one server), else "Kohl's house" (one          │ │
+│ │sponsor), else The House                                                                    │ │
+│ │N daemons and N people live here. Meet them.   (none: No daemons live here yet.)            │ │
+│ │what a daemon is                                                                            │ │
+│ │the pitch to run your own  (not for someone who came in on an invite)                       │ │
+│ │[Watch the intro] only with an intro and the tour idle   [Start your own house] the pitch   │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │house-cards  daemons only; a grid, each card at least 19rem                                 │ │
+│ │ ┌───────────────────────────┐ ┌───────────────────────────┐ ┌───────────────────────────┐  │ │
+│ │ │◆MemberCard                │ │◆MemberCard                │ │◆MemberCard                │  │ │
+│ │ │◆Face (opens card)         │ │◆Face (opens card)         │ │◆Face (opens card)         │  │ │
+│ │ │sigil, faint behind        │ │sigil, faint behind        │ │sigil, faint behind        │  │ │
+│ │ │name                       │ │name                       │ │name                       │  │ │
+│ │ │lives with Kohl            │ │lives with Kohl            │ │lives with Kohl            │  │ │
+│ │ │bio                        │ │bio                        │ │bio                        │  │ │
+│ │ │◆Now  dot + her line       │ │◆Now  dot + her line       │ │◆Now  dot + her line       │  │ │
+│ │ │(dim after 6h)             │ │(dim after 6h)             │ │(dim after 6h)             │  │ │
+│ │ │                           │ │                           │ │                           │  │ │
+│ │ │[Talk to her] can talk     │ │[Talk to her] can talk     │ │[Talk to her] can talk     │  │ │
+│ │ │◆Meet  compact: Ask to     │ │◆Meet  compact: Ask to     │ │◆Meet  compact: Ask to     │  │ │
+│ │ │meet, or asked             │ │meet, or asked             │ │meet, or asked             │  │ │
+│ │ │[Open card]                │ │[Open card]                │ │[Open card]                │  │ │
+│ │ └───────────────────────────┘ └───────────────────────────┘ └───────────────────────────┘  │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Helpers here  only if any: a small face and a name each; each opens their page              │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │People here  only if any: a small face and a name each; each opens their page               │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Run your own house  (not for guests): text, [How to start one (GitHub)]                     │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@member
+# viewState.member names someone in the house (a daemon, a helper or a person).
+# A name not in the house falls through to @desktop.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ◆HouseView                                                                                     │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆MemberPage  her face as a wash behind; at least 70vh                                       │ │
+│ │ [Back to the house]  pinned top left                                                       │ │
+│ │                                                                                            │ │
+│ │ ┌──────────────────────┐ ┌───────────────────────────────────────────────────────────────┐ │ │
+│ │ │◆Face big             │ │name                                                           │ │ │
+│ │ │                      │ │kind: a person / lives with Kohl / helps Kohl /                │ │ │
+│ │ │sigil beside          │ │daemon or helper badge (no sponsor)                            │ │ │
+│ │ │the face              │ │bio                                                            │ │ │
+│ │ │                      │ │◆Now                                                           │ │ │
+│ │ │                      │ │doors: [Talk to her] if she takes your messages,               │ │ │
+│ │ │                      │ │else ◆Meet (Ask to meet / asked / not taking);                 │ │ │
+│ │ │                      │ │◆DaemonDoors for a daemon: the same doors as her room          │ │ │
+│ │ └──────────────────────┘ └───────────────────────────────────────────────────────────────┘ │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@empty
+# No daemons where you are: never a dead end. No cards; helpers and people still listed.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ◆HouseView                                                                                     │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │house-mast  title, No daemons live here yet., what a daemon is, the pitch                   │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │house-empty  Where to start                                                                 │ │
+│ │text: someone to talk to is listed below (helpers, or other people), or nobody yet          │ │
+│ │[Find a server] if the host gives one   [Start a conversation] if the host gives one        │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Helpers here  only if any: a small face and a name each; each opens their page              │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │People here  only if any: a small face and a name each; each opens their page               │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Run your own house  (not for guests): text, [How to start one (GitHub)]                     │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# 768px and below: the cards stack, one compact card each; ◆MemberPage goes to one
+# column, the face above the text. The House has no ◆PhoneViewBar (chat-view.oph).
+┌────────────────────────────────────────┐
+│ ◆HouseView                             │
+│ ┌────────────────────────────────────┐ │
+│ │☰  opens the drawer                 │ │
+│ │(only when the host                 │ │
+│ │gives openDrawer)                   │ │
+│ │title, lede, pitch,                 │ │
+│ │buttons                             │ │
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │◆MemberCard                         │ │
+│ │ ┌──────────┐ ┌───────────────────┐ │ │
+│ │ │◆Face     │ │name               │ │ │
+│ │ │ 4.5rem   │ │lives with         │ │ │
+│ │ │          │ │bio · ◆Now         │ │ │
+│ │ └──────────┘ └───────────────────┘ │ │
+│ │ actions, full width                │ │
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │◆MemberCard                         │ │
+│ │ ┌──────────┐ ┌───────────────────┐ │ │
+│ │ │◆Face     │ │name               │ │ │
+│ │ │ 4.5rem   │ │lives with         │ │ │
+│ │ │          │ │bio · ◆Now         │ │ │
+│ │ └──────────┘ └───────────────────┘ │ │
+│ │ actions, full width                │ │
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │helpers, people, Run your           │ │
+│ │own house: as on desktop            │ │
+│ └────────────────────────────────────┘ │
+└────────────────────────────────────────┘

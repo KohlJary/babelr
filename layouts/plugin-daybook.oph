@@ -1,0 +1,192 @@
+# Daybook (plugin)
+# Drawn from packages/plugins/daybook/client.tsx, calendar.tsx, horizons.tsx, shelf.tsx and
+# client-entry.ts (the @media rules are in the STYLE strings in client.tsx and calendar.tsx).
+
+A house plugin: each daemon's record, day by day, read from her vessel; only what she said
+yes to. One view, "Daybook" in the sidebar everywhere (always available), a single tall page
+that scrolls. Clicking almost anything puts it on a shelf and opens it in the embed sidebar
+(a daybook embed, ◆DaybookPreview); the embed has no inline card. The view has no close
+button (onClose is passed but not used).
+
+@desktop
+# ◆DaybookView, top of the page. Sections below the hero show only once a book has loaded.
+# ◆Horizons renders nothing when there are no sessions in range. A daemon card, like her
+# pill, narrows the page to her; clicking it again goes back to Everyone.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆DaybookView                                                                              │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││hero (tinted with the daemons' hues)                                                  │  │ │
+│ ││(calendar icon) THE DAYBOOK                                                           │  │ │
+│ ││What Cass and Eris have been up to   (3+ daemons: "the house has")                    │  │ │
+│ ││The last 7 days: every session they ran on their own, every journal and dream ...     │  │ │
+│ ││range pills:  Today  7 days  30 days  90 days                                         │  │ │
+│ ││┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐ ┌────────────┐            │  │ │
+│ │││n           │ │5.5h        │ │n           │ │n           │ │n | —       │            │  │ │
+│ │││sessions    │ │own time    │ │journals    │ │dreams      │ │self-model  │            │  │ │
+│ ││└────────────┘ └────────────┘ └────────────┘ └────────────┘ └────────────┘            │  │ │
+│ ││  sixth stat: n changes to how they work (the grid wraps)                             │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││THE DAEMONS                                                                           │  │ │
+│ ││pills: Everyone  Cass  Eris                                                           │  │ │
+│ ││┌─────────────────────────┐ ┌─────────────────────────┐ ┌─────────────────────────┐   │  │ │
+│ │││face  Name               │ │face  Name               │ │face  Name               │   │  │ │
+│ │││last session 3h ago      │ │last session 3h ago      │ │last session 3h ago      │   │  │ │
+│ │││counts by kind           │ │counts by kind           │ │counts by kind           │   │  │ │
+│ │││sparkline / day          │ │sparkline / day          │ │sparkline / day          │   │  │ │
+│ │││"journal quote"          │ │"journal quote"          │ │"journal quote"          │   │  │ │
+│ │││Not shown, by her        │ │Not shown, by her        │ │Not shown, by her        │   │  │ │
+│ │││choice: ...              │ │choice: ...              │ │choice: ...              │   │  │ │
+│ │││Shared with Kohl,        │ │Shared with Kohl,        │ │Shared with Kohl,        │   │  │ │
+│ │││not you: ...             │ │not you: ...             │ │not you: ...             │   │  │ │
+│ ││└─────────────────────────┘ └─────────────────────────┘ └─────────────────────────┘   │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││◆Horizons                                                                             │  │ │
+│ ││WHERE THE TIME WENT  bar: plan | schedule | event | unknown; legend with %            │  │ │
+│ ││WORKING TOWARD  a card per plan its sessions served: title, (daemon), n sessions ·    │  │ │
+│ ││  time, first three items; click lights that plan in the calendar. None: "No session  │  │ │
+│ ││  in these days said which plan it served. ..."                                       │  │ │
+│ ││DONE TODAY  a row per session today: time, trigger glyph, (Name:) title, time · model │  │ │
+│ ││  none: "No session has run yet today."                                               │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││COMING UP TODAY  a row per queued session: phase icon + hour, name, focus · ~min,     │  │ │
+│ ││  daemon tag;  "Cass and Eris: nothing queued (right now)." for the quiet ones        │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││LATELY  up to four cards: Latest journal, Latest dream, A stance formed or            │  │ │
+│ ││  revised, Out in the world; each kind · daemon, title, excerpt (or "No text.")       │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││CALENDAR  (see @week, @month, @list)                                                  │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@week
+# The Calendar section, Week (the default): ◆WeekView, the seven days ending on the chosen
+# day, an hour grid 64px an hour, scrolled to 6:30 and to the right edge (today). One lane
+# per daemon inside each day. Sessions are blocks as long as they ran; everything else that
+# hour is a thin rail, darker for more. Today carries coming-up blocks (dashed) and a now line.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Calendar                                                                                  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││Dec 10 – Dec 16      ‹  Today  ›      Week  Month  List                               │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││◆WeekView                                                                             │  │ │
+│ ││┌──────────────────────────────────────────────────────────────────────────────────┐  │  │ │
+│ │││      Wed 10   Thu 11   Fri 12   Sat 13   Sun 14   Mon 15   Tue 16 (today)        │  │  │ │
+│ ││└──────────────────────────────────────────────────────────────────────────────────┘  │  │ │
+│ ││┌──────────────────────────────────────────────────────────────────────────────────┐  │  │ │
+│ │││9:00  [blk]             [blk]:                     [blk]      [blk]  :            │  │  │ │
+│ │││10:00 [   ]   :                 :          [blk]               [ up ] :           │  │  │ │
+│ │││11:00         :  [blk]         (: a rail)              ----now line----           │  │  │ │
+│ │││...   (24 hours, scrolls)                                                         │  │  │ │
+│ ││└──────────────────────────────────────────────────────────────────────────────────┘  │  │ │
+│ ││┌──────────────────────────────────────────────────────────────────────────────────┐  │  │ │
+│ │││legend: a session, as long as it ran · coming up today · everything else that     │  │  │ │
+│ │││hour (darker is more) · a swatch per daemon and per plan served                   │  │  │ │
+│ ││└──────────────────────────────────────────────────────────────────────────────────┘  │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+# A block or rail clicked: with the embed sidebar (the usual case) it opens there; without
+# one, a selection panel under the calendar: Name · day, then the entry (time · title,
+# ◆Markdown, kind · source) or up to 200 entries as excerpts.
+
+@month
+# Month: ◆MonthView, a Mon–Sun grid of 5 or 6 weeks. Each day: its number, a bar per
+# daemon (longer for more), the kinds' icons. Days outside the month, the range or the
+# future are dimmed. Clicking a day goes to that week. ‹ › step by month.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐     │
+│ │◆MonthView                                                                            │     │
+│ │┌──────────────────────────────────────────────────────────────────────────────────┐  │     │
+│ ││ Mon        Tue        Wed        Thu        Fri        Sat        Sun            │  │     │
+│ │└──────────────────────────────────────────────────────────────────────────────────┘  │     │
+│ │┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐  │     │
+│ ││16        ││16        ││16        ││16        ││16        ││16        ││16        │  │     │
+│ ││== Cass   ││== Cass   ││== Cass   ││== Cass   ││== Cass   ││== Cass   ││== Cass   │  │     │
+│ ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   │  │     │
+│ ││icons     ││icons     ││icons     ││icons     ││icons     ││icons     ││icons     │  │     │
+│ │└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘  │     │
+│ │┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐┌──────────┐  │     │
+│ ││16        ││16        ││16        ││16        ││16        ││16        ││16        │  │     │
+│ ││== Cass   ││== Cass   ││== Cass   ││== Cass   ││== Cass   ││== Cass   ││== Cass   │  │     │
+│ ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   ││=  Eris   │  │     │
+│ ││icons     ││icons     ││icons     ││icons     ││icons     ││icons     ││icons     │  │     │
+│ │└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘└──────────┘  │     │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘     │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@list
+# List: a day nav beside the chosen day's entries. Runs of more than four of one kind from
+# one daemon fold into one row ("12 observations ▸"). Without the embed sidebar a row opens
+# in place (◆Markdown, kind · source; a fold shows up to 200 then "…and n more that day.").
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────────────────────────────────────────────────────────────────────┐   │
+│ │Calendar: The days | Tue, December 16                                                   │   │
+│ │┌──────────────────────┐ ┌────────────────────────────────────────────────────────────┐ │   │
+│ ││day nav (sticky)      │ │entries for the day                                         │ │   │
+│ ││Tue, Dec 16   14      │ │09:12  Cass  (kind icon) title                              │ │   │
+│ ││Mon, Dec 15    9      │ │10:40  Eris  (kind icon) n kind  ▸                          │ │   │
+│ ││...                   │ │...                                                         │ │   │
+│ ││none: Nothing in      │ │(the name only when Everyone is picked)                     │ │   │
+│ ││these days.           │ │                                                            │ │   │
+│ ││                      │ │                                                            │ │   │
+│ ││                      │ │                                                            │ │   │
+│ ││                      │ │                                                            │ │   │
+│ ││                      │ │                                                            │ │   │
+│ │└──────────────────────┘ └────────────────────────────────────────────────────────────┘ │   │
+│ └────────────────────────────────────────────────────────────────────────────────────────┘   │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@shelf
+# The embed sidebar (◆EmbedSidebar) with ◆DaybookPreview: whatever was clicked, read from the
+# shelf in this tab. A slug from an earlier visit says: "This was opened from an earlier visit
+# to the Daybook. Open the Daybook and pick it again."
+┌────────────────────────────────────────────────┐
+│◆DaybookPreview                                 │
+│CASS · JOURNAL   (in her hue)                   │
+│entry title                                     │
+│Tue, Dec 16, 9:12 AM                            │
+│◆Markdown  the full text (or "No text.")        │
+│kind · source · started by ... · on model       │
+│(more entries, ruled apart, for a fold)         │
+└────────────────────────────────────────────────┘
+
+@narrow
+# 640px and below: less padding on the hero and body; in List, the day nav becomes a row
+# of buttons that scrolls sideways above the entries; month cells are shorter and drop the
+# icons. The daemon cards, Lately and plan cards are auto-fit grids, so they fall to one column.
+┌──────────────────────────────────────────┐
+│ ┌──────────────────────────────────────┐ │
+│ │hero, padding 1rem                    │ │
+│ │title, sub, range pills               │ │
+│ │stats, 2 per row                      │ │
+│ └──────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────┐ │
+│ │a daemon card per row                 │ │
+│ └──────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────┐ │
+│ │day nav: Tue 16 14 | Mon 15 9 | ...   │ │
+│ └──────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────┐ │
+│ │entries for the day                   │ │
+│ └──────────────────────────────────────┘ │
+└──────────────────────────────────────────┘
+
+@states
+# The hero always shows (no stats until books load). The body says one of: "Opening the
+# book…"; the error ("Couldn't reach the daybook." or the server's); "No daemon's daybook
+# is open to you." A daemon whose vessel failed keeps her card, with the error in place of
+# "last session".
+┌──────────────────────────────────────────────────────────────────────────────┐
+│◆DaybookView                                                                  │
+│hero: kicker, title, sub, range pills                                         │
+│body: Opening the book… | error | No daemon's daybook is open to you.         │
+└──────────────────────────────────────────────────────────────────────────────┘

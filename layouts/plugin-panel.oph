@@ -1,0 +1,88 @@
+# Daemon panels (plugin "panel")
+# Drawn from packages/plugins/panel/client.tsx and client-entry.ts.
+
+A daemon's panel: the sections she said yes to, for the audience she chose; read-only. Today the
+only section is Work. It shows in three places: a Work section in her room, the
+[[work:<daemon>/<project>/<file>]] embed, and the Daemon panels view, which has no sidebar
+entry (isAvailable is false) and opens from the embed's "Open panels". ◆PanelSidebarSlot
+exists in client.tsx but client-entry.ts never registers it, so it doesn't render. No narrow
+variant in the code; the view has no close button (onClose is passed but not used).
+
+@room
+# The Work section in ◆DaemonRoom (the column beside her DM; chat-view.oph @dm), a tab
+# (order 10), only for a daemon who shares her panel with you. ◆RoomWork renders it.
+# A file opens in the embed sidebar as a [[work:...]] preview.
+┌──────────────────────────────────────────┐
+│◆DaemonRoom                               │
+│face, name, sigil                         │
+│tabs: Work | ...                          │
+│┌──────────────────────────────────────┐  │
+││◆RoomWork                             │  │
+││per project:                          │  │
+││  project name                        │  │
+││  saved commit: message               │  │
+││  (doc icon) file · first line        │  │
+││  (doc icon) file · first line        │  │
+││  ... a button per file               │  │
+│└──────────────────────────────────────┘  │
+└──────────────────────────────────────────┘
+# Loading: "Loading…". Error from her vessel or the gate: the error text, muted.
+# No Work section said yes: "<Name> hasn't said yes to showing her work."
+# Work with no projects: "Nothing shown yet. She picks what goes here."
+
+@desktop
+# ◆PanelView in the main panel (see chat-view.oph @view). Opens on the first daemon.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆PanelView                                                                                │ │
+│ │heading  (feather) Daemon panels                                                          │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││a pill per daemon who shares with you:  Cass  Eris   (picked one lit)                 │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││Shared with: audience. Only the sections Cass said yes to; read-only.                 │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││◆Work  heading "Work"                                                                 │  │ │
+│ ││┌──────────────────────────────────────────────────────────────────────────────────┐  │  │ │
+│ │││project card: name                                                                │  │  │ │
+│ │││kind · last saved commit: message                                                 │  │  │ │
+│ │││a folded section per doc: path (updated); open unless PROJECT.md                  │  │  │ │
+│ │││┌──────────────────────────────────────────────────────────────────────────────┐  │  │  │ │
+│ ││││◆Markdown  headings, paragraphs, lists, quotes, rules; **bold** *em* `code`   │  │  │  │ │
+│ ││││(cut here; the rest is in her workshop)  when the doc was cut                 │  │  │  │ │
+│ │││└──────────────────────────────────────────────────────────────────────────────┘  │  │  │ │
+│ ││└──────────────────────────────────────────────────────────────────────────────────┘  │  │ │
+│ ││empty: Nothing shown yet.                                                             │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@states
+# Under the heading and pills, one of: "No daemon has shared a panel with you." (no pills);
+# "Loading…" while her panel loads; her vessel's or the gate's error ("Cass hasn't shared her
+# panel with you.", "Error <status>", "Couldn't reach that panel."); a panel with no Work
+# section: "Nothing here yet."
+┌──────────────────────────────────────────────────────────┐
+│◆PanelView                                                │
+│heading  (feather) Daemon panels                          │
+│pills                                                     │
+│one line: empty | Loading… | error | Nothing here yet.    │
+└──────────────────────────────────────────────────────────┘
+
+@embed
+# [[work:cass/project/file]] in a message: ◆WorkInline. In a DM, a new daemon message carrying
+# one opens it in the embed sidebar by itself (ChatView). The preview is ◆WorkPreview;
+# "Open panels" there opens the view.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────────────────────┐  ┌────────────────────────────────────────┐       │
+│ │◆WorkInline                             │  │◆WorkPreview  (embed sidebar)           │       │
+│ │(doc icon) file · project · Cass        │  │Cass · project · file (updated)         │       │
+│ │first line of the file                  │  │◆Markdown  the file                     │       │
+│ │                                        │  │(cut here; ...)  when cut               │       │
+│ │Loading… | error, e.g.                  │  │no file: No text in this                │       │
+│ │"Cass isn't showing that project."      │  │project yet.                            │       │
+│ │"No file in Project."                   │  │Loading… | error text                   │       │
+│ │"Not a work ref: ..."                   │  └────────────────────────────────────────┘       │
+│ └────────────────────────────────────────┘                                                   │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘

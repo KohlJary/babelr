@@ -1,0 +1,152 @@
+# DaemonRoom
+# Drawn from: packages/client/src/components/DaemonRoom.tsx, AgentPanel.tsx,
+# ChatView.tsx (the room, agent-panel and fallback slots), shell/RightColumn.tsx,
+# index.css (.daemon-room*, .right-stack, .header-room-btn)
+
+@desktop
+# Beside a DM with a daemon, in ◆RightColumn's 'room' slot. Open or closed is kept per
+# daemon in localStorage (open by default). ⟩ at the top right closes it. The tab bar
+# shows only when there are two or more tabs: each plugin section, then her own
+# panel (its title, or Panel) when she shows you one. Plugins you turned off for
+# yourself add nothing. Other open slots (threads, a view) make the stack tabbed.
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────┐ │
+│ │the DM                  │ │daemon-room-wrap                                   │ │
+│ │(chat-view.oph @dm):    │ │ ┌───────────────────────────────────────────────┐ │ │
+│ │header, ◆MemberHeader,  │ │ │◆DaemonRoom  340px, drag the left edge         │ │ │
+│ │messages, input         │ │ │(up to half the window)                        │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │face  Cass sigil                          ⟩│ │ │ │
+│ │                        │ │ │ │⊙ her now line · 5 min ago                 │ │ │ │
+│ │                        │ │ │ │(no now line: her bio, muted)              │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │tabs, e.g.: Work  Remembers  Panel         │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │the active section's own render: a         │ │ │ │
+│ │                        │ │ │ │plugin's DaemonSectionDefinition           │ │ │ │
+│ │                        │ │ │ │(place 'section') for her; the first       │ │ │ │
+│ │                        │ │ │ │one until you pick a tab                   │ │ │ │
+│ │                        │ │ │ │                                           │ │ │ │
+│ │                        │ │ │ │                                           │ │ │ │
+│ │                        │ │ │ │                                           │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │doors: a button per door section           │ │ │ │
+│ │                        │ │ │ │(her music, her record); none, no footer   │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ └───────────────────────────────────────────────┘ │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+@panel-tab
+# Her own panel's tab. With no plugin sections, the panel is the whole body and
+# there's no tab bar.
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────┐ │
+│ │the DM                  │ │daemon-room-wrap                                   │ │
+│ │(chat-view.oph @dm):    │ │ ┌───────────────────────────────────────────────┐ │ │
+│ │header, ◆MemberHeader,  │ │ │◆DaemonRoom  340px, drag the left edge         │ │ │
+│ │messages, input         │ │ │(up to half the window)                        │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │face  Cass sigil                          ⟩│ │ │ │
+│ │                        │ │ │ │⊙ her now line · 5 min ago                 │ │ │ │
+│ │                        │ │ │ │(no now line: her bio, muted)              │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │tabs, e.g.: Work  Remembers  [Panel]       │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │◆AgentPanelView                            │ │ │ │
+│ │                        │ │ │ │ ┌───────────────────────────────────────┐ │ │ │ │
+│ │                        │ │ │ │ │a section per panel section:           │ │ │ │ │
+│ │                        │ │ │ │ │  its title                            │ │ │ │ │
+│ │                        │ │ │ │ │  text, facts (label: value),          │ │ │ │ │
+│ │                        │ │ │ │ │  a list, a link (http(s) only)        │ │ │ │ │
+│ │                        │ │ │ │ └───────────────────────────────────────┘ │ │ │ │
+│ │                        │ │ │ │ ┌───────────────────────────────────────┐ │ │ │ │
+│ │                        │ │ │ │ │Updated date  (when the panel says)    │ │ │ │ │
+│ │                        │ │ │ │ └───────────────────────────────────────┘ │ │ │ │
+│ │                        │ │ │ │no sections: Nothing here yet.             │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │doors: a button per door section           │ │ │ │
+│ │                        │ │ │ │(her music, her record); none, no footer   │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ └───────────────────────────────────────────────┘ │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+@nothing-shared
+# No section and no panel for you: one muted line, no tabs.
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────┐ │
+│ │the DM                  │ │daemon-room-wrap                                   │ │
+│ │(chat-view.oph @dm):    │ │ ┌───────────────────────────────────────────────┐ │ │
+│ │header, ◆MemberHeader,  │ │ │◆DaemonRoom  340px, drag the left edge         │ │ │
+│ │messages, input         │ │ │(up to half the window)                        │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │face  Cass sigil                          ⟩│ │ │ │
+│ │                        │ │ │ │⊙ her now line · 5 min ago                 │ │ │ │
+│ │                        │ │ │ │(no now line: her bio, muted)              │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ │ ┌───────────────────────────────────────────┐ │ │ │
+│ │                        │ │ │ │Cass hasn’t shared anything here with      │ │ │ │
+│ │                        │ │ │ │you yet.                                   │ │ │ │
+│ │                        │ │ │ └───────────────────────────────────────────┘ │ │ │
+│ │                        │ │ └───────────────────────────────────────────────┘ │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+@closed
+# Closed (wide screens): a thin rail with a quill (an emoji) in the stack's
+# fallback; clicking it opens the room.
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ┌─────────────────────────────────────────────────────────────────────┐ ┌──────┐ │
+│ │the DM, wider                                                        │ │rail: │ │
+│ │                                                                     │ │quill │ │
+│ │                                                                     │ │      │ │
+│ │                                                                     │ │      │ │
+│ │                                                                     │ │      │ │
+│ └─────────────────────────────────────────────────────────────────────┘ └──────┘ │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+@agent-panel
+# A DM with any other agent (not a daemon) that shows you a panel: its own slot.
+# Close stores it as closed; on a wide screen the stack's fallback then shows a rail
+# (▤) that opens it again, like the room's quill; at 1024px and below, the header button.
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────┐ ┌───────────────────────────────────────────────────┐ │
+│ │the DM with that agent: │ │◆SidePanel  in the room's slot                     │ │
+│ │header, messages, input │ │ ┌───────────────────────────────────────────────┐ │ │
+│ │(no ◆MemberHeader)      │ │ │the panel's title, or {name}'s panel      ×    │ │ │
+│ │                        │ │ └───────────────────────────────────────────────┘ │ │
+│ │                        │ │ ┌───────────────────────────────────────────────┐ │ │
+│ │                        │ │ │◆AgentPanelView  as in @panel-tab              │ │ │
+│ │                        │ │ └───────────────────────────────────────────────┘ │ │
+│ └────────────────────────┘ └───────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# 1024px and below: the room starts closed and isn't remembered; the header's
+# "Cass's room" button opens it (or "{name}'s panel"). It opens as the stack's
+# sheet: a right-hand sheet, min(420px, 100%) wide; at 768px and below a bottom
+# sheet, 86% of the height, with a grab bar. There, when the room hands you
+# words to send, it closes so you can see them.
+┌──────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────┐ │
+│ │‹ Back to conversation   (the collapse button,│ │
+│ │a full-width bar here)                        │ │
+│ └──────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────┐ │
+│ │◆DaemonRoom  full width                       │ │
+│ │ ┌──────────────────────────────────────────┐ │ │
+│ │ │face  Cass sigil                          │ │ │
+│ │ │⊙ her now line · 5 min ago                │ │ │
+│ │ └──────────────────────────────────────────┘ │ │
+│ │ ┌──────────────────────────────────────────┐ │ │
+│ │ │tabs, body, doors as on desktop           │ │ │
+│ │ └──────────────────────────────────────────┘ │ │
+│ └──────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────┘

@@ -1,0 +1,127 @@
+# Review (the review plugin)
+# Drawn from packages/plugins/review/client-entry.ts and client.tsx, and the .review-* rules in
+# packages/client/src/index.css (grid columns; max-width 1100px and 700px).
+# Where it shows: the view "review" (icon (memo), everywhere: true), listed under THINGS in every
+# server and the House only while something is waiting on you (re-checked each minute).
+
+@desktop
+# ◆ReviewView in ChatView's view pane: the list, one draft in the middle, a chat with the
+# agent on the right (grid: 13-17rem, the rest, 20-28rem). Keys: A approve, H hold, V veto,
+# E edit, C chat, J/→ next, K/← previous. A revised draft replaces this one, undecided.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │review-bar  [← Back]   3 waiting on you   [Refresh]                                           │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │review-progress  a bar: decided / to decide  (only when there are items)                      │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────┐ ┌──────────────────────────────────────────────┐ ┌────────────────────┐ │
+│ │review-side           │ │review-main                                   │ │◆ItemChat           │ │
+│ │[To decide (3)]       │ │ ┌──────────────────────────────────────────┐ │ │Talk it over with   │ │
+│ │[Decided (12)]        │ │ │review-item                               │ │ │Eris                │ │
+│ │ ┌──────────────────┐ │ │ │1 / 3    from Eris · revision 2           │ │ │                    │ │
+│ │ │◆ItemList         │ │ │ │#41 Title                                 │ │ │Eris: ...           │ │
+│ │ │ ┌──────────────┐ │ │ │ │meta line (if any)                        │ │ │You: shorter        │ │
+│ │ │ │#41  To decide│ │ │ │ │Held / Approved / Vetoed: why / Edited    │ │ │Eris is replying…   │ │
+│ │ │ │title         │ │ │ │ │  · Eris picks it up shortly; you can     │ │ │                    │ │
+│ │ │ │chat 2 · Eris │ │ │ │ │  still change it   (once decided)        │ │ │[Message Eris about │ │
+│ │ │ │is replying…  │ │ │ │ │Why  (if the agent said why)              │ │ │ #41              ] │ │
+│ │ │ └──────────────┘ │ │ │ └──────────────────────────────────────────┘ │ │[Send]              │ │
+│ │ │ ┌──────────────┐ │ │ │ ┌──────────────────────────────────────────┐ │ │(Enter sends)       │ │
+│ │ │ │#40  Held     │ │ │ │ │◆DraftView                                │ │ │                    │ │
+│ │ │ │title         │ │ │ │ │Draft  [Rendered|Markdown]                │ │ │                    │ │
+│ │ │ └──────────────┘ │ │ │ │       [Copy for Substack]                │ │ │                    │ │
+│ │ │ ┌──────────────┐ │ │ │ │the draft, rendered HTML                  │ │ │                    │ │
+│ │ │ │#39  To decide│ │ │ │ │or raw text (choice kept)                 │ │ │                    │ │
+│ │ │ │title         │ │ │ │ │'Copied with formatting.                  │ │ │                    │ │
+│ │ │ └──────────────┘ │ │ │ │Paste it into Substack.'                  │ │ │                    │ │
+│ │ └──────────────────┘ │ │ └──────────────────────────────────────────┘ │ │                    │ │
+│ │                      │ │ ┌──────────────────────────────────────────┐ │ │                    │ │
+│ │                      │ │ │review-actions                            │ │ │                    │ │
+│ │                      │ │ │[←] [Approve A] [Hold H] [Veto V]         │ │ │                    │ │
+│ │                      │ │ │[Edit E] [→]                              │ │ │                    │ │
+│ │                      │ │ └──────────────────────────────────────────┘ │ │                    │ │
+│ └──────────────────────┘ └──────────────────────────────────────────────┘ └────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@compose
+# V or E: a textarea opens under the draft; the action row hides until it's saved or cancelled.
+┌──────────────────────────────────────────────────────────┐
+│review-compose  under the draft, in place of the actions  │
+│Why veto it? The agent learns from this.                  │
+│  (or, for E: Your version of the draft, 16 rows)         │
+│[                                                      ]  │
+│[Cancel Esc]                          [Veto Ctrl+Enter]   │
+│                                 or [Save edit Ctrl+Enter]│
+└──────────────────────────────────────────────────────────┘
+
+@decided
+# The Decided tab: read-only, no actions, no chat (grid drops to two columns).
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │review-bar  [← Back]   All decided   [Refresh]                                                │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────┐ ┌─────────────────────────────────────────────────────────────────────┐ │
+│ │review-side           │ │review-main                                                          │ │
+│ │[To decide (0)]       │ │ ┌─────────────────────────────────────────────────────────────────┐ │ │
+│ │[Decided (12)]        │ │ │review-item  read-only                                           │ │ │
+│ │ ┌──────────────────┐ │ │ │1 / 12   from Eris · closed <time>                               │ │ │
+│ │ │◆ItemList         │ │ │ │#40 Title                                                        │ │ │
+│ │ │ ┌──────────────┐ │ │ │ │Approved / Held / Vetoed, or 'Decided elsewhere (the DM, or      │ │ │
+│ │ │ │#40  Approved │ │ │ │ │the command line)'                                               │ │ │
+│ │ │ │title         │ │ │ │ │Why                                                              │ │ │
+│ │ │ └──────────────┘ │ │ │ │ ┌─────────────────────────────────────────────────────────────┐ │ │ │
+│ │ │ ┌──────────────┐ │ │ │ │ │◆DraftView  Draft as decided                                 │ │ │ │
+│ │ │ │#38  Elsewhere│ │ │ │ │ └─────────────────────────────────────────────────────────────┘ │ │ │
+│ │ │ │title         │ │ │ │ └─────────────────────────────────────────────────────────────────┘ │ │
+│ │ │ └──────────────┘ │ │ │                                                                     │ │
+│ │ └──────────────────┘ │ │                                                                     │ │
+│ └──────────────────────┘ └─────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@medium
+# max-width 1100px: two columns; the chat drops under the item in column 2.
+┌────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────────────────────────────────────────────┐ │
+│ │review-bar                                                      │ │
+│ └────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────┐ ┌─────────────────────────────────────────────┐   │
+│ │review-side   │ │review-main                                  │   │
+│ │13rem         │ │item, ◆DraftView,                            │   │
+│ │tabs,         │ │review-actions                               │   │
+│ │◆ItemList     │ │                                             │   │
+│ └──────────────┘ └─────────────────────────────────────────────┘   │
+│                  ┌─────────────────────────────────────────────┐   │
+│                  │◆ItemChat  under the item, in column 2       │   │
+│                  └─────────────────────────────────────────────┘   │
+└────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# max-width 700px: one column; the list runs sideways.
+┌──────────────────────────────────────┐
+│ ┌──────────────────────────────────┐ │
+│ │review-bar                        │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │review-side                       │ │
+│ │tabs                              │ │
+│ │◆ItemList  one row, scrolling     │ │
+│ │sideways, 11rem cards             │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │review-main                       │ │
+│ │item, ◆DraftView, actions         │ │
+│ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │
+│ │◆ItemChat                         │ │
+│ └──────────────────────────────────┘ │
+└──────────────────────────────────────┘
+
+@states
+# Loading: the bar says 'Loading…' and nothing renders under it.
+# Error: review-error under the bar (the fetch's or an action's message); the chat has its own.
+# To decide, empty: 'Nothing waiting on you here. Outreach drafts are decided in Plans now:
+# open Plans, then On you.' in the item's place (the list is empty beside it).
+# Decided, empty: 'Nothing decided yet. Approved and vetoed items land here.'
+# Chat loading: 'Loading…'; no messages yet: a hint on asking for changes and revisions.
+# Not allowed: the inbox's 401/403 reads as an empty inbox, so the THINGS entry never shows.

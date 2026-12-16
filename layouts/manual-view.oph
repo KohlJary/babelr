@@ -1,0 +1,37 @@
+# ManualView (WikiPanel on the manual server)
+# Drawn from packages/client/src/views/register-builtin.ts (ManualView), components/WikiPanel.tsx
+# (isManual), components/ServerSidebar.tsx (onOpenManual), embeds/register-builtin.ts (manual).
+# View id 'manual', not a sidebar entry: opened from the server rail's manual button, or a
+# [[man:slug]] embed ('Open in Manual', viewState.slug). It is ◆WikiPanel pointed at the seeded
+# manual server; every state and the phone layout are wiki-view.oph's.
+
+@desktop
+# Resolving the manual server's id: renders nothing. If that call fails, the view closes.
+# isManual only changes the title and the embed prefix ([[man:slug]], not [[wiki:slug]]).
+# [+ New page], [Edit] and [Delete] render as on any wiki; what the server allows isn't drawn.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆WikiPanel  isManual                                                                            │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Server wiki — Babelr Manual                                                     ×  close    │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────┐ ┌──────────────────────────────────────┐ ┌──────────────────────────┐ │
+│ │wiki-sidebar          │ │wiki-content                          │ │wiki-right-sidebar        │ │
+│ │[+ New page]          │ │Parent / This page                    │ │[Discussion] [History]    │ │
+│ │[Search pages…]       │ │Title                                 │ │[Linked from (n)] if any  │ │
+│ │                      │ │[Edit] [Delete]                       │ │                          │ │
+│ │TAGS  (any tagged)    │ │(no Set as home: no role              │ │as in the wiki            │ │
+│ │                      │ │is passed)                            │ │                          │ │
+│ │PAGES                 │ │[[man:slug]] copy ·                   │ │                          │ │
+│ │▾ a page              │ │Last edited by name                   │ │                          │ │
+│ │   child page         │ │                                      │ │                          │ │
+│ │  another page        │ │Contents  (two or more                │ │                          │ │
+│ │                      │ │headings)                             │ │                          │ │
+│ │                      │ │                                      │ │                          │ │
+│ │                      │ │the page, markdown with               │ │                          │ │
+│ │                      │ │embeds; translated chunk              │ │                          │ │
+│ │                      │ │by chunk as in the wiki               │ │                          │ │
+│ │                      │ │                                      │ │                          │ │
+│ │                      │ │                                      │ │                          │ │
+│ │                      │ │                                      │ │                          │ │
+│ └──────────────────────┘ └──────────────────────────────────────┘ └──────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘

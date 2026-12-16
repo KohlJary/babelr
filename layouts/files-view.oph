@@ -1,0 +1,58 @@
+# FilesView (FilesPanel)
+# Drawn from packages/client/src/views/register-builtin.ts (FilesView), components/FilesPanel.tsx,
+# index.css (.files-*, .file-*). View id 'files', only with a server selected (no server: renders
+# nothing). viewState.fileId opens that file's detail and folder on mount (not found: stays on
+# the list). No narrow rules of its own: on a phone the same split sits under ◆PhoneViewBar.
+
+@desktop
+# Opens at the root folder. A failed folder load has no error state in the code.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆FilesPanel                                                                                     │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Files                                                                           ×  close    │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │files-browser  full width with nothing selected                                             │ │
+│ │/ docs / specs        breadcrumb; each segment opens that folder                            │ │
+│ │[Upload file] (Uploading... while it goes)  [New folder]                                    │ │
+│ │  New folder: [folder name] [Add] [Cancel]  (after New folder)                              │ │
+│ │                                                                                            │ │
+│ │..                          (inside a folder: up one)                                       │ │
+│ │folder  specs               (opens it)                                                      │ │
+│ │icon    report.pdf          12 KB · 12/16/2026   (opens its detail)                         │ │
+│ │                                                                                            │ │
+│ │Loading: 'Loading...'. Empty folder: 'No files yet. Upload the first one.'                  │ │
+│ │                                                                                            │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@detail
+# A file selected: the browser narrows to 45%; the detail splits description | comments.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆FilesPanel                                                                                     │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Files                                                                           ×  close    │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────┐ ┌───────────────────────────────────────────────────────────┐ │
+│ │files-browser  45%            │ │file-detail                                                │ │
+│ │/ docs                        │ │icon  title or filename        × (back to the list)        │ │
+│ │[Upload file] [New folder]    │ │ ┌─────────────────────────┐ ┌───────────────────────────┐ │ │
+│ │                              │ │ │file-detail-info         │ │file-detail-comments       │ │ │
+│ │..                            │ │ │Uploaded by name · 12 KB │ │Comments                   │ │ │
+│ │folder  specs                 │ │ │· date                   │ │◆MessageList               │ │ │
+│ │icon    report.pdf            │ │ │tag chips                │ │◆TypingIndicator           │ │ │
+│ │                              │ │ │[Download]               │ │◆MessageInput              │ │ │
+│ │                              │ │ │[Copy embed reference]   │ │                           │ │ │
+│ │                              │ │ │  (a slug)               │ │                           │ │ │
+│ │                              │ │ │[Delete] (uploader or a  │ │                           │ │ │
+│ │                              │ │ │  mod, admin, owner)     │ │                           │ │ │
+│ │                              │ │ │an image: its preview    │ │                           │ │ │
+│ │                              │ │ │                         │ │                           │ │ │
+│ │                              │ │ │Description              │ │                           │ │ │
+│ │                              │ │ │the text; click to edit: │ │                           │ │ │
+│ │                              │ │ │textarea [Save] [Cancel] │ │                           │ │ │
+│ │                              │ │ │                         │ │                           │ │ │
+│ │                              │ │ └─────────────────────────┘ └───────────────────────────┘ │ │
+│ │                              │ │                                                           │ │
+│ └──────────────────────────────┘ └───────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘

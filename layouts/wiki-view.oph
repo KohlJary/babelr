@@ -1,0 +1,112 @@
+# WikiView (WikiPanel)
+# Drawn from packages/client/src/views/register-builtin.ts (WikiView), components/WikiPanel.tsx,
+# index.css (.wiki-*). View id 'wiki', only with a server selected (no server: renders nothing).
+# On open: viewState.slug wins, else the server's home page, else the first page.
+# viewState.draft opens @edit in create mode, seeded (e.g. a message turned into a page).
+# The same panel draws the Manual (manual-view.oph).
+
+@desktop
+# Pages list: 'Loading wiki...', an error line, 'No pages yet. Create the first one.', or
+# 'No pages match your search.' No page open: the middle says 'Select a page or create a new
+# one.' and the right column isn't drawn. A page with no text: 'This page is empty.'
+# [Set as home] is for owner, admin, moderator; [Edit] and [Delete] show to everyone.
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆WikiPanel                                                                                      │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Server wiki — Server name                                                       ×  close    │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────┐ ┌──────────────────────────────────────┐ ┌──────────────────────────┐ │
+│ │wiki-sidebar  220px   │ │wiki-content                          │ │wiki-right-sidebar 320px  │ │
+│ │[+ New page]          │ │Parent / Child / This page            │ │[Discussion] [History]    │ │
+│ │[Search pages…]       │ │(home) Title                          │ │[Linked from (n)] if any  │ │
+│ │                      │ │[Set as home] (mods)                  │ │                          │ │
+│ │TAGS  (any tagged)    │ │[Edit] [Delete]                       │ │Discussion: ◆MessageList  │ │
+│ │[✕ tag] tag 3  tag 1  │ │[[wiki:slug]] copy · Last             │ │◆TypingIndicator          │ │
+│ │                      │ │edited by name ·                      │ │◆MessageInput             │ │
+│ │PAGES                 │ │Translating... / Show                 │ │                          │ │
+│ │▾ (home) Home page    │ │original · registers; tags            │ │History: revisions #n,    │ │
+│ │   child page         │ │                                      │ │editor, summary; one      │ │
+│ │  another page        │ │Contents  (two or more                │ │opens read-only with      │ │
+│ │                      │ │headings)                             │ │Back and Restore this     │ │
+│ │a click opens it      │ │                                      │ │version                   │ │
+│ │                      │ │the page, markdown with               │ │                          │ │
+│ │                      │ │embeds (a click previews              │ │Linked from: pages and    │ │
+│ │                      │ │the embed in the host's               │ │messages that link here   │ │
+│ │                      │ │sidebar)                              │ │                          │ │
+│ │                      │ │                                      │ │no tab picked: a hint to  │ │
+│ │                      │ │translated: chunk by chunk,           │ │pick one (the default)    │ │
+│ │                      │ │each with ◆ChunkIndicators:           │ │                          │ │
+│ │                      │ │◆ConfidenceDot, register ·            │ │                          │ │
+│ │                      │ │intent, idioms flagged ▶              │ │                          │ │
+│ │                      │ │                                      │ │                          │ │
+│ └──────────────────────┘ └──────────────────────────────────────┘ └──────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@edit
+# [+ New page] (create) or [Edit] (edit).
+┌────────────────────────────────────────────────────────────────────────────────────────────────┐
+│◆WikiPanel                                                                                      │
+│ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Server wiki — Server name                                                       ×  close    │ │
+│ └────────────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────┐ ┌───────────────────────────────────────────────────────────────────┐ │
+│ │wiki-sidebar          │ │wiki-edit-form  (no right column)                                  │ │
+│ │as in @desktop        │ │Title  [                      ]                                    │ │
+│ │                      │ │Tags   [chip ✕] [type, Enter or comma]                             │ │
+│ │                      │ │[Write] [Preview]  |  [Attach file]                                │ │
+│ │                      │ │                                                                   │ │
+│ │                      │ │Write: a markdown textarea; drop or paste a file to upload it      │ │
+│ │                      │ │Preview: the page rendered with embeds                             │ │
+│ │                      │ │                                                                   │ │
+│ │                      │ │Edit summary  [            ]   (editing an existing page only)     │ │
+│ │                      │ │a save error, in red                                               │ │
+│ │                      │ │                                 [Cancel] [Save] (needs a title)   │ │
+│ │                      │ │                                                                   │ │
+│ │                      │ │                                                                   │ │
+│ │                      │ │                                                                   │ │
+│ └──────────────────────┘ └───────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@tablet
+# 1024px and below: Discussion and History go under the article; the body scrolls as one.
+┌──────────────────────────────────────────────────────────────┐
+│◆WikiPanel                                                    │
+│ ┌──────────────────────────────────────────────────────────┐ │
+│ │Server wiki — Server name          ×                      │ │
+│ └──────────────────────────────────────────────────────────┘ │
+│ ┌────────────────┐ ┌───────────────────────────────────────┐ │
+│ │wiki-sidebar    │ │wiki-content                           │ │
+│ │220px           │ │the page                               │ │
+│ │                │ │                                       │ │
+│ │                │ │                                       │ │
+│ │                │ │                                       │ │
+│ │                │ │                                       │ │
+│ └────────────────┘ └───────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────┐ │
+│ │wiki-right-sidebar  full width, under the article         │ │
+│ └──────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────┘
+
+@narrow
+# 768px and below: one column, list then page then the tabs. Under ◆PhoneViewBar.
+┌────────────────────────────────────────┐
+│◆WikiPanel                              │
+│ ┌────────────────────────────────────┐ │
+│ │Server wiki — Server  ×             │ │
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │wiki-sidebar  at most 40vh,         │ │
+│ │scrolls: New page, search,          │ │
+│ │tags, pages                         │ │
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │wiki-content                        │ │
+│ │the page; actions wrap              │ │
+│ │                                    │ │
+│ │                                    │ │
+│ │                                    │ │
+│ └────────────────────────────────────┘ │
+│ ┌────────────────────────────────────┐ │
+│ │wiki-right-sidebar                  │ │
+│ └────────────────────────────────────┘ │
+└────────────────────────────────────────┘

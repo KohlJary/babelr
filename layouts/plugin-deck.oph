@@ -1,0 +1,116 @@
+# Decks (plugin "deck")
+# Drawn from packages/plugins/deck/client.tsx, client-entry.ts and deck.ts; sheet and slide
+# sizes from packages/client/src/index.css (.deck-*).
+
+Slide decks written as Markdown (a line of --- starts a slide). Two places: the Decks view
+(main panel; "Decks" in the sidebar of servers and DMs alike while you can see a deck, or
+you're an owner or admin where you are) and the [[deck:slug]] / [[deck:slug#n]] embed.
+The view is one of three modes: list, viewer, editor. One column throughout; the only
+breakpoint is the Ask sheet (a bottom sheet on phones, a centred dialog above 700px).
+
+@desktop
+# ◆DecksView, list mode: ◆DeckList.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆DeckList                                                                                 │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││Decks                                          New deck   ×                           │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││a button per deck: title                                                              │  │ │
+│ ││n slides · presented by Name, Name  (when there are presenters)                       │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+# Loading: "Loading…". Error: its message. None: "No decks you can see yet." The bar stays.
+
+@viewer
+# ◆DeckViewer, opened from the list, a card, or /deck/<slug> (at slide n). Arrow keys and
+# PageUp/PageDown turn slides; a finger or pen swipes (a mouse doesn't drag).
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆DeckViewer                                                                               │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││‹  deck title (ellipsis)                         3 / 7    Edit (if you can edit)      │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││stage: the slide, at most 46rem wide                                                  │  │ │
+│ ││  # slide title                                                                       │  │ │
+│ ││  body: Markdown (paragraphs, lists, images, quotes), sanitised                       │  │ │
+│ ││                                                                                      │  │ │
+│ ││                                                                                      │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││Ask about this slide  (only when someone other than you presents it)                  │  │ │
+│ ││‹        dots, one per slide (up to 15; more: "n / count")        ›                   │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+# Loading: "Loading…" (or the error). A deck you can't see (404): the bar with ‹ and "Decks",
+# then "This is a private deck. Only the people it was made for can see it."
+
+@ask
+# ◆AskSheet over the viewer, on a scrim; at most 32rem wide. Phones (700px and below): pinned
+# to the bottom with rounded top corners; wider: centred. It sends an encrypted DM to the
+# presenter with a [[deck:slug#n]] ref on top.
+┌──────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────┐ │
+│ │◆AskSheet                                                 │ │
+│ │Ask about this slide                     ×                │ │
+│ │deck card: title · Slide n of m · slide title             │ │
+│ │Ask: (chips, one per presenter; only when there are 2+)   │ │
+│ │Your question or comment for Name                         │ │
+│ │[About "slide title"…]   (Ctrl/Cmd+Enter sends)           │ │
+│ │error: Can't send to Name yet: no key... | reason         │ │
+│ │Cancel                       Send to Name (Sending…)      │ │
+│ └──────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────┐ │
+│ │◆AskSheet  after sending                                  │ │
+│ │Sent                                     ×                │ │
+│ │deck card                                                 │ │
+│ │Name has your question, with this slide                   │ │
+│ │attached. Their answer comes to your messages.            │ │
+│ │Back to the deck   Open the conversation (if the host can)│ │
+│ └──────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────┘
+
+@editor
+# ◆DeckEditor: "New deck" from the list, or Edit in the viewer. Link name and Server only
+# when the deck is new. Delete only for the deck's maker. Save needs a title, a slide, and
+# (new) a server. Loading an existing deck: "Loading…" or its error.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │◆DeckEditor                                                                               │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││‹  New deck | Edit deck                                                               │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ │┌──────────────────────────────────────────────────────────────────────────────────────┐  │ │
+│ ││Title  [               ]                                                              │  │ │
+│ ││Link name (/deck/slug)  [               ]   (new only)                                │  │ │
+│ ││Server  [select]                            (new only)                                │  │ │
+│ ││Presenters (handles; they answer questions)  [juniper, moth]                          │  │ │
+│ ││Viewers (only these people, you and the presenters see it)  [handles…]                │  │ │
+│ ││Slides (Markdown; a line with only --- starts a new slide)                            │  │ │
+│ ││  [ textarea, 16 rows                                            ]                    │  │ │
+│ ││  [                                                              ]                    │  │ │
+│ ││n slides: title · title · ...                                                         │  │ │
+│ ││error text                                                                            │  │ │
+│ ││Delete            Cancel   Save (Saving…)                                             │  │ │
+│ │└──────────────────────────────────────────────────────────────────────────────────────┘  │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@embed
+# [[deck:slug#n]] in a message: ◆DeckInline, a card button that opens the deck at that slide.
+# Its preview in the embed sidebar: ◆DeckPreview; "Open the deck" opens the view.
+┌──────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌────────────────────────────┐ ┌────────────────────────────┐ ┌────────────────────────────┐ │
+│ │◆DeckInline                 │ │not yours (or a bad ref)    │ │◆DeckPreview                │ │
+│ │▦ deck title                │ │▦ a private deck            │ │card (as inline)            │ │
+│ │Slide n of m · slide title  │ │                            │ │1. slide title (current lit)│ │
+│ │(no #n: m slides)           │ │loading: Deck…              │ │2. ...                      │ │
+│ └────────────────────────────┘ └────────────────────────────┘ │Open the deck               │ │
+│                                                               │private: A private deck.    │ │
+│                                                               │loading: Loading…           │ │
+│                                                               └────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘

@@ -1,0 +1,62 @@
+# What she remembers about you (the remembers plugin)
+# Drawn from packages/plugins/remembers/client-entry.ts and client.tsx, and the tabs and body in
+# packages/client/src/components/DaemonRoom.tsx.
+# Where it shows: one section (place 'section', label 'About you', order 20) in the room of each
+# daemon whose memory this Babelr can ask (isAvailable: her name is in GET /daemons). No view.
+
+@desktop
+# The section renders in her room's body when its tab is picked (or it's the room's only
+# section). It is fetched fresh each time it opens and nothing is kept in the browser.
+# 'this is wrong' and 'tell her' don't write anything: they fire babelr:compose, which puts
+# 'You have this wrong about me: ...' in this DM's ◆MessageInput.
+# No narrow layout of its own: on phones her room opens as a sheet from the DM header (see
+# chat-view.oph @dm) and this section renders in it unchanged.
+┌────────────────────────────────────────────────────────────────────┐
+│◆DaemonRoom  the column beside your DM with her                     │
+│ ┌────────────────────────────────────────────────────────────────┐ │
+│ │daemon-room-header  face, Cass, sigil · now                     │ │
+│ └────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────┐ │
+│ │daemon-room-tabs  only when there's more than one               │ │
+│ │[(bubbles) About you] [other sections] [her panel]              │ │
+│ └────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────┐ │
+│ │daemon-room-body                                                │ │
+│ │ ┌──────────────────────────────────────────────────────────┐   │ │
+│ │ │◆RemembersYou  up to 36rem wide                           │   │ │
+│ │ │What Cass remembers about you                             │   │ │
+│ │ │                                                          │   │ │
+│ │ │She knows you as Sam (she/her).   (if either is known)    │   │ │
+│ │ │ ┌──────────────────────────────────────────────────────┐ │   │ │
+│ │ │ │[about you]   (kind label, a lowercase pill)          │ │   │ │
+│ │ │ │Prefers phone calls to typing.                        │ │   │ │
+│ │ │ │this is wrong  (a correction into the composer)       │ │   │ │
+│ │ │ └──────────────────────────────────────────────────────┘ │   │ │
+│ │ │ ┌──────────────────────────────────────────────────────┐ │   │ │
+│ │ │ │[values]                                              │ │   │ │
+│ │ │ │the observation, third person                         │ │   │ │
+│ │ │ │this is wrong                                         │ │   │ │
+│ │ │ └──────────────────────────────────────────────────────┘ │   │ │
+│ │ │                                                          │   │ │
+│ │ │we've talked 12 times · since March 3, 2026  (muted)      │   │ │
+│ │ │This is Cass's memory, and she decides what's in it.      │   │ │
+│ │ │If something's off, tell her.  (tell her: composer)       │   │ │
+│ │ └──────────────────────────────────────────────────────────┘   │ │
+│ └────────────────────────────────────────────────────────────────┘ │
+│ ┌────────────────────────────────────────────────────────────────┐ │
+│ │daemon-room-doors  Room, Record, ...                            │ │
+│ └────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────┘
+
+@states
+# Loading: 'Asking Cass…' (muted).
+# Error: the server's error, or 'Cass can't be reached right now.', then 'Nothing is shown when
+# she can't answer for herself.'
+# Not shared (shown: false), one line each by why:
+#   no      'Cass has chosen to keep this to herself.'
+#   none    'Cass hasn't kept anything about you yet.'
+#   linked  'Cass knows you through your own conversations with her; this view is for people
+#           she's met on Babelr.'
+#   not_yet 'Cass hasn't chosen to share this yet.'
+# Shown, nothing written: 'She hasn't written anything down about you yet.' in the list's place.
+# Shown, never talked: the 'we've talked' line is left out.

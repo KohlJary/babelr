@@ -1,0 +1,157 @@
+# Boards (the project-management plugin)
+# Drawn from packages/plugins/project-management/client-entry.ts, client.tsx, components/Board.tsx,
+# components/WorkItemModal.tsx, TaskComments.tsx, TaskEmbed.tsx, BoardEmbed.tsx, and the shared
+# packages/client/src/components/ListDetailView.tsx (and its max-width 768px rules in index.css).
+# Where it shows: a sidebar slot (one Boards button), the view "project-management" (no toolbar or
+# THINGS entry: the slot or an embed opens it), and two embeds, [[task:slug]] and [[board:slug]].
+
+@sidebar
+# Only while a server is selected (isAvailable: selectedServerId !== null).
+┌──────────────────────────────────────────┐
+│◆PluginSidebarSlots                       │
+│ ┌──────────────────────────────────────┐ │
+│ │◆PmSidebarSlot                        │ │
+│ │(clipboard) Boards  opens the view    │ │
+│ └──────────────────────────────────────┘ │
+└──────────────────────────────────────────┘
+
+@desktop
+# ◆PmView is a ◆ListDetailView: the server's boards down the left, the picked board's
+# ◆BoardKanban on the right. Cards drag between columns. A card click opens its [[task]]
+# preview in the embed sidebar; that preview's Edit opens ◆WorkItemDetailModal on the board.
+# The list and the open board refetch on the plugin:pm:updated socket message.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────┐ ┌─────────────────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView   │ │list-detail-main                                                       × │ │
+│ │rail              │ │ ┌─────────────────────────────────────────────────────────────────────┐ │ │
+│ │Boards · Server   │ │ │◆BoardKanban                                                         │ │ │
+│ │+ New board       │ │ │ ┌─────────────────────────────────────────────────────────────────┐ │ │ │
+│ │[Search boards…]  │ │ │ │pm-board-header  board name                                      │ │ │ │
+│ │                  │ │ │ │description (only if it has one)                                 │ │ │ │
+│ │Sprint planning   │ │ │ └─────────────────────────────────────────────────────────────────┘ │ │ │
+│ │  4 items         │ │ │ ┌───────────────────┐ ┌───────────────────┐ ┌───────────────────┐   │ │ │
+│ │Bug triage (open) │ │ │ │◆BoardColumn       │ │◆BoardColumn       │ │◆BoardColumn       │   │ │ │
+│ │  12 items        │ │ │ │To Do           3  │ │In Progress     1  │ │Done            0  │   │ │ │
+│ │Q2 roadmap        │ │ │ │ ┌───────────────┐ │ │ ┌───────────────┐ │ │Nothing here yet.  │   │ │ │
+│ │  1 item          │ │ │ │ │◆WorkItemCard  │ │ │ │◆WorkItemCard  │ │ │(a drop target)    │   │ │ │
+│ │                  │ │ │ │ │Fix login      │ │ │ │Kanban drag    │ │ │+ Add card         │   │ │ │
+│ │                  │ │ │ │ │description    │ │ │ │               │ │ │                   │   │ │ │
+│ │                  │ │ │ │ │high · bug     │ │ │ │high · story   │ │ │                   │   │ │ │
+│ │                  │ │ │ │ └───────────────┘ │ │ └───────────────┘ │ │                   │   │ │ │
+│ │                  │ │ │ │ ┌───────────────┐ │ │+ Add card         │ │                   │   │ │ │
+│ │                  │ │ │ │ │◆WorkItemCard  │ │ │                   │ │                   │   │ │ │
+│ │                  │ │ │ │ │Write docs     │ │ │                   │ │                   │   │ │ │
+│ │                  │ │ │ │ │               │ │ │                   │ │                   │   │ │ │
+│ │                  │ │ │ │ │medium · task  │ │ │                   │ │                   │   │ │ │
+│ │                  │ │ │ │ └───────────────┘ │ │                   │ │                   │   │ │ │
+│ │                  │ │ │ │+ Add card         │ │                   │ │                   │   │ │ │
+│ │                  │ │ │ └───────────────────┘ └───────────────────┘ └───────────────────┘   │ │ │
+│ │                  │ │ │columns are 280px each; the row scrolls sideways                     │ │ │
+│ │                  │ │ └─────────────────────────────────────────────────────────────────────┘ │ │
+│ └──────────────────┘ └─────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@create
+# + New board: the form takes the detail pane; on success the new board is picked.
+┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
+│ ┌──────────────────┐ ┌─────────────────────────────────────────────────────────────────────────┐ │
+│ │◆ListDetailView   │ │list-detail-main                                         ×               │ │
+│ │rail              │ │ ┌─────────────────────────────────────────────────────────────────────┐ │ │
+│ │Boards · Server   │ │ │◆CreateBoardForm                                                     │ │ │
+│ │+ New board       │ │ │New board                                                            │ │ │
+│ │[Search boards…]  │ │ │Name         [Sprint planning, Q2 roadmap, Bug triage…]              │ │ │
+│ │                  │ │ │Description  [What is this board for?            ] (optional)        │ │ │
+│ │(no row picked)   │ │ │pm-form-error  'Name is required', or the server's error             │ │ │
+│ │                  │ │ │                                          [Create board] / Creating… │ │ │
+│ │                  │ │ └─────────────────────────────────────────────────────────────────────┘ │ │
+│ └──────────────────┘ └─────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+@modal
+# Editing a card. Changing content or deleting is for its reporter or a server admin;
+# anyone else gets the server's 403 in the error line.
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│◆WorkItemDetailModal  over everything (pm-modal-overlay; a click outside closes it)       │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Work item                                                                     ×       │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │Title        [Fix login                                                    ]          │ │
+│ │Description  [markdown                                                     ]          │ │
+│ │Priority [high ▾]        Type [bug ▾]                                                 │ │
+│ │pm-form-error  e.g. a 403 when you're not its reporter or a server admin              │ │
+│ │ ┌──────────────────────────────────────────────────────────────────────────────────┐ │ │
+│ │ │◆TaskComments  only when the item has a chatId                                    │ │ │
+│ │ │ ┌──────────────────────────────────────────────────────────────────────────────┐ │ │ │
+│ │ │ │◆MessageList  the item's comment thread, translated like chat                 │ │ │ │
+│ │ │ └──────────────────────────────────────────────────────────────────────────────┘ │ │ │
+│ │ │ ┌──────────────────────────────────────────────────────────────────────────────┐ │ │ │
+│ │ │ │◆MessageInput  disabled while loading                                         │ │ │ │
+│ │ │ └──────────────────────────────────────────────────────────────────────────────┘ │ │ │
+│ │ └──────────────────────────────────────────────────────────────────────────────────┘ │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+│ ┌──────────────────────────────────────────────────────────────────────────────────────┐ │
+│ │[Delete] (asks to confirm)                                     [Cancel] [Save]        │ │
+│ └──────────────────────────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+
+@narrow
+# Phones (max-width 768px): list and detail stack; once a board is picked the rail hides and
+# ‹ Boards goes back. The kanban has no narrow layout of its own.
+┌──────────────────────────────────────┐  ┌──────────────────────────────────────┐
+│◆ListDetailView  one column           │  │◆ListDetailView  a board picked       │
+│ ┌──────────────────────────────────┐ │  │ ┌──────────────────────────────────┐ │
+│ │rail, full width                  │ │  │ │list-detail-main                  │ │
+│ │Boards · Server                   │ │  │ │‹ Boards                       ×  │ │
+│ │+ New board                       │ │  │ │◆BoardKanban                      │ │
+│ │[Search boards…]                  │ │  │ │name, description,                │ │
+│ │Sprint planning  4 items          │ │  │ │columns still side by side,       │ │
+│ │Bug triage  12 items              │ │  │ │scrolling sideways                │ │
+│ └──────────────────────────────────┘ │  │ └──────────────────────────────────┘ │
+│ ┌──────────────────────────────────┐ │  │the rail is hidden                    │
+│ │list-detail-main               ×  │ │  │                                      │
+│ │Select a board from the left,     │ │  │                                      │
+│ │or create a new one.              │ │  │                                      │
+│ └──────────────────────────────────┘ │  │                                      │
+└──────────────────────────────────────┘  └──────────────────────────────────────┘
+
+@embeds
+# [[task:slug]] and [[board:slug]] in a message (inline), and in the host's embed sidebar
+# (preview), whose button is the embed's navigateLabel.
+┌────────────────────────────────────────────┐  ┌────────────────────────────────────────────────┐
+│◆TaskInline  in a message                   │  │◆EmbedSidebar  Task          [Edit] ×           │
+│(clipboard) Fix login                       │  │ ┌────────────────────────────────────────────┐ │
+│            high · bug                      │  │ │◆TaskPreview                                │ │
+│loading: 'Loading task…'                    │  │ │Fix login                                   │ │
+│gone or not yours: 'Task not found'         │  │ │[high] [bug]                                │ │
+│                                            │  │ │description                                 │ │
+│                                            │  │ │Points  3   (if set)                        │ │
+│                                            │  │ │Due     date (if set)                       │ │
+│                                            │  │ │Created date                                │ │
+│                                            │  │ │'Loading work item…'                        │ │
+│                                            │  │ │'Work item not found.'                      │ │
+│                                            │  │ └────────────────────────────────────────────┘ │
+│                                            │  │Edit opens the board and its editor             │
+└────────────────────────────────────────────┘  └────────────────────────────────────────────────┘
+
+┌────────────────────────────────────────────┐  ┌────────────────────────────────────────────────┐
+│◆BoardInline  in a message                  │  │◆EmbedSidebar  Board   [Open Board] ×           │
+│(clipboard) Bug triage   12                 │  │ ┌────────────────────────────────────────────┐ │
+│loading: 'Loading board…'                   │  │ │◆BoardPreview                               │ │
+│gone or not yours: 'Board not found'        │  │ │Bug triage                                  │ │
+│                                            │  │ │description                                 │ │
+│                                            │  │ │12 items · 3 columns                        │ │
+│                                            │  │ │each column: name, count, first 3           │ │
+│                                            │  │ │titles, '+N more'                           │ │
+│                                            │  │ │'Loading board…' / 'Board not found.'       │ │
+│                                            │  │ └────────────────────────────────────────────┘ │
+└────────────────────────────────────────────┘  └────────────────────────────────────────────────┘
+
+@states
+# Rail, no boards: 'No boards yet. Click "New board" to create one.'
+# Rail, no server selected: 'Select a server to see its boards.' and no + New board.
+# Rail, a search with no hits: 'No matches.'
+# Detail, nothing picked: 'Select a board from the left, or create a new one.'
+# Detail, a board picked and still fetching: 'Loading board…'. A board that fails to load
+# (404 for non-members) also leaves 'Loading board…': there is no error state.
+# Column, adding: the + Add card button becomes [Card title] [Add] [Cancel].
