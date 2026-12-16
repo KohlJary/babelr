@@ -118,7 +118,7 @@
 # Rail, open but empty: 'She hasn't shared anything here yet.'
 # Not allowed (overview.open false): 'Her room isn't open to you yet.' in the rail.
 # Rail, a search with no hits: 'No matches.'
-# An overview fetch that fails leaves 'Opening her room…': there is no error line there.
+# An overview fetch that fails says 'Couldn’t open her room right now. Try again in a moment.'
 # A piece or section loading: 'Loading…'; failing: the server's error, 'Error <status>', or
 # 'Couldn't reach the room.'
 # Homepage not made: 'She hasn't made her homepage yet.'; made with no pages: 'Her homepage

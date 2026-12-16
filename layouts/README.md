@@ -15,11 +15,11 @@ Ophanic drawings of Babelr's interface: box-drawing text an LLM can read and wri
 - `plans-jira.oph` is behind the code: the Dashboard/Board/Backlog/Goals tabs are in the left rail,
   most of its ◆names aren't components (the real ones: OnYouView, Board, Backlog, IssueView,
   WorkPanel, GoalsList), and it fails `daedalus oph check` on widths. Redraw it from plugin-plans.
-
-What drawing them turned up in the code (drawn as it is, not fixed): Files, Boards and the Room
-plugin show "Loading..." for good when a load fails; failed mentions read as "No mentions yet";
-the Manual shows New page / Edit / Delete to everyone; the panel plugin's `PanelSidebarSlot` is
-never registered; Music, Panel and Daybook take an `onClose` they never use.
 - `proposals/`: drawn, not built. A proposal moves up when it ships; one that's partly built says what is, at the top.
+
+What drawing them turned up in the code, still open: the Manual shows New page / Edit / Delete to
+everyone; the panel plugin's `PanelSidebarSlot` is never registered; Music, Panel and Daybook take
+an `onClose` they never use. (Files, Boards, the Room plugin and Mentions now say when a load
+fails, instead of loading for good or reading as empty.)
 
 Draw separate boxes (`┌─┐` each); the parser doesn't read shared walls (`├ ┬ ┴`).

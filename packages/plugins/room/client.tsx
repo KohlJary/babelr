@@ -293,10 +293,19 @@ export function RoomView(props: { routeBase: string; onClose: () => void; who?: 
   const who = props.who ?? 'This daemon';
   const [overview, setOverview] = useState<Overview | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  // A failed overview used to leave "Opening her room..." up for good.
+  const [failed, setFailed] = useState(false);
 
   const reload = useCallback(async () => {
-    const res = await fetch(`${routeBase}/overview`, { credentials: 'include' });
-    if (res.ok) setOverview((await res.json()) as Overview);
+    try {
+      const res = await fetch(`${routeBase}/overview`, { credentials: 'include' });
+      if (res.ok) {
+        setOverview((await res.json()) as Overview);
+        setFailed(false);
+      } else setFailed(true);
+    } catch {
+      setFailed(true);
+    }
   }, [routeBase]);
   useEffect(() => {
     void reload();
@@ -318,7 +327,9 @@ export function RoomView(props: { routeBase: string; onClose: () => void; who?: 
   ];
 
   const empty = !overview
-    ? 'Opening her room…'
+    ? failed
+      ? 'Couldn’t open her room right now. Try again in a moment.'
+      : 'Opening her room…'
     : overview.open
       ? 'She hasn’t shared anything here yet.'
       : 'Her room isn’t open to you yet.';

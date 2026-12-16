@@ -140,6 +140,9 @@ export function PmView(props: PmViewProps) {
   const [boards, setBoards] = useState<BoardSummary[]>([]);
   const [selectedSlug, setSelectedSlug] = useState<string | null>(null);
   const [selectedBoard, setSelectedBoard] = useState<BoardDetail | null>(null);
+  // The selected board couldn't be opened (gone, or not yours to see): say so
+  // instead of "Loading board..." for good.
+  const [boardFailed, setBoardFailed] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const reloadBoards = useCallback(async () => {
@@ -190,6 +193,7 @@ export function PmView(props: PmViewProps) {
       return;
     }
     let cancelled = false;
+    setBoardFailed(false);
     void fetch(`${routeBase}/boards/${encodeURIComponent(selectedSlug)}`, {
       credentials: 'include',
     })
@@ -197,8 +201,11 @@ export function PmView(props: PmViewProps) {
         if (!res.ok) return null;
         return (await res.json()) as BoardDetail;
       })
+      .catch(() => null)
       .then((detail) => {
-        if (!cancelled) setSelectedBoard(detail);
+        if (cancelled) return;
+        setSelectedBoard(detail);
+        if (!detail) setBoardFailed(true);
       });
     return () => {
       cancelled = true;
@@ -260,7 +267,11 @@ export function PmView(props: PmViewProps) {
         if (selectedSlug && !selectedBoard) {
           return (
             <div className="pm-view-empty">
-              <T>Loading board…</T>
+              {boardFailed ? (
+                <T>Couldn’t open this board. It may be gone, or not shared with you.</T>
+              ) : (
+                <T>Loading board…</T>
+              )}
             </div>
           );
         }

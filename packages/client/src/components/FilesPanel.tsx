@@ -54,6 +54,7 @@ export default function FilesPanel({
   const [currentFolder, setCurrentFolder] = useState<string | null>(null);
   const [selected, setSelected] = useState<FileView | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [showNewFolder, setShowNewFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -106,15 +107,22 @@ export default function FilesPanel({
   const loadFolder = useCallback(
     async (folder: string | null) => {
       setLoading(true);
+      setLoadFailed(false);
       setCurrentFolder(folder);
       setSelected(null);
-      const [filesRes, foldersRes] = await Promise.all([
-        api.listFiles(serverId, { folder: folder ?? '' }),
-        api.listFolders(serverId, folder),
-      ]);
-      setFiles(filesRes.files);
-      setFolders(foldersRes.folders);
-      setLoading(false);
+      // A failed load used to leave "Loading..." up for good.
+      try {
+        const [filesRes, foldersRes] = await Promise.all([
+          api.listFiles(serverId, { folder: folder ?? '' }),
+          api.listFolders(serverId, folder),
+        ]);
+        setFiles(filesRes.files);
+        setFolders(foldersRes.folders);
+      } catch {
+        setLoadFailed(true);
+      } finally {
+        setLoading(false);
+      }
     },
     [serverId],
   );
@@ -267,6 +275,8 @@ export default function FilesPanel({
 
           {loading ? (
             <div className="sidebar-empty">{t('common.loading')}</div>
+          ) : loadFailed ? (
+            <div className="sidebar-empty">{t('files.loadFailed')}</div>
           ) : (
             <div className="files-list">
               {/* Up navigation */}

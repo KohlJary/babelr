@@ -24,11 +24,14 @@ export function MentionsPanel({ onClose }: MentionsPanelProps) {
   const t = useT();
   const [mentions, setMentions] = useState<MessageWithAuthor[]>([]);
   const [loading, setLoading] = useState(true);
+  // A failed load says so, instead of reading as no mentions at all.
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     api
       .getMentions()
       .then((res) => setMentions(res.messages))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   }, []);
 
@@ -53,7 +56,7 @@ export function MentionsPanel({ onClose }: MentionsPanelProps) {
         </div>
       )}
       onClose={onClose}
-      emptyMessage={t('mentions.empty')}
+      emptyMessage={failed ? t('mentions.failed') : t('mentions.empty')}
       loading={loading}
     />
   );

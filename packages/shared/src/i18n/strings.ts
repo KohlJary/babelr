@@ -297,6 +297,7 @@ export const UI_STRINGS = {
   // Mentions panel
   'mentions.title': 'Mentions',
   'mentions.empty': 'No mentions yet',
+  'mentions.failed': "Couldn't load your mentions. Try again in a moment.",
 
   // Members
   'members.title': 'Members',
@@ -460,6 +461,7 @@ export const UI_STRINGS = {
   'files.title': 'Files',
   'files.serverFiles': 'Server files',
   'files.noFiles': 'No files yet. Upload the first one.',
+  'files.loadFailed': "Couldn't open this folder. Try again in a moment.",
   'files.upload': 'Upload file',
   'files.uploading': 'Uploading…',
   'files.deleteConfirm': 'Delete this file? This cannot be undone.',

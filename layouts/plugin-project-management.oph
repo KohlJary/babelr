@@ -153,5 +153,5 @@
 # Rail, a search with no hits: 'No matches.'
 # Detail, nothing picked: 'Select a board from the left, or create a new one.'
 # Detail, a board picked and still fetching: 'Loading board…'. A board that fails to load
-# (404 for non-members) also leaves 'Loading board…': there is no error state.
+# (404 for non-members) says 'Couldn’t open this board. It may be gone, or not shared with you.'
 # Column, adding: the + Add card button becomes [Card title] [Add] [Cancel].

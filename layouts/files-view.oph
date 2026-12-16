@@ -5,7 +5,7 @@
 # the list). No narrow rules of its own: on a phone the same split sits under ◆PhoneViewBar.
 
 @desktop
-# Opens at the root folder. A failed folder load has no error state in the code.
+# Opens at the root folder. A failed folder load says files.loadFailed in the list's place.
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
 │◆FilesPanel                                                                                     │
 │ ┌────────────────────────────────────────────────────────────────────────────────────────────┐ │
