@@ -54,6 +54,7 @@ URL: /v/plans (Dashboard), #tab=board&q=…, #tab=backlog&q=…, #tab=goals, #ke
 @board
 # #tab=board&q=…: ◆Board, the four columns. Only mine toggles q to 'assignee = currentUser()'
 # (pressed when q is exactly that); Board and Backlog carry q between them.
+# Over 25 Done (no swimlanes), Done ends with 'The newest 25 of n.'
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ ◆PlansView                                                                                       │
 │ ┌──────────────────────────────────────────────────────────────────────────────────────────────┐ │
@@ -255,7 +256,7 @@ URL: /v/plans (Dashboard), #tab=board&q=…, #tab=backlog&q=…, #tab=goals, #ke
 # comment, assign, label or status change: plans-error above the issue, which stays.
 # Dashboard lists: 'Loading…' each, then 'Nothing assigned to you.' / 'Nothing done yet.'
 # Goals: 'Loading…', 'No goals yet.', or plans-error alone.
-# ◆WorkPanel: not drawn at all without read access (or when the access check fails);
+# ◆WorkPanel: not drawn at all without read access; a failed access check says so in red;
 # 'Loading…', then 'No work recorded in the ledger.' or the totals and spans.
 
 ## ◆PlansView

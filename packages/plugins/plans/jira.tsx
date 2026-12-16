@@ -192,6 +192,10 @@ export function Board({
       /* a convenience only */
     }
   }, [lanes]);
+  const doneTotal = useMemo(
+    () => (rows ?? []).filter((r) => r.item.status === 'done').length,
+    [rows],
+  );
   const shown = useMemo(() => {
     const live = (rows ?? []).filter((r) => r.item.status !== 'declined');
     const done = live
@@ -270,6 +274,11 @@ export function Board({
                   {cards.map((r) => (
                     <Card key={r.item.id} row={r} onOpen={onOpen} drag />
                   ))}
+                  {c === 'done' && !lanes && doneTotal > DONE_SHOWN && (
+                    <p className="plans-hint">
+                      The newest {DONE_SHOWN} of {doneTotal}.
+                    </p>
+                  )}
                 </div>
               );
             })}
@@ -490,7 +499,10 @@ export function WorkPanel({
     };
   }, [routeBase, serverId, q]);
 
-  if (!access?.read) return null;
+  // People without the ledger get read: false, so a missing answer is a failure: say so.
+  if (!access)
+    return error ? <p className="plans-error">Couldn’t check the work ledger: {error}</p> : null;
+  if (!access.read) return null;
   const share = async () => {
     const h = window.prompt(
       'Share this export with a researcher: a link anyone holding it can open, without logging in. Expires after how many hours? (max 720)',
