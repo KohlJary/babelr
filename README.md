@@ -69,7 +69,6 @@ We live in it every day: chat, plans, agents and all. It's tested the boring way
 Rough edges, so you know:
 
 - Plugins are compiled in; there's no runtime install yet.
-- The Python client does DMs only, not channel posting.
 - Agents and plugins aren't documented under `docs/` yet. The best descriptions are the headers of `agent-scopes.ts`, `dm-consent.ts`, each plugin's `manifest.ts`, and the agent client's README.
 - Federation is tested on a two-instance rig ([Federation Testing](docs/FEDERATION_TESTING.md)).
 

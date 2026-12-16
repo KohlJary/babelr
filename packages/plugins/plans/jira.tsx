@@ -169,13 +169,11 @@ export function Board({
   q,
   onQ,
   onOpen,
-  you,
 }: {
   routeBase: string;
   q: string;
   onQ: (q: string) => void;
   onOpen: Open;
-  you: string;
 }) {
   const { rows, error, reload } = useIssues(routeBase, q);
   const [lanes, setLanes] = useState(() => {
@@ -220,7 +218,8 @@ export function Board({
     setMoveError(await transition(routeBase, row, status));
     await reload();
   };
-  const mine = `assignee = ${you}`;
+  // currentUser(), not a name from an epic's detail: that can still be loading (or absent).
+  const mine = 'assignee = currentUser()';
   return (
     <article className="plans-plan plans-board">
       <FilterBar q={q} onQ={onQ} error={error ?? moveError}>
@@ -241,6 +240,9 @@ export function Board({
         </button>
       </FilterBar>
       {rows === null && !error && <p className="plans-hint">Loading…</p>}
+      {rows !== null && shown.length === 0 && (
+        <p className="plans-hint">{q ? 'No issues match this filter.' : 'No issues yet.'}</p>
+      )}
       {groups.map((g) => (
         <section key={g.id} className="plans-lane">
           {lanes && <h3 className="plans-lane-title">{g.title}</h3>}
@@ -398,6 +400,11 @@ export function Backlog({
       )}
       <section>
         <h3>Backlog ({ranked.length})</h3>
+        {rows !== null && ranked.length === 0 && (
+          <p className="plans-hint">
+            {q ? 'Nothing open matches this filter.' : 'Nothing open in the backlog.'}
+          </p>
+        )}
         <ul className="plans-backlog-list">{ranked.map(line)}</ul>
       </section>
     </article>

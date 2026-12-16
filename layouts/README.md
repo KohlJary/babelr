@@ -12,14 +12,13 @@ Ophanic drawings of Babelr's interface: box-drawing text an LLM can read and wri
   embed): `plugin-blinds`, `plugin-daybook`, `plugin-deck`, `plugin-music`, `plugin-panel`,
   `plugin-polls`, `plugin-project-management`, `plugin-record`, `plugin-remembers`, `plugin-review`,
   `plugin-room`, and `plugin-plans` (what `plans-jira.oph` doesn't cover). `hello` has no UI.
-- `plans-jira.oph` is behind the code: the Dashboard/Board/Backlog/Goals tabs are in the left rail,
-  most of its ◆names aren't components (the real ones: OnYouView, Board, Backlog, IssueView,
-  WorkPanel, GoalsList), and it fails `daedalus oph check` on widths. Redraw it from plugin-plans.
+- `plans-jira.oph` is the Jira-style Plans view (redrawn from jira.tsx 12-16; passes `daedalus oph
+  check`). It ends with a one-line `## ◆Name` section per component, which the checker reads
+  across the folder.
 - `proposals/`: drawn, not built. A proposal moves up when it ships; one that's partly built says what is, at the top.
 
-What drawing them turned up in the code, still open: the Manual shows New page / Edit / Delete to
-everyone; the panel plugin's `PanelSidebarSlot` is never registered; Music, Panel and Daybook take
-an `onClose` they never use. (Files, Boards, the Room plugin and Mentions now say when a load
-fails, instead of loading for good or reading as empty.)
+What drawing them turned up in the code is fixed: Files, Boards, the Room plugin and Mentions say
+when a load fails (dc48bd5); Music, Panel and Daybook have a Close, the Manual offers no writes,
+and the dead `PanelSidebarSlot` is gone (31772f3); an open file fills the pane on a phone (e37bdc3).
 
 Draw separate boxes (`┌─┐` each); the parser doesn't read shared walls (`├ ┬ ┴`).

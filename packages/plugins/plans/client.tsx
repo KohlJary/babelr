@@ -393,7 +393,6 @@ export function PlansView({
                 q={q}
                 onQ={(nq) => go({ tab: 'board', q: nq || undefined })}
                 onOpen={(k) => go({ key: k })}
-                you={plan?.you ?? ''}
               />
             ) : onYou && tab === 'backlog' ? (
               <Backlog
