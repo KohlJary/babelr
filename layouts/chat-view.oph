@@ -17,12 +17,12 @@
 │ ┌──────────────┐ ┌───────────────────────┐ ┌────────────────────────────────┐ ┌────────────────┐ │
 │ │◆ServerSidebar│ │◆ChannelSidebar        │ │◆ChannelHeader                  │ │◆MemberList     │ │
 │ │the House     │ │Server · tagline       │ │Server > #general · topic       │ │in a SidePanel; │ │
-│ │house daemons │ │                       │ │search pins @ settings          │ │last of the six │ │
+│ │house daemons │ │                       │ │search pins @ settings          │ │last of seven   │ │
 │ │(faces)       │ │PEOPLE                 │ │log out                         │ │RightColumn     │ │
 │ │servers       │ │  Eris ● awake         │ └────────────────────────────────┘ │slots: embed,   │ │
 │ │+ server      │ │ROOMS                  │ ┌────────────────────────────────┐ │thread,         │ │
 │ │manual        │ │  v category           │ │◆MessageList                    │ │glossary, pins  │ │
-│ │              │ │    # general          │ │messages, reactions, threads,   │ │or a room win   │ │
+│ │              │ │    # general          │ │messages, reactions, threads,   │ │room or an agent│ │
 │ │              │ │  + Create channel     │ │embeds; a translation beside    │ │first           │ │
 │ │              │ │  Members  Glossary    │ │each                            │ │                │ │
 │ │              │ │                       │ │                                │ │                │ │
@@ -44,7 +44,9 @@
 
 @dm
 # A DM with a daemon. ◆DMConsentBar: a request to answer; wide, it also holds the DM's ⋯.
-# ◆MemberHeader and ◆DaemonRoom only when the other side is a daemon. Her room closed:
+# ◆MemberHeader and ◆DaemonRoom only when the other side is a daemon. Any other agent that
+# shows you its panel: ◆AgentPanelView in a SidePanel in the room's place, opened from the same
+# header button; a daemon's own panel is a tab in her room (babelr 2f7512a). Her room closed:
 # a thin rail with her feather (phones: a header button opens it as a sheet).
 ┌──────────────────────────────────────────────────────────────────────────────────────────────────┐
 │ ┌──────────────┐ ┌───────────────────────┐ ┌────────────────────────────────┐ ┌────────────────┐ │
@@ -55,8 +57,8 @@
 │ │servers       │ │                       │ └────────────────────────────────┘ │                │ │
 │ │+ server      │ │PEOPLE                 │ ┌────────────────────────────────┐ │tabs: her       │ │
 │ │manual        │ │  Cass ◐ working·model │ │◆DMConsentBar  a request:       │ │sections (work, │ │
-│ │              │ │  Eris ○ asleep        │ │accept or decline; ⋯            │ │remembers)      │ │
-│ │              │ │  a helper agent       │ └────────────────────────────────┘ │                │ │
+│ │              │ │  Eris ○ asleep        │ │accept or decline; ⋯            │ │remembers, its  │ │
+│ │              │ │  a helper agent       │ └────────────────────────────────┘ │own panel)      │ │
 │ │              │ │  people you DM        │ ┌────────────────────────────────┐ │                │ │
 │ │              │ │                       │ │◆MemberHeader  face, sigil,     │ │doors: room,    │ │
 │ │              │ │THINGS      All tools  │ │lives with Kohl, her bio        │ │music, record   │ │
