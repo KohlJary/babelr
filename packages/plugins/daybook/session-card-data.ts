@@ -59,21 +59,25 @@ export interface StepRow {
   n: number;
   text: string;
   withheld: number | null;
+  /** Why her words aren't shown (her policy, her posture, her answer), when the vessel said. */
+  withheldWhy: string | null;
   calls: { name: string; result: string | null; error: boolean }[];
 }
 
 type TraceStep = {
   n?: number;
   text?: string;
-  text_digest?: { chars?: number } | null;
+  text_digest?: { chars?: number; redacted?: string } | null;
   tool_calls?: { name?: string }[];
   tool_results?: { name?: string; result?: unknown; error?: string | null }[] | null;
 };
 
 function brief(v: unknown, cap = 240): string | null {
   if (v === null || v === undefined) return null;
-  if (typeof v === 'object' && v && 'hash' in v && 'chars' in v)
-    return `(${(v as { chars: number }).chars} characters, not shown)`;
+  if (typeof v === 'object' && v && 'hash' in v && 'chars' in v) {
+    const r = (v as { redacted?: unknown }).redacted;
+    return `(${(v as { chars: number }).chars} characters, ${typeof r === 'string' ? r : 'not shown'})`;
+  }
   const s = typeof v === 'string' ? v : JSON.stringify(v);
   return s.length > cap ? `${s.slice(0, cap - 1)}…` : s;
 }
@@ -86,6 +90,7 @@ export function traceRows(trace: { steps?: TraceStep[] } | null | undefined): St
       n: s.n ?? i + 1,
       text: s.text ?? '',
       withheld: !s.text && s.text_digest?.chars ? s.text_digest.chars : null,
+      withheldWhy: !s.text && s.text_digest?.redacted ? s.text_digest.redacted : null,
       calls: (s.tool_calls ?? []).map((c, j) => ({
         name: c.name ?? '?',
         result: brief(results[j]?.result),
@@ -100,6 +105,9 @@ export interface TraceAccess {
   viewer?: string;
   withheld?: string[];
   asked?: string[];
+  /** Per withheld part, why: "redacted by the daemon's policy: private" (cass-vessel trace_policy.why). */
+  why?: Record<string, string>;
+  posture?: string | null;
 }
 
 const PART_WORDS: Record<string, string> = {
@@ -120,6 +128,19 @@ export function accessWords(access: TraceAccess | null | undefined): string | nu
   return (
     `Her rules keep ${list} from you; each shows as its size only.` +
     (asked ? ' She has been asked about it, and her answer holds from then on.' : '')
+  );
+}
+
+/** What was withheld, grouped by why, one line each: "Redacted by the daemon's policy: private: her words, ...". */
+export function accessLines(access: TraceAccess | null | undefined): string[] {
+  const by = new Map<string, string[]>();
+  for (const p of access?.withheld ?? []) {
+    if (!(p in PART_WORDS)) continue;
+    const why = access?.why?.[p] ?? 'withheld';
+    by.set(why, [...(by.get(why) ?? []), PART_WORDS[p]]);
+  }
+  return [...by].map(
+    ([why, parts]) => `${why[0].toUpperCase()}${why.slice(1)}: ${parts.join(', ')}.`,
   );
 }
 

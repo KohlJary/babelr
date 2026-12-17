@@ -7,6 +7,7 @@ import {
   madeWords,
   traceRows,
   accessWords,
+  accessLines,
   SEALED_WORDS,
   type TraceAccess,
   whyWords,
@@ -30,6 +31,7 @@ export function SessionCard(props: {
   const [rows, setRows] = useState<StepRow[] | null>(null);
   const [level, setLevel] = useState<string | null>(null);
   const [access, setAccess] = useState<string | null>(null);
+  const [why, setWhy] = useState<string[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -51,6 +53,7 @@ export function SessionCard(props: {
         setRows(traceRows(body as Parameters<typeof traceRows>[0]));
         setLevel(body.level ?? null);
         setAccess(accessWords(body.access));
+        setWhy(accessLines(body.access));
       })
       .catch((e: Error) => setErr(e.message))
       .finally(() => setLoading(false));
@@ -96,6 +99,11 @@ export function SessionCard(props: {
               EVERY STEP{level === 'ids' ? ' · her words aren’t shown, at her choice' : ''}
             </div>
             {access && level !== 'exists' && <div style={{ opacity: 0.75 }}>{access}</div>}
+            {why.map((w) => (
+              <div key={w} style={{ opacity: 0.75, fontSize: '.85rem' }}>
+                {w}
+              </div>
+            ))}
             {level === 'exists' ? (
               <div style={{ opacity: 0.75 }}>{SEALED_WORDS}</div>
             ) : (
@@ -107,7 +115,7 @@ export function SessionCard(props: {
                 {r.text && <div style={{ whiteSpace: 'pre-wrap' }}>{r.text}</div>}
                 {r.withheld !== null && (
                   <div style={{ opacity: 0.7 }}>
-                    ({r.withheld} characters of her words, not shown)
+                    ({r.withheld} characters of her words, {r.withheldWhy ?? 'not shown'})
                   </div>
                 )}
                 {r.calls.map((c, j) => (

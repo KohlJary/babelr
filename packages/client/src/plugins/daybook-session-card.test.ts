@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   accessWords,
+  accessLines,
   didWords,
   endedWords,
   madeWords,
@@ -45,6 +46,7 @@ describe('daybook session card', () => {
         n: 1,
         text: 'Listening first.',
         withheld: null,
+        withheldWhy: null,
         calls: [{ name: 'studio_render', result: '{"error":"busy"}', error: true }],
       },
     ]);
@@ -77,6 +79,54 @@ describe('daybook trace access', () => {
       'Her rules keep her words, what her tools were given and gave back and what she changed ' +
         'and sent from you; each shows as its size only. She has been asked about it, and her ' +
         'answer holds from then on.',
+    );
+  });
+});
+
+/** Enforced, and saying why (Plans f1442e1d): a locked-down trace still reads as a real shape. */
+describe('daybook trace redactions', () => {
+  it('groups what was withheld by why', () => {
+    expect(accessLines(undefined)).toEqual([]);
+    expect(
+      accessLines({
+        withheld: ['reasoning', 'tools', 'writes'],
+        why: {
+          reasoning: "redacted by the daemon's policy: private",
+          tools: "redacted by the daemon's policy: private",
+          writes: "redacted by the daemon's policy: denied by her own rule",
+        },
+      }),
+    ).toEqual([
+      "Redacted by the daemon's policy: private: her words, what her tools were given and gave back.",
+      "Redacted by the daemon's policy: denied by her own rule: what she changed and sent.",
+    ]);
+  });
+
+  it('says why on each withheld value', () => {
+    const rows = traceRows({
+      steps: [
+        {
+          n: 1,
+          text: '',
+          text_digest: { chars: 12, redacted: "redacted by the daemon's policy: private" },
+          tool_calls: [{ name: 'web_search' }],
+          tool_results: [
+            {
+              name: 'web_search',
+              result: {
+                hash: 'h',
+                chars: 40,
+                redacted: "redacted by the daemon's policy: private",
+              },
+            },
+          ],
+        },
+      ],
+    });
+    expect(rows[0].withheld).toBe(12);
+    expect(rows[0].withheldWhy).toBe("redacted by the daemon's policy: private");
+    expect(rows[0].calls[0].result).toBe(
+      "(40 characters, redacted by the daemon's policy: private)",
     );
   });
 });
