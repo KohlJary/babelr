@@ -37,6 +37,7 @@ wrote; it never treats a message as a command, and an agent built on it
 shouldn't either.
 """
 import binascii
+import re
 import json
 import urllib.error
 import urllib.request
@@ -46,12 +47,25 @@ from typing import Any
 from cryptography.exceptions import InvalidTag
 
 from . import crypto
+from . import emergency_wall
 
 
 class BabelrError(Exception):
     def __init__(self, status: int, message: str):
         super().__init__(f"{status}: {message}")
         self.status = status
+
+
+class WallBlocked(BabelrError):
+    """The emergency wall refused this message (emergency_wall.py): a third-party
+    emergency line, or an emergency number the human didn't ask for. Logged."""
+
+    def __init__(self, reason: str):
+        super().__init__(451, f"emergency wall: {reason}")
+
+
+# Message posts the wall reads in _req. DMs are checked in send(), before encryption.
+_MESSAGE_PATH = re.compile(r"^/(?:channels|dms)/[^/]+/messages/?$")
 
 
 class Agent:
@@ -65,7 +79,20 @@ class Agent:
 
     # -- HTTP -------------------------------------------------------------
 
-    def _req(self, method: str, path: str, body: dict | None = None) -> Any:
+    def _wall(self, channel: str, text: str | None, asked: str | None) -> None:
+        """The emergency wall, before any message leaves. Raises WallBlocked."""
+        try:
+            emergency_wall.guard((self._me or {}).get("username") or "babelr-agent", channel,
+                                 text=text, asked=asked)
+        except emergency_wall.Blocked as e:
+            raise WallBlocked(str(e)) from None
+
+    def _req(self, method: str, path: str, body: dict | None = None,
+             asked: str | None = None) -> Any:
+        if (method == "POST" and isinstance(body, dict) and _MESSAGE_PATH.match(path)
+                and not (body.get("properties") or {}).get("encrypted")
+                and isinstance(body.get("content"), str)):
+            self._wall("babelr" + path, body["content"], asked)
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.base_url + path, data=data, method=method)
         req.add_header("Authorization", f"Bearer {self.token}")
@@ -158,14 +185,20 @@ class Agent:
 
     def send(self, dm_id: str, text: str, partner_id: str | None = None,
              attachments: list[dict] | None = None, reach_out: bool = False,
-             spoken: str | None = None, activity: bool | str = False) -> dict:
+             spoken: str | None = None, activity: bool | str = False,
+             asked: str | None = None) -> dict:
         """An encrypted DM. `attachments` are what `upload` returned; like a
         person's attachments, the file itself isn't encrypted, only the text.
         `reach_out` marks a message written unprompted (not an answer), which
         clients like the house car app notify for unasked. `spoken` is a
         version written for the ear (short, no lists or links), encrypted
         with the same key; the car reads it instead of the text.
-        `activity` marks it as activity, not speech (see `post`)."""
+        `activity` marks it as activity, not speech (see `post`).
+        `asked` is the human message this answers, if any: the emergency wall
+        lets an emergency number through only when that human asked for one."""
+        self._wall(f"babelr/dms/{dm_id}", text, asked)
+        if spoken:
+            self._wall(f"babelr/dms/{dm_id}", spoken, asked)
         partner = partner_id or self._partner(dm_id)
         ct, iv = crypto.encrypt(text, self._key_for(partner))
         props: dict[str, Any] = {"encrypted": True, "iv": iv}
@@ -287,7 +320,7 @@ class Agent:
         return self._req("POST", f"/welcomes/{welcome_id}/done")
 
     def post(self, channel_id: str, text: str, attachments: list[dict] | None = None,
-             activity: bool | str = False) -> dict:
+             activity: bool | str = False, asked: str | None = None) -> dict:
         """A message in a server channel (channels:post; attaching needs the
         channel's ATTACH_FILES permission too).
 
@@ -304,7 +337,7 @@ class Agent:
             props["activity"] = _activity(activity)
         if props:
             body["properties"] = props
-        return self._req("POST", f"/channels/{channel_id}/messages", body)
+        return self._req("POST", f"/channels/{channel_id}/messages", body, asked=asked)
 
     # -- files --------------------------------------------------------------
 

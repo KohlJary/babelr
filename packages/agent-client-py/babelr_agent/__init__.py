@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: MIT
-from .client import Agent, BabelrError
+from .client import Agent, BabelrError, WallBlocked
 
-__all__ = ["Agent", "BabelrError"]
+__all__ = ["Agent", "BabelrError", "WallBlocked"]
