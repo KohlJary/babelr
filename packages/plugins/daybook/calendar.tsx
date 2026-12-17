@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
+import type { SessionCardData } from './session-card-data.js';
 
 /**
  * The Daybook as a calendar (Kohl, 2026-11-24: "I was kind of thinking a
@@ -14,7 +15,8 @@ import { useEffect, useMemo, useRef, type CSSProperties } from 'react';
  * records' own wall-clock times, read from the string, never re-zoned.
  */
 
-export interface CalRow {
+/** A session row also carries its card's fields (did, made, ended...). */
+export interface CalRow extends SessionCardData {
   at: string;
   kind: string;
   title: string;
