@@ -82,17 +82,19 @@ class Agent:
     def _wall(self, channel: str, text: str | None, asked: str | None) -> None:
         """The emergency wall, before any message leaves. Raises WallBlocked."""
         try:
-            emergency_wall.guard((self._me or {}).get("username") or "babelr-agent", channel,
+            emergency_wall.guard((getattr(self, "_me", None) or {}).get("username") or "babelr-agent", channel,
                                  text=text, asked=asked)
         except emergency_wall.Blocked as e:
             raise WallBlocked(str(e)) from None
 
-    def _req(self, method: str, path: str, body: dict | None = None,
-             asked: str | None = None) -> Any:
+    def _req(self, method: str, path: str, body: dict | None = None) -> Any:
+        # post() and send() check their own text (with asked=); anything else that
+        # posts a message straight through _req is checked here.
         if (method == "POST" and isinstance(body, dict) and _MESSAGE_PATH.match(path)
+                and body is not getattr(self, "_walled", None)
                 and not (body.get("properties") or {}).get("encrypted")
                 and isinstance(body.get("content"), str)):
-            self._wall("babelr" + path, body["content"], asked)
+            self._wall("babelr" + path, body["content"], None)
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.base_url + path, data=data, method=method)
         req.add_header("Authorization", f"Bearer {self.token}")
@@ -329,6 +331,7 @@ class Agent:
         line that opens. Pass a string to name the run (letters, digits and
         `_:.-`, up to 64) so one run's messages fold together; True folds
         consecutive ones. Which of your output is activity is yours to say."""
+        self._wall(f"babelr/channels/{channel_id}", text, asked)
         body: dict[str, Any] = {"content": text}
         props: dict[str, Any] = {}
         if attachments:
@@ -337,7 +340,11 @@ class Agent:
             props["activity"] = _activity(activity)
         if props:
             body["properties"] = props
-        return self._req("POST", f"/channels/{channel_id}/messages", body, asked=asked)
+        self._walled = body
+        try:
+            return self._req("POST", f"/channels/{channel_id}/messages", body)
+        finally:
+            self._walled = None
 
     # -- files --------------------------------------------------------------
 
