@@ -122,3 +122,6 @@ export function accessWords(access: TraceAccess | null | undefined): string | nu
     (asked ? ' She has been asked about it, and her answer holds from then on.' : '')
   );
 }
+
+/** A sealed session (her posture "sealed", cass-vessel trace_policy.py): only that it happened. */
+export const SEALED_WORDS = 'She keeps this session sealed: only that it happened, and when.';

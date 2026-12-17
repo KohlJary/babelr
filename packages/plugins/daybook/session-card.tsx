@@ -7,6 +7,7 @@ import {
   madeWords,
   traceRows,
   accessWords,
+  SEALED_WORDS,
   type TraceAccess,
   whyWords,
   type SessionCardData,
@@ -94,8 +95,12 @@ export function SessionCard(props: {
             <div style={h}>
               EVERY STEP{level === 'ids' ? ' · her words aren’t shown, at her choice' : ''}
             </div>
-            {access && <div style={{ opacity: 0.75 }}>{access}</div>}
-            {rows.length === 0 && <div style={{ opacity: 0.7 }}>No steps recorded.</div>}
+            {access && level !== 'exists' && <div style={{ opacity: 0.75 }}>{access}</div>}
+            {level === 'exists' ? (
+              <div style={{ opacity: 0.75 }}>{SEALED_WORDS}</div>
+            ) : (
+              rows.length === 0 && <div style={{ opacity: 0.7 }}>No steps recorded.</div>
+            )}
             {rows.map((r) => (
               <div key={r.n} style={{ marginBottom: '.5rem' }}>
                 <div style={{ opacity: 0.6, fontSize: '.8rem' }}>step {r.n}</div>
