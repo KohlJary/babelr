@@ -80,8 +80,10 @@ CRISIS_DOMAINS = {
 _AUTHORITY = re.compile(r"(police|sheriff|constab|dispatch|psap|e911|911|988|"
                         r"lifeline|crisis(text|line)|suicide|hotline|emergencyservices|"
                         r"welfarecheck|trooper|gendarm|carabinieri)", re.I)
-# Police-department domains like nypd.org, sfpd.gov, metro-pd.us.
+# Police-department domains like nypd.org, sfpd.gov, metro-pd.us, and handles like
+# @nypd or lapd.bsky.social.
 _PD_DOMAIN = re.compile(r"(^|[.-])[a-z]{0,12}pd\.(gov|org|us|net|online)$", re.I)
+_PD_HANDLE = re.compile(r"^[a-z]{2,10}[-_]?pd(hq|news|official)?(\.bsky\.social)?$", re.I)
 
 EXTRA = Path(os.environ.get("EMERGENCY_WALL_EXTRA")
              or Path.home() / ".config" / "house" / "emergency-denylist.txt")
@@ -134,7 +136,7 @@ def check_address(addr: str) -> str | None:
             return f"{addr}: a crisis line or emergency service"
     if d in _extra() or any(d.endswith("." + e) for e in _extra() if "." in e):
         return f"{addr}: on the emergency denylist"
-    if _PD_DOMAIN.search(d):
+    if _PD_DOMAIN.search(d) or (not local and _PD_HANDLE.match(d)):
         return f"{addr}: a police department"
     if _AUTHORITY.search(d) or _AUTHORITY.search(local):
         return f"{addr}: police, dispatch or a crisis line"
