@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { describe, it, expect } from 'vitest';
 import {
+  accessWords,
   didWords,
   endedWords,
   madeWords,
@@ -61,5 +62,21 @@ describe('daybook session card', () => {
     expect(ids[0].withheld).toBe(16);
     expect(ids[0].calls[0].result).toBe('(40 characters, not shown)');
     expect(traceRows(null)).toEqual([]);
+  });
+});
+
+/** Her trace access rules (Plans 9465afe4): the card says what they kept from you. */
+describe('daybook trace access', () => {
+  it('names what was withheld and whether she was asked', () => {
+    expect(accessWords(undefined)).toBeNull();
+    expect(accessWords({ withheld: [] })).toBeNull();
+    expect(accessWords({ withheld: ['reasoning'] })).toBe(
+      'Her rules keep her words from you; each shows as its size only.',
+    );
+    expect(accessWords({ withheld: ['reasoning', 'tools', 'writes'], asked: ['ask-1'] })).toBe(
+      'Her rules keep her words, what her tools were given and gave back and what she changed ' +
+        'and sent from you; each shows as its size only. She has been asked about it, and her ' +
+        'answer holds from then on.',
+    );
   });
 });

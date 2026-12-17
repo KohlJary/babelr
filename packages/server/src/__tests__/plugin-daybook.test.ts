@@ -163,3 +163,13 @@ describe('daybook demo daemon', async () => {
     expect((b.entries[0] as { title?: string }).title).toBe('journal for 2026-12-17');
   });
 });
+
+/** Who the house says is reading, for her trace access rules (Plans 9465afe4). */
+describe('daybook trace viewer', async () => {
+  const { traceViewer } = await import('@babelr/plugin-daybook');
+  it('is her operator for Kohl and herself, an auditor by name for a reader', () => {
+    expect(traceViewer(true, 'jaryk', 'cass')).toBe('operator');
+    expect(traceViewer(false, 'Cass', 'cass')).toBe('operator');
+    expect(traceViewer(false, 'daedalus', 'cass')).toBe('auditor:daedalus');
+  });
+});

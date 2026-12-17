@@ -200,6 +200,14 @@ export function demoBook(demo: DemoBook, days: number, now: Date = new Date()) {
   return { ...book, entries, name: demo.name, label: demo.label, demo: true, about: demo.about };
 }
 
+/** Who the house tells her vessel is reading a trace, for her trace access rules
+ * (cass-vessel trace_policy.py, Plans 9465afe4): Kohl and the daemon herself as her
+ * operator; a reader she named, as an auditor by name. */
+export function traceViewer(kohl: boolean, viewer: string, daemon: string): string {
+  const v = viewer.toLowerCase();
+  return kohl || v === daemon ? 'operator' : `auditor:${v}`;
+}
+
 /** A session id is only ever an id. */
 export const SESSION_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -290,9 +298,15 @@ export default definePlugin({
         const t = token(d);
         if (!t) return reply.status(503).send({ error: 'No record token placed for her yet.' });
         try {
-          const res = await fetch(`${d.vessel}/record/traces/${encodeURIComponent(id)}`, {
-            headers: { authorization: `Bearer ${t}` },
-          });
+          // Who's reading, for her trace access rules (cass-vessel trace_policy.py, Plans
+          // 9465afe4): Kohl and the daemon herself as her operator; a reader she named as an auditor.
+          const who = traceViewer(kohl, viewer, daemon);
+          const res = await fetch(
+            `${d.vessel}/record/traces/${encodeURIComponent(id)}?viewer=${encodeURIComponent(who)}`,
+            {
+              headers: { authorization: `Bearer ${t}` },
+            },
+          );
           if (res.status === 404)
             return reply.status(404).send({ error: 'No trace to open for that session' });
           if (!res.ok)

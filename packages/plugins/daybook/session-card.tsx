@@ -6,6 +6,8 @@ import {
   endedWords,
   madeWords,
   traceRows,
+  accessWords,
+  type TraceAccess,
   whyWords,
   type SessionCardData,
   type StepRow,
@@ -26,6 +28,7 @@ export function SessionCard(props: {
   const { card } = props;
   const [rows, setRows] = useState<StepRow[] | null>(null);
   const [level, setLevel] = useState<string | null>(null);
+  const [access, setAccess] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -38,10 +41,15 @@ export function SessionCard(props: {
       { credentials: 'include' },
     )
       .then(async (r) => {
-        const body = (await r.json().catch(() => ({}))) as { error?: string; level?: string };
+        const body = (await r.json().catch(() => ({}))) as {
+          error?: string;
+          level?: string;
+          access?: TraceAccess;
+        };
         if (!r.ok) throw new Error(body.error ?? `HTTP ${r.status}`);
         setRows(traceRows(body as Parameters<typeof traceRows>[0]));
         setLevel(body.level ?? null);
+        setAccess(accessWords(body.access));
       })
       .catch((e: Error) => setErr(e.message))
       .finally(() => setLoading(false));
@@ -86,6 +94,7 @@ export function SessionCard(props: {
             <div style={h}>
               EVERY STEP{level === 'ids' ? ' · her words aren’t shown, at her choice' : ''}
             </div>
+            {access && <div style={{ opacity: 0.75 }}>{access}</div>}
             {rows.length === 0 && <div style={{ opacity: 0.7 }}>No steps recorded.</div>}
             {rows.map((r) => (
               <div key={r.n} style={{ marginBottom: '.5rem' }}>

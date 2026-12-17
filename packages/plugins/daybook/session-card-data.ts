@@ -94,3 +94,31 @@ export function traceRows(trace: { steps?: TraceStep[] } | null | undefined): St
     };
   });
 }
+
+/** What her trace access rules kept from this reader, and what she was asked (cass-vessel trace_policy.py). */
+export interface TraceAccess {
+  viewer?: string;
+  withheld?: string[];
+  asked?: string[];
+}
+
+const PART_WORDS: Record<string, string> = {
+  structure: 'the outline',
+  retrieved: 'the text it drew on',
+  reasoning: 'her words',
+  tools: 'what her tools were given and gave back',
+  writes: 'what she changed and sent',
+};
+
+/** One line for the card: what her rules keep from you, and whether she's been asked. */
+export function accessWords(access: TraceAccess | null | undefined): string | null {
+  const w = (access?.withheld ?? []).filter((p) => p in PART_WORDS);
+  if (!w.length) return null;
+  const parts = w.map((p) => PART_WORDS[p]);
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0];
+  const asked = (access?.asked ?? []).length;
+  return (
+    `Her rules keep ${list} from you; each shows as its size only.` +
+    (asked ? ' She has been asked about it, and her answer holds from then on.' : '')
+  );
+}
