@@ -119,6 +119,87 @@ export function mayOpenTrace(
   return terms === 'all' || (Array.isArray(terms) && terms.includes('sessions'));
 }
 
+/**
+ * A demo daemon (Plans eaff0505): a made-up record anyone signed in can see, so a
+ * showcase never shows a resident's. In ~/.config/house-panel/config.json:
+ *   "daybook_demo": {"snapshot": "wren-demo.json"}
+ * The snapshot comes from cass-vessel's scripts/demo_snapshot.py (demo_daemon.py). It's
+ * served only when it says "synthetic": true and its name isn't one of the house's
+ * daemons, so no config slip can open a resident's book to everyone.
+ */
+export interface DemoBook {
+  name: string;
+  label: string;
+  about: string;
+  generated_at: string;
+  daybook: Record<string, unknown> & { entries?: { at?: string }[] };
+  traces: Record<string, unknown>;
+}
+
+export function loadDemo(cfg: ReturnType<typeof loadConfig>): DemoBook | null {
+  try {
+    const dir = process.env.PANEL_CONFIG_DIR ?? join(homedir(), '.config', 'house-panel');
+    const raw = JSON.parse(readFileSync(join(dir, 'config.json'), 'utf8')) as {
+      daybook_demo?: { snapshot?: string };
+    };
+    const file = raw.daybook_demo?.snapshot;
+    if (!file) return null;
+    const snap = JSON.parse(
+      readFileSync(isAbsolute(file) ? file : join(dir, file), 'utf8'),
+    ) as Partial<DemoBook> & { synthetic?: unknown };
+    const name = String(snap.name ?? '').toLowerCase();
+    if (snap.synthetic !== true || !name || name in cfg.daemons) return null;
+    if (typeof snap.daybook !== 'object' || !snap.daybook) return null;
+    return {
+      name,
+      label: String(snap.label ?? name),
+      about: String(snap.about ?? ''),
+      generated_at: String(snap.generated_at ?? ''),
+      daybook: snap.daybook,
+      traces: (snap.traces ?? {}) as Record<string, unknown>,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Whole days from the snapshot's day to today's, so the demo always reads as this week. */
+export function daysSince(generatedAt: string, now: Date = new Date()): number {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(generatedAt);
+  if (!m) return 0;
+  const then = Date.UTC(+m[1], +m[2] - 1, +m[3]);
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((today - then) / 86_400_000);
+}
+
+const DATE = /(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)/g;
+
+/** Every date in it moved by `days` (times of day kept). */
+export function redate<T>(v: T, days: number): T {
+  if (!days) return v;
+  const shift = (s: string) =>
+    s.replace(DATE, (_m, y: string, mo: string, d: string) =>
+      new Date(Date.UTC(+y, +mo - 1, +d) + days * 86_400_000).toISOString().slice(0, 10),
+    );
+  const walk = (x: unknown): unknown =>
+    typeof x === 'string'
+      ? shift(x)
+      : Array.isArray(x)
+        ? x.map(walk)
+        : x && typeof x === 'object'
+          ? Object.fromEntries(Object.entries(x).map(([k, y]) => [k, walk(y)]))
+          : x;
+  return walk(v) as T;
+}
+
+/** The demo daemon's book for the last `days` days, as the house's daemons are shown. */
+export function demoBook(demo: DemoBook, days: number, now: Date = new Date()) {
+  const book = redate(demo.daybook, daysSince(demo.generated_at, now));
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  const entries = (book.entries ?? []).filter((e) => !e.at || e.at.slice(0, 10) >= since);
+  return { ...book, entries, name: demo.name, label: demo.label, demo: true, about: demo.about };
+}
+
 /** A session id is only ever an id. */
 export const SESSION_ID = /^[A-Za-z0-9_-]{1,80}$/;
 
@@ -174,6 +255,8 @@ export default definePlugin({
           }
         }),
       );
+      const demo = loadDemo(cfg);
+      if (demo) daemons.push(demoBook(demo, days) as (typeof daemons)[number]);
       return { days, daemons };
     });
 
@@ -192,6 +275,12 @@ export default definePlugin({
         const daemon = String(request.query.daemon ?? '').toLowerCase();
         const id = String(request.query.id ?? '');
         if (!SESSION_ID.test(id)) return reply.status(400).send({ error: 'Not a session id' });
+        const demo = loadDemo(cfg);
+        if (demo && daemon === demo.name) {
+          const t = Object.prototype.hasOwnProperty.call(demo.traces, id) ? demo.traces[id] : null;
+          if (!t) return reply.status(404).send({ error: 'No trace to open for that session' });
+          return redate(t, daysSince(demo.generated_at));
+        }
         if (
           !readable(r.actor, via, cfg, readers).includes(daemon) ||
           !mayOpenTrace(viewer, daemon, kohl, readers)

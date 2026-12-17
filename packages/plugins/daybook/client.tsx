@@ -58,6 +58,9 @@ interface DaemonBook {
   coming_up?: ComingUp[];
   /** The threads she started: her wakes, asked and come back to (threads-data.ts). */
   threads?: Thread[];
+  /** A demo daemon (manifest.ts loadDemo): a made-up record anyone signed in can see. */
+  demo?: boolean;
+  about?: string;
 }
 interface Face {
   preferredUsername: string;
@@ -153,6 +156,7 @@ const STYLE = `
   display:grid;place-items:center;font-weight:800;font-size:1.3rem;color:#111}
 .dbk-name{font-weight:800;font-size:1.25rem}
 .dbk-live{font-size:.8rem;color:var(--dbk-mute)}
+.dbk-demo{display:inline-block;margin:.15rem 0;padding:0 .4rem;border-radius:.4rem;font-size:.72rem;font-weight:700;border:1px dashed var(--hue);color:var(--dbk-mute)}
 .dbk-live i{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--hue);margin-right:.35rem;box-shadow:0 0 8px var(--hue)}
 .dbk-counts{display:flex;flex-wrap:wrap;gap:.35rem .9rem;margin:.9rem 0 .7rem;font-size:.88rem}
 .dbk-counts b{font-variant-numeric:tabular-nums}
@@ -559,6 +563,11 @@ export function DaybookView(props: {
                         </div>
                         <div>
                           <div className="dbk-name">{b.label}</div>
+                          {b.demo && (
+                            <div className="dbk-demo" title={b.about}>
+                              Demo · a made-up record
+                            </div>
+                          )}
                           <div className="dbk-live">
                             {b.error ? (
                               b.error
@@ -631,6 +640,7 @@ export function DaybookView(props: {
                               .
                             </p>
                           )}
+                          {b.demo && b.about && <p className="dbk-note">{b.about}</p>}
                           {(b.withheld_for_you ?? []).length > 0 && (
                             <p className="dbk-note">
                               She shares these with Kohl, not with you:{' '}

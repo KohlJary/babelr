@@ -95,3 +95,71 @@ describe('daybook trace gate', () => {
       expect(SESSION_ID.test(bad)).toBe(false);
   });
 });
+
+/** The demo daemon (Plans eaff0505): a made-up record anyone signed in sees; never a resident's. */
+describe('daybook demo daemon', async () => {
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { loadDemo, redate, daysSince, demoBook } = await import('@babelr/plugin-daybook');
+  const cfg = {
+    daemons: { cass: { label: 'Cass', vessel: 'http://x', token: 'c' } },
+    kohl: ['jaryk'],
+    agents: [],
+    house: [],
+  };
+  const snap = {
+    synthetic: true,
+    name: 'Wren',
+    label: 'Wren',
+    about: 'Wren is a demo daemon.',
+    generated_at: '2026-12-16T12:00:00',
+    daybook: {
+      entries: [
+        { at: '2026-12-01T09:00:00', kind: 'sessions', title: 'old' },
+        { at: '2026-12-15T22:15:00', kind: 'journals', title: 'journal for 2026-12-15' },
+      ],
+    },
+    traces: { 'wren-0001': { turn: 'wren-0001', started_at: '2026-12-15T22:15:00' } },
+  };
+  const withConfig = (s: unknown, conf: object = { daybook_demo: { snapshot: 'demo.json' } }) => {
+    const dir = mkdtempSync(join(tmpdir(), 'dbk-demo-'));
+    writeFileSync(join(dir, 'config.json'), JSON.stringify(conf));
+    writeFileSync(join(dir, 'demo.json'), JSON.stringify(s));
+    process.env.PANEL_CONFIG_DIR = dir;
+  };
+
+  it('loads a snapshot that says it is synthetic', () => {
+    withConfig(snap);
+    const d = loadDemo(cfg);
+    expect(d?.name).toBe('wren');
+    expect(d?.traces['wren-0001']).toBeTruthy();
+  });
+
+  it('refuses a snapshot that is not marked synthetic, or carries a resident name', () => {
+    withConfig({ ...snap, synthetic: 'yes' });
+    expect(loadDemo(cfg)).toBeNull();
+    withConfig({ ...snap, name: 'Cass' });
+    expect(loadDemo(cfg)).toBeNull();
+    withConfig(snap, {});
+    expect(loadDemo(cfg)).toBeNull();
+  });
+
+  it('moves every date to this week, times kept', () => {
+    expect(daysSince('2026-12-16T12:00:00', new Date(2026, 11, 20, 8))).toBe(4);
+    expect(redate({ a: ['2026-12-15T22:15:00', 'for 2026-12-31'], n: 3 }, 4)).toEqual({
+      a: ['2026-12-19T22:15:00', 'for 2027-01-04'],
+      n: 3,
+    });
+    expect(redate('2026-12-15', 0)).toBe('2026-12-15');
+  });
+
+  it('shows the last days of her book, labelled as a demo', () => {
+    withConfig(snap);
+    const b = demoBook(loadDemo(cfg)!, 7, new Date(2026, 11, 18, 12));
+    expect(b.demo).toBe(true);
+    expect(b.about).toContain('demo');
+    expect(b.entries.map((e) => e.at)).toEqual(['2026-12-17T22:15:00']);
+    expect((b.entries[0] as { title?: string }).title).toBe('journal for 2026-12-17');
+  });
+});
