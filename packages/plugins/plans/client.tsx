@@ -126,6 +126,10 @@ export function PlansView({
   const [phaseFocus, setPhaseFocus] = useState<string | null>(vs('phase'));
   const [goalSlug, setGoalSlug] = useState<string | null>(vs('goal'));
   const [issueKey, setIssueKey] = useState<string | null>(vs('key'));
+  // The epic of the open issue, once it's loaded: the rail marks that one, not the
+  // last epic opened (an issue opened from the board can belong to any epic).
+  const [issueEpic, setIssueEpic] = useState<string | null>(null);
+  const railSlug = issueKey ? issueEpic : slug;
   type Tab = 'dashboard' | 'board' | 'backlog' | 'goals';
   const tabOf = (t: string | null): Tab =>
     t === 'board' || t === 'backlog' || t === 'goals' ? t : 'dashboard';
@@ -357,8 +361,8 @@ export function PlansView({
                 <li key={p.id}>
                   <button
                     type="button"
-                    className={`plans-list-item${!onYou && !goalSlug && p.slug === slug ? ' plans-current' : ''}`}
-                    aria-current={!onYou && !goalSlug && p.slug === slug ? 'true' : undefined}
+                    className={`plans-list-item${!onYou && !goalSlug && p.slug === railSlug ? ' plans-current' : ''}`}
+                    aria-current={!onYou && !goalSlug && p.slug === railSlug ? 'true' : undefined}
                     onClick={() => go({ slug: p.slug })}
                   >
                     <span className="plans-list-title">{p.title}</span>
@@ -417,6 +421,7 @@ export function PlansView({
                 routeBase={routeBase}
                 issueKey={issueKey}
                 onOpen={(k) => go({ key: k })}
+                onEpic={setIssueEpic}
                 onPlan={(s, itemId) => go({ slug: s, item: itemId })}
               />
             ) : goalSlug ? (

@@ -655,11 +655,14 @@ export function IssueView({
   issueKey,
   onOpen,
   onPlan,
+  onEpic,
 }: {
   routeBase: string;
   issueKey: string;
   onOpen: Open;
   onPlan: (slug: string, itemId?: string) => void;
+  /** Told the issue's epic (plan slug) once it's known, so the rail can mark it. */
+  onEpic?: (slug: string | null) => void;
 }) {
   const [row, setRow] = useState<IssueRow | null>(null);
   const [plan, setPlan] = useState<PlanDetail | null>(null);
@@ -681,6 +684,7 @@ export function IssueView({
         call<IssueRow[]>(`${routeBase}/issues?limit=1000`),
       ]);
       setRow(r);
+      onEpic?.(r.planSlug);
       setPlan(d);
       setEvents(ev);
       setAll(rows);
@@ -688,10 +692,18 @@ export function IssueView({
     } catch (err) {
       setError((err as Error).message);
     }
-  }, [routeBase, issueKey]);
+  }, [routeBase, issueKey, onEpic]);
+  // Poll like the board does, so a status change or a comment from someone else
+  // shows up without reopening the issue. Only what came from the server is
+  // replaced: a comment being typed or an edit in progress lives in its own state.
   useEffect(() => {
     void load();
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'hidden') void load();
+    }, 20_000);
+    return () => clearInterval(id);
   }, [load]);
+  useEffect(() => () => onEpic?.(null), [issueKey, onEpic]);
 
   const act = async (url: string, method: string, b?: unknown) => {
     try {
