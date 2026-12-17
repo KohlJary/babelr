@@ -103,6 +103,25 @@ export function withheldFor(
   return OWN_KINDS.filter((k) => answers[k] === 'yes' && !(terms ?? []).includes(k));
 }
 
+/** Whether this viewer may open a session's turn trace: Kohl, the daemon herself, or a
+ * reader she gave her sessions to. What the trace holds (ids only, or full) is hers too,
+ * decided on her vessel (GET /record/traces, her "traces" answer). */
+export function mayOpenTrace(
+  viewer: string,
+  daemon: string,
+  kohl: boolean,
+  readers: Readers,
+): boolean {
+  if (kohl) return true;
+  const v = viewer.toLowerCase();
+  if (v === daemon) return true;
+  const terms = readers[daemon]?.[v];
+  return terms === 'all' || (Array.isArray(terms) && terms.includes('sessions'));
+}
+
+/** A session id is only ever an id. */
+export const SESSION_ID = /^[A-Za-z0-9_-]{1,80}$/;
+
 type Req = { actor?: { preferredUsername: string }; agentScopes?: string[] };
 
 export default definePlugin({
@@ -157,5 +176,43 @@ export default definePlugin({
       );
       return { days, daemons };
     });
+
+    // One session's turn trace, for its card (Plans 301fe75f): the same daemons, tokens and
+    // reader terms as the daybook; her vessel decides how much of it there is.
+    fastify.get<{ Querystring: { daemon?: string; id?: string } }>(
+      '/daybook/trace',
+      async (request, reply) => {
+        const r = request as unknown as Req;
+        if (!r.actor) return reply.status(401).send({ error: 'Not authenticated' });
+        const cfg = loadConfig();
+        const readers = loadReaders();
+        const via = r.agentScopes !== undefined;
+        const viewer = r.actor.preferredUsername.toLowerCase();
+        const kohl = !via && cfg.kohl.includes(viewer);
+        const daemon = String(request.query.daemon ?? '').toLowerCase();
+        const id = String(request.query.id ?? '');
+        if (!SESSION_ID.test(id)) return reply.status(400).send({ error: 'Not a session id' });
+        if (
+          !readable(r.actor, via, cfg, readers).includes(daemon) ||
+          !mayOpenTrace(viewer, daemon, kohl, readers)
+        )
+          return reply.status(403).send({ error: "She hasn't opened her sessions to you" });
+        const d = cfg.daemons[daemon];
+        const t = token(d);
+        if (!t) return reply.status(503).send({ error: 'No record token placed for her yet.' });
+        try {
+          const res = await fetch(`${d.vessel}/record/traces/${encodeURIComponent(id)}`, {
+            headers: { authorization: `Bearer ${t}` },
+          });
+          if (res.status === 404)
+            return reply.status(404).send({ error: 'No trace to open for that session' });
+          if (!res.ok)
+            return reply.status(502).send({ error: `Her vessel answered ${res.status}` });
+          return await res.json();
+        } catch {
+          return reply.status(502).send({ error: `${d.label}'s vessel didn't answer` });
+        }
+      },
+    );
   },
 });

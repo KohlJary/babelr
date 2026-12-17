@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: MIT
+
+/**
+ * A session as a card (Plans 301fe75f): why now, what she did, what she made, how it
+ * ended, and a way into its turn trace. The words here are plain on purpose: the
+ * Daybook is where a stranger sees what a daemon does on her own.
+ */
+
+export interface SessionCardData {
+  session_id?: string | null;
+  why_now?: string | null;
+  focus?: string | null;
+  trigger?: string | null;
+  did?: { tool: string; n: number }[];
+  made?: { type: string; title?: string | null }[];
+  ended?: { status?: string | null; reason?: string | null } | null;
+  trace?: boolean;
+  trace_level?: string | null;
+}
+
+/** Why now, in her words when she gave some; else what started it. */
+export function whyWords(e: SessionCardData): string {
+  if (e.why_now) return e.why_now;
+  if (e.trigger === 'wake') return 'She asked to be woken for this.';
+  if (e.trigger === 'plan' || e.trigger?.startsWith('goal')) return 'A plan of hers came due.';
+  if (e.trigger === 'event' || e.trigger?.startsWith('event'))
+    return 'Something happened that she chose to answer.';
+  if (e.trigger === 'conversation') return 'She started it from a conversation.';
+  return 'Her own schedule: she plans her day, and this was on it.';
+}
+
+const ENDINGS: Record<string, string> = {
+  completed: 'She finished it',
+  max_turns: 'It ran to its step limit',
+  interrupted: 'It was cut short',
+  error: 'It broke',
+};
+
+/** How it ended, as a sentence. */
+export function endedWords(ended?: SessionCardData['ended']): string {
+  const s = ended?.status ?? 'completed';
+  const head = ENDINGS[s] ?? `It ended (${s})`;
+  return ended?.reason ? `${head}: ${ended.reason}.` : `${head}.`;
+}
+
+/** "studio render ×2" from a tool name and count. */
+export function didWords(d: { tool: string; n: number }): string {
+  const name = d.tool.replace(/_/g, ' ');
+  return d.n > 1 ? `${name} ×${d.n}` : name;
+}
+
+export function madeWords(m: { type: string; title?: string | null }): string {
+  const kind = m.type === 'workspace' ? 'file' : m.type.replace(/_/g, ' ');
+  return m.title ? `${kind}: ${m.title}` : kind;
+}
+
+/** One step of a turn trace, for reading on the card. */
+export interface StepRow {
+  n: number;
+  text: string;
+  withheld: number | null;
+  calls: { name: string; result: string | null; error: boolean }[];
+}
+
+type TraceStep = {
+  n?: number;
+  text?: string;
+  text_digest?: { chars?: number } | null;
+  tool_calls?: { name?: string }[];
+  tool_results?: { name?: string; result?: unknown; error?: string | null }[] | null;
+};
+
+function brief(v: unknown, cap = 240): string | null {
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'object' && v && 'hash' in v && 'chars' in v)
+    return `(${(v as { chars: number }).chars} characters, not shown)`;
+  const s = typeof v === 'string' ? v : JSON.stringify(v);
+  return s.length > cap ? `${s.slice(0, cap - 1)}…` : s;
+}
+
+/** A trace's steps as rows: what she wrote (or how much, when her words aren't shown), her calls and what came back. */
+export function traceRows(trace: { steps?: TraceStep[] } | null | undefined): StepRow[] {
+  return (trace?.steps ?? []).map((s, i) => {
+    const results = s.tool_results ?? [];
+    return {
+      n: s.n ?? i + 1,
+      text: s.text ?? '',
+      withheld: !s.text && s.text_digest?.chars ? s.text_digest.chars : null,
+      calls: (s.tool_calls ?? []).map((c, j) => ({
+        name: c.name ?? '?',
+        result: brief(results[j]?.result),
+        error: !!results[j]?.error,
+      })),
+    };
+  });
+}

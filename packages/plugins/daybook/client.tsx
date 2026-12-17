@@ -11,6 +11,8 @@ import {
   type CalUp,
 } from './calendar.js';
 import { shelve, unmark, type ShelfEntry, type ShelfItem } from './shelf.js';
+import { SessionCard } from './session-card.js';
+import type { SessionCardData } from './session-card-data.js';
 import { Horizons, HZ_STYLE } from './horizons.js';
 import { planKey, servedPlans } from './horizons-data.js';
 
@@ -23,7 +25,8 @@ import { planKey, servedPlans } from './horizons-data.js';
  * day's hundred self-observations) folded into one row. Read-only.
  */
 
-interface Entry {
+/** Sessions also carry what their card shows (session-card-data.ts). */
+interface Entry extends SessionCardData {
   at: string;
   kind: string;
   title: string;
@@ -344,6 +347,8 @@ export function DaybookView(props: {
     at: r.at,
     title: r.title,
     detail: r.detail,
+    // Only a vessel that sends the card's fields gets a card; an older one keeps the text.
+    ...(r.kind === 'sessions' && Array.isArray(r.did) ? { card: r, daemon: r.daemon } : {}),
     meta: [
       `${kinds[r.kind] ?? r.kind}${r.source ? ` · ${r.source}` : ''}`,
       r.trigger
@@ -360,6 +365,7 @@ export function DaybookView(props: {
   const show = (item: ShelfItem) => props.openPreview?.(shelve(item));
   const showRows = (rs: Row[], kind?: string) =>
     show({
+      routeBase: props.routeBase,
       who: rs[0].label,
       hue: hue[rs[0].daemon],
       kind: kind ?? (kinds[rs[0].kind] ?? rs[0].kind).replace(/^Her /, ''),
@@ -864,7 +870,14 @@ export function DaybookView(props: {
                       <div style={{ fontWeight: 700, marginBottom: '.4rem' }}>
                         {timeOf(sel[0].at)} · {KIND_ICON[sel[0].kind] ?? '•'} {sel[0].title}
                       </div>
-                      {sel[0].detail ? (
+                      {sel[0].kind === 'sessions' && Array.isArray(sel[0].did) ? (
+                        <SessionCard
+                          card={sel[0]}
+                          summary={unmark(sel[0].detail)}
+                          daemon={sel[0].daemon}
+                          routeBase={props.routeBase}
+                        />
+                      ) : sel[0].detail ? (
                         <Markdown text={unmark(sel[0].detail)} />
                       ) : (
                         <p className="dbk-mute">No text.</p>
@@ -965,7 +978,14 @@ export function DaybookView(props: {
                             </button>
                             {isOpen && (
                               <div className="dbk-open">
-                                {r.detail ? (
+                                {r.kind === 'sessions' && Array.isArray(r.did) ? (
+                                  <SessionCard
+                                    card={r}
+                                    summary={unmark(r.detail)}
+                                    daemon={r.daemon}
+                                    routeBase={props.routeBase}
+                                  />
+                                ) : r.detail ? (
                                   <Markdown text={unmark(r.detail)} />
                                 ) : (
                                   <p className="dbk-mute">No text.</p>

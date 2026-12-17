@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MIT
 import { Markdown } from '@babelr/plugin-panel/client';
+import { SessionCard } from './session-card.js';
+import type { SessionCardData } from './session-card-data.js';
 
 /**
  * What the Daybook hands the right sidebar (Kohl, 2026-11-24: "clicking on,
@@ -15,9 +17,14 @@ export interface ShelfEntry {
   title: string;
   detail?: string;
   meta?: string;
+  /** A session: shown as its card (session-card.tsx), with its trace a click away. */
+  card?: SessionCardData;
+  daemon?: string;
 }
 
 export interface ShelfItem {
+  /** The Daybook's route base, for a session card's trace. */
+  routeBase?: string;
   /** Whose it is ("Eris"), and its color. */
   who: string;
   hue?: string;
@@ -92,7 +99,14 @@ export function DaybookPreview(props: { slug: string }) {
               {when(e.at)}
             </div>
           )}
-          {e.detail ? (
+          {e.card && e.daemon && item.routeBase ? (
+            <SessionCard
+              card={e.card}
+              summary={unmark(e.detail)}
+              daemon={e.daemon}
+              routeBase={item.routeBase}
+            />
+          ) : e.detail ? (
             <Markdown text={unmark(e.detail)} />
           ) : (
             <p style={{ opacity: 0.7 }}>No text.</p>

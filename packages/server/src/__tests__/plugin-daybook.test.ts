@@ -76,3 +76,22 @@ describe('daybook withheld for you', () => {
     expect(withheldFor('daedalus', 'cass', readers, answers)).not.toContain('dreams');
   });
 });
+
+/** A session's turn trace opens for Kohl, the daemon herself, or a reader she gave sessions (Plans 301fe75f). */
+describe('daybook trace gate', () => {
+  it('follows her reader terms', async () => {
+    const { mayOpenTrace, SESSION_ID } = await import('@babelr/plugin-daybook');
+    const readers: Readers = { cass: { daedalus: ['journals'] }, eris: { daedalus: 'all' } };
+    expect(mayOpenTrace('jaryk', 'cass', true, readers)).toBe(true);
+    expect(mayOpenTrace('cass', 'cass', false, readers)).toBe(true);
+    expect(mayOpenTrace('daedalus', 'cass', false, readers)).toBe(false);
+    expect(mayOpenTrace('daedalus', 'eris', false, readers)).toBe(true);
+    expect(mayOpenTrace('daedalus', 'cass', false, { cass: { daedalus: ['sessions'] } })).toBe(
+      true,
+    );
+    expect(mayOpenTrace('luna', 'cass', false, readers)).toBe(false);
+    expect(SESSION_ID.test('s-card_1')).toBe(true);
+    for (const bad of ['', '../x', 'a/b', 'a?b', 'x'.repeat(81)])
+      expect(SESSION_ID.test(bad)).toBe(false);
+  });
+});
