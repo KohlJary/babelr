@@ -13,6 +13,7 @@ import {
 import { shelve, unmark, type ShelfEntry, type ShelfItem } from './shelf.js';
 import { SessionCard } from './session-card.js';
 import type { SessionCardData } from './session-card-data.js';
+import { strands, threadWords, type Thread } from './threads-data.js';
 import { Horizons, HZ_STYLE } from './horizons.js';
 import { planKey, servedPlans } from './horizons-data.js';
 
@@ -55,6 +56,8 @@ interface DaemonBook {
   kinds?: Record<string, string>;
   entries?: Entry[];
   coming_up?: ComingUp[];
+  /** The threads she started: her wakes, asked and come back to (threads-data.ts). */
+  threads?: Thread[];
 }
 interface Face {
   preferredUsername: string;
@@ -657,6 +660,82 @@ export function DaybookView(props: {
                 if (sidebar && rs.length) showRows(rs, `Plan: ${title}`);
               }}
             />
+
+            {(() => {
+              // The threads she started (Plans 2c1a26fb): she asked to come back to this, and did.
+              const all = shownBooks.flatMap((b) =>
+                strands(b.threads ?? []).map((st) => ({ st, b })),
+              );
+              if (!all.length) return null;
+              const session = (b: DaemonBook, id?: string | null) =>
+                id ? rows.find((r) => r.daemon === b.name && r.session_id === id) : undefined;
+              const open = (r?: Row) => r && (sidebar ? showRows([r]) : jump(r));
+              return (
+                <div>
+                  <h2 className="dbk-h">Threads they started</h2>
+                  <p className="dbk-mute" style={{ marginTop: 0 }}>
+                    Each one asked to come back to something, in their own words, and then did (or
+                    didn’t).
+                  </p>
+                  <div className="dbk-threads">
+                    {all.map(({ st, b }, i) => (
+                      <div
+                        key={i}
+                        className="dbk-thread"
+                        style={
+                          {
+                            '--hue': hue[b.name],
+                            borderLeft: `3px solid ${hue[b.name]}`,
+                            paddingLeft: '.7rem',
+                            marginBottom: '.9rem',
+                          } as CSSProperties
+                        }
+                      >
+                        <span className="dbk-tag">{b.label}</span>
+                        {st.map((t, j) => {
+                          const w = threadWords(t);
+                          const from = session(b, t.asked_in);
+                          const back = session(b, t.came_back_in);
+                          return (
+                            <div key={j} style={{ margin: '.35rem 0' }}>
+                              <div
+                                className="dbk-mute"
+                                role={from ? 'button' : undefined}
+                                tabIndex={from ? 0 : undefined}
+                                style={{ cursor: from ? 'pointer' : undefined }}
+                                onClick={() => open(from)}
+                              >
+                                {w.asked}
+                              </div>
+                              {t.why && <div>“{excerpt(t.why, 280)}”</div>}
+                              <div
+                                role={back ? 'button' : undefined}
+                                tabIndex={back ? 0 : undefined}
+                                style={{
+                                  cursor: back ? 'pointer' : undefined,
+                                  fontWeight: w.done ? 600 : undefined,
+                                }}
+                                onClick={() => open(back)}
+                              >
+                                ↳ {w.back}
+                                {t.matched_by === 'time' && (
+                                  <span className="dbk-mute"> (matched by time)</span>
+                                )}
+                              </div>
+                              {t.found && (
+                                <div className="dbk-mute">
+                                  What she found: {excerpt(t.found, 280)}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()}
 
             {(() => {
               const up = shownBooks.flatMap((b) => (b.coming_up ?? []).map((c) => ({ ...c, b })));

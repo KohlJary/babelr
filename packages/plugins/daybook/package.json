@@ -12,7 +12,8 @@
     "./client": "./client.tsx",
     "./horizons-data": "./horizons-data.ts",
     "./calendar": "./calendar.tsx",
-    "./session-card-data": "./session-card-data.ts"
+    "./session-card-data": "./session-card-data.ts",
+    "./threads-data": "./threads-data.ts"
   },
   "dependencies": {
     "@babelr/plugin-sdk": "*",
