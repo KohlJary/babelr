@@ -21,12 +21,22 @@ import {
  * the Daybook's server route with the same reader terms; how much of it there is (ids
  * only, or full) is her answer, decided on her vessel.
  */
-export function SessionCard(props: {
+type SessionCardProps = {
   card: SessionCardData;
   summary?: string;
   daemon: string;
   routeBase: string;
-}) {
+};
+
+/**
+ * Keyed by daemon and session: the sidebar reuses one card as you pick other sessions,
+ * and an opened trace (or one still loading) must never show under a different session.
+ */
+export function SessionCard(props: SessionCardProps) {
+  return <SessionCardBody key={`${props.daemon}/${props.card.session_id ?? ''}`} {...props} />;
+}
+
+function SessionCardBody(props: SessionCardProps) {
   const { card } = props;
   const [rows, setRows] = useState<StepRow[] | null>(null);
   const [level, setLevel] = useState<string | null>(null);

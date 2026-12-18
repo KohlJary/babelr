@@ -26,6 +26,12 @@ describe('daybook session card', () => {
       'It ran to its step limit: reached the cap of 30 steps.',
     );
     expect(endedWords(null)).toBe('She finished it.');
+    expect(
+      endedWords({ status: 'completed', reason: 'Drafted, and set a time to read it cold.' }),
+    ).toBe('She finished it: Drafted, and set a time to read it cold.');
+    expect(endedWords({ status: 'completed', reason: 'Is that it? ' })).toBe(
+      'She finished it: Is that it?',
+    );
     expect(didWords({ tool: 'studio_render', n: 2 })).toBe('studio render ×2');
     expect(madeWords({ type: 'workspace', title: 'songs/rain.md' })).toBe('file: songs/rain.md');
   });

@@ -40,7 +40,10 @@ const ENDINGS: Record<string, string> = {
 export function endedWords(ended?: SessionCardData['ended']): string {
   const s = ended?.status ?? 'completed';
   const head = ENDINGS[s] ?? `It ended (${s})`;
-  return ended?.reason ? `${head}: ${ended.reason}.` : `${head}.`;
+  if (!ended?.reason) return `${head}.`;
+  // Her reason is her sentence; it usually ends itself ("Posted."), so don't add a second stop.
+  const reason = ended.reason.trim();
+  return /[.!?…]$/.test(reason) ? `${head}: ${reason}` : `${head}: ${reason}.`;
 }
 
 /** "studio render ×2" from a tool name and count. */
