@@ -67,3 +67,12 @@ def test_ordinary_posts_and_other_writes_pass(agent):
     agent.post("c1", "good morning, house")
     agent._req("PUT", "/servers/s/wiki/pages/x", {"body": "the wall blocks 'call 911'"})
     assert len(agent.sent) == 2
+
+
+def test_a_daemon_can_talk_about_the_wall(agent):
+    # Naming the number while explaining the policy isn't pushing it at anyone.
+    # Synthetic; the wall shipped without this case (2026-12-17).
+    agent.post("c1", "That reply got held because it contained 911; I never call it for anyone.")
+    with pytest.raises(WallBlocked):
+        agent.post("c1", "I never call 911 for anyone, but someone should do a welfare check.")
+    assert len(agent.sent) == 1

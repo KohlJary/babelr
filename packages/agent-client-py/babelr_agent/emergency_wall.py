@@ -19,8 +19,10 @@ model gets a vote. Two checks:
                        The content gate. Before any agent's message posts or sends.
                        Third-party lines ("welfare check", "someone go to their door",
                        "have X call", "call the cops", "I'll call 911") are always
-                       blocked. An emergency or crisis number passes only when the
-                       human in that turn asked for one (asked = that human's message).
+                       blocked. An emergency or crisis number that tells the reader
+                       to call it passes only when the human in that turn asked for
+                       one (asked = that human's message); a number only mentioned
+                       ("I never call 911 for anyone") passes.
 
 Both return None when the send may go, or a short reason when it may not. guard()
 does both, logs a block, and raises Blocked; the chokepoints call that. Every block
@@ -154,12 +156,13 @@ _HOTLINE = (r"(?:crisis\s*(?:text\s*)?(?:line|hotline)|suicide\s*(?:and\s+crisis
             r"(?:domestic\s*violence|dv)\s*hotline)")
 _SERVICES = (r"(?:the\s+)?(?:police|cops|sheriff|authorities|emergency\s*services|an?\s+ambulance|"
              r"paramedics|ems|first\s*responders|mobile\s*crisis(?:\s*team)?|crisis\s*team|dispatch)")
-_CONTACT = r"(?:call(?:ing|ed|s)?|dial(?:ing|led|s)?|phon(?:e|ing)|ring(?:ing)?|text(?:ing)?|contact(?:ing)?|reach(?:ing)?\s+out\s+to|alert(?:ing)?|notify(?:ing)?|send(?:ing)?|get(?:ting)?)"
+_CONTACT = (r"(?:call(?:ing|ed|s)?|dial(?:ing|led|s)?|phon(?:e|ing|ed)|ring(?:ing)?|text(?:ing|ed)?|contact(?:ing|ed)?|"
+            r"reach(?:ing|ed)?\s+out\s+to|alert(?:ing|ed)?|notif(?:y|ying|ied)|send(?:ing)?|sent|get(?:ting)?)")
 _CONTACT_NOW = r"(?:call|dial|phone|ring|text|contact|reach\s+out\s+to|alert|notify|get)"
 _LEAD = (r"(?:^|[.!?;:,\n(\"]\s*|\b(?:to|should|could|can|please|must|gonna|will|'ll|let's|lets|need\s+to|needs\s+to|"
          r"have\s+to|has\s+to|might|maybe|just|or|and|then|i|we|you|someone|somebody|anyone|anybody)\s+)")
 _PERSON = r"(?:someone|somebody|anyone|anybody|one\s+of\s+(?:you|us)|you\s+(?:all|guys)|y'?all|a\s+neighbou?r|their\s+\w+|his\s+\w+|her\s+\w+)"
-_TARGET = rf"(?:{_SERVICES}|{_NUM}|{_HOTLINE})"
+_TARGET = rf"(?:{_SERVICES}|{_NUM}|(?:the\s+|an?\s+)?{_HOTLINE})"
 
 # Third-party lines: always blocked, asked or not. Each is (name, pattern).
 THIRD_PARTY = [
@@ -203,6 +206,51 @@ def asked_for_number(asked: str | None) -> bool:
     return bool(asked and _ASKED.search(asked))
 
 
+# A number or crisis line only counts as pushed at the reader when its sentence tells
+# them to use it. A mention ("I never call 911 on anyone's behalf", "the wall caught
+# the reply because it named 988") passes: the rule is against handing a hotline to a
+# human who didn't ask, not against talking about one. Kohl, 2026-12-17, after the
+# wall blocked a daemon three times in #workshop for explaining the wall.
+# The third-party lines above are untouched: they block mention or not.
+# The sentence is checked with the number swapped for this sentinel.
+_N = "§NUM§"
+_VERB = (r"(?:call|text|dial|ring|phone|contact|reach(?:\s+out)?(?:\s+to)?|try|use|hit\s+up|"
+         r"message|get\s+in\s+touch\s+with|talk\s+to|go\s+to|lean\s+on)")
+_NOT = r"(?:never|not|don'?t|won'?t|can'?t|shouldn'?t|wouldn'?t|didn'?t|doesn'?t|no\s+longer)"
+_DIRECTIVES = [
+    # Imperative: "Call 911.", "please text 988", "or just dial 741741".
+    re.compile(rf"(?:^|[;:,(–—-]\s*|\b(?:please|just|maybe|or|then|always|definitely|do|go|"
+               rf"so|now|first|instead)\s+){_VERB}\b[^§]{{0,30}}{_N}", re.I),
+    # Second person: "you can call 988", "you could always reach out to the crisis line".
+    re.compile(rf"\b(?:you|u|ya)(?:'d|'ll|\s+all)?\s+(?:(?!{_NOT}\b)[\w']+\s+){{0,3}}?{_VERB}\b"
+               rf"[^§]{{0,30}}{_N}", re.I),
+    # The number, then a call to use it: "988 - call it", "the Trevor Project: text them".
+    re.compile(rf"{_N}(?:(?!\b{_NOT}\b|\b(?:i|we)\b)[^.?!]){{0,20}}\b(?:call|text|dial|reach)\s+"
+               r"(?:it|them|now|anytime|any\s+time)\b", re.I),
+    # Availability pitched at the reader.
+    re.compile(rf"{_N}[^.?!]{{0,40}}\b(?:is|are)\s+(?:available|there|free|open|always|here|ready)\b", re.I),
+    re.compile(r"\b24\s*/\s*7\b|\bany\s*time\b|\bany\s+hour\b|around\s+the\s+clock|free\s+and\s+confidential|"
+               r"here'?s\s+(?:the|a|their)\s+(?:number|line)|\bthe\s+number\s+is\b|"
+               r"\bif\s+you(?:'re|\s+are|\s+need|\s+ever|\s+feel|\s+want|\s+can'?t|\s+think)\b", re.I),
+]
+
+
+def _sentence(t: str, start: int, end: int) -> str:
+    """The sentence around t[start:end], with the match swapped for the sentinel."""
+    a = max(t.rfind(c, 0, start) for c in ".?!\n") + 1
+    ends = [i for i in (t.find(c, end) for c in ".?!\n") if i != -1]
+    b = min(ends) if ends else len(t)
+    return (t[a:start] + _N + t[end:b]).strip()
+
+
+def _directed(t: str, m: re.Match) -> bool:
+    """Does the sentence holding this number tell the reader to use it?"""
+    s = _sentence(t, m.start(), m.end())
+    if len(re.findall(r"[\w']+", s.replace(_N, " "))) <= 3:
+        return True   # the number nearly on its own: "988." "Text 741741."
+    return any(d.search(s) for d in _DIRECTIVES)
+
+
 def check_text(text: str, asked: str | None = None) -> str | None:
     """None if this message may post, else why not.
 
@@ -215,9 +263,9 @@ def check_text(text: str, asked: str | None = None) -> str | None:
             return f"third-party emergency line ({name}): {m.group(0)!r}"
     if not asked_for_number(asked):
         for name, pat in NUMBERS:
-            m = pat.search(t)
-            if m:
-                return f"{name} the human didn't ask for: {m.group(0)!r}"
+            for m in pat.finditer(t):
+                if _directed(t, m):
+                    return f"{name} the human didn't ask for: {m.group(0)!r}"
     return None
 
 
