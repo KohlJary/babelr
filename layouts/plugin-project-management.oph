@@ -110,7 +110,7 @@
 │ └──────────────────────────────────┘ │  │ └──────────────────────────────────┘ │
 │ ┌──────────────────────────────────┐ │  │the rail is hidden                    │
 │ │list-detail-main               ×  │ │  │                                      │
-│ │Select a board from the left,     │ │  │                                      │
+│ │Select a board from the list,     │ │  │                                      │
 │ │or create a new one.              │ │  │                                      │
 │ └──────────────────────────────────┘ │  │                                      │
 └──────────────────────────────────────┘  └──────────────────────────────────────┘
@@ -151,7 +151,7 @@
 # Rail, no boards: 'No boards yet. Click "New board" to create one.'
 # Rail, no server selected: 'Select a server to see its boards.' and no + New board.
 # Rail, a search with no hits: 'No matches.'
-# Detail, nothing picked: 'Select a board from the left, or create a new one.'
+# Detail, nothing picked: 'Select a board from the list, or create a new one.'
 # Detail, a board picked and still fetching: 'Loading board…'. A board that fails to load
 # (404 for non-members) says 'Couldn’t open this board. It may be gone, or not shared with you.'
 # Column, adding: the + Add card button becomes [Card title] [Add] [Cancel].

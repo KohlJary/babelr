@@ -282,6 +282,7 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
   const {
     messages,
     loading,
+    loadError,
     hasMore,
     connected,
     sendMessage,
@@ -907,6 +908,11 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
                         }
                         onJoin={() => joinVoice(selectedChannel.id)}
                       />
+                    )}
+                    {loadError && (
+                      <div className="message-input-error" role="alert">
+                        {loadError}
+                      </div>
                     )}
                     <MessageList
                       messages={messages}

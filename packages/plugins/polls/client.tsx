@@ -374,7 +374,7 @@ export function PollsView(props: PollsViewProps) {
         if (!slug) {
           return (
             <div className="poll-view-empty">
-              Select a poll from the left, or click “New poll” to create one.
+              Select a poll from the list, or click “New poll” to create one.
             </div>
           );
         }

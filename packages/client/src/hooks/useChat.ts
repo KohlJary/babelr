@@ -30,6 +30,7 @@ export function useChat(
 ) {
   const [messages, setMessages] = useState<MessageWithAuthor[]>([]);
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>();
   type TypingEntry = { actor: AuthorView; timeout: ReturnType<typeof setTimeout> };
@@ -176,24 +177,33 @@ export function useChat(
 
     let stale = false;
     setLoading(true);
+    setLoadError(null);
     setMessages([]);
     setCursor(undefined);
 
-    api.getMessages(channelId, undefined, isDM).then(async (res) => {
-      let msgs = res.messages.reverse();
+    api
+      .getMessages(channelId, undefined, isDM)
+      .then(async (res) => {
+        let msgs = res.messages.reverse();
 
-      // Decrypt DM history if E2E is available
-      const e2e = e2eRef.current;
-      if (isDM && e2e?.e2e.ready) {
-        msgs = await e2e.e2e.decryptMsgs(msgs, e2e.recipientId);
-      }
-      if (stale) return;
+        // Decrypt DM history if E2E is available
+        const e2e = e2eRef.current;
+        if (isDM && e2e?.e2e.ready) {
+          msgs = await e2e.e2e.decryptMsgs(msgs, e2e.recipientId);
+        }
+        if (stale) return;
 
-      setMessages(msgs);
-      setHasMore(res.hasMore);
-      if (res.cursor) setCursor(res.cursor);
-      setLoading(false);
-    });
+        setMessages(msgs);
+        setHasMore(res.hasMore);
+        if (res.cursor) setCursor(res.cursor);
+        setLoading(false);
+      })
+      // A failed load says so, instead of loading forever (or reading as an empty channel).
+      .catch((err: Error) => {
+        if (stale) return;
+        setLoading(false);
+        setLoadError(err?.message || 'Couldn’t load messages.');
+      });
 
     // Mark channel as read when viewing
     if (!isDM) {
@@ -308,6 +318,7 @@ export function useChat(
   return {
     messages,
     loading,
+    loadError,
     hasMore,
     connected,
     sendMessage,

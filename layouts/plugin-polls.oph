@@ -61,7 +61,7 @@ sync live over the plugin:polls:updated WebSocket event.
 ┌──────────────────────────────────────────────────────────────────────────────────────────────┐
 │ ┌────────────────────────┐ ┌───────────────────────────────────────────────────────────────┐ │
 │ │◆ListDetailView rail    │ │× close                                                        │ │
-│ │Polls · Server name     │ │Select a poll from the left, or click “New poll” to create one.│ │
+│ │Polls · Server name     │ │Select a poll from the list, or click “New poll” to create one.│ │
 │ │+ New poll              │ │                                                               │ │
 │ │[Search polls…]         │ │                                                               │ │
 │ │No polls yet. Click     │ │                                                               │ │
@@ -84,7 +84,7 @@ sync live over the plugin:polls:updated WebSocket event.
 │ │ └──────────────────────────────────┘ │  └──────────────────────────────────────┘           │
 │ │ ┌──────────────────────────────────┐ │                                                     │
 │ │ │detail (nothing selected)         │ │                                                     │
-│ │ │Select a poll from the left…      │ │                                                     │
+│ │ │Select a poll from the list…      │ │                                                     │
 │ │ └──────────────────────────────────┘ │                                                     │
 │ └──────────────────────────────────────┘                                                     │
 └──────────────────────────────────────────────────────────────────────────────────────────────┘

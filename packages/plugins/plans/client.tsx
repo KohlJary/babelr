@@ -194,6 +194,21 @@ export function PlansView({
     },
     [nav, apply],
   );
+  // The RoboKohl chat is Kohl's house's: offer it only to someone who has a DM with @robokohl,
+  // so a house without that agent doesn't show a button for it.
+  const [hasAgent, setHasAgent] = useState(false);
+  useEffect(() => {
+    const api = routeBase.replace(/\/plugins\/[^/]+$/, '');
+    void call<{ participants: { preferredUsername: string }[] }[]>(`${api}/dms`)
+      .then((ds) =>
+        setHasAgent(
+          ds.some((d) =>
+            d.participants.some((p) => p.preferredUsername.toLowerCase() === 'robokohl'),
+          ),
+        ),
+      )
+      .catch(() => setHasAgent(false));
+  }, [routeBase]);
   const [chat, setChat] = useState(() => {
     try {
       return localStorage.getItem('plans:chat') === '1';
@@ -214,7 +229,7 @@ export function PlansView({
   // DM pane, a second copy of Kohl's RoboKohl DM, isn't offered beside it.
   const onPlanPage = !!(plan && !creating && !onYou && !goalSlug && !issueKey);
   const planThread = onPlanPage && !!Thread && !!actor;
-  const showChat = chat && !planThread;
+  const showChat = chat && !planThread && hasAgent;
 
   // What's open, reported (debounced) so RoboKohl's replies are about it.
   const viewing = useRef<ViewingIn>({ view: 'map' });
@@ -307,7 +322,7 @@ export function PlansView({
               ? `${awaitingMe} phase${awaitingMe === 1 ? '' : 's'} waiting on your yes`
               : 'Plans'}
         </span>
-        {planThread ? (
+        {!hasAgent ? null : planThread ? (
           <span className="plans-meta">@robokohl in this plan's thread gets a turn</span>
         ) : (
           <button

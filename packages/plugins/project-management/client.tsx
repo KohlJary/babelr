@@ -278,7 +278,7 @@ export function PmView(props: PmViewProps) {
         if (!selectedBoard) {
           return (
             <div className="pm-view-empty">
-              <T>Select a board from the left, or create a new one.</T>
+              <T>Select a board from the list, or create a new one.</T>
             </div>
           );
         }
