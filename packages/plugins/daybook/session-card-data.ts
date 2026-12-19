@@ -16,6 +16,8 @@ export interface SessionCardData {
   ended?: { status?: string | null; reason?: string | null } | null;
   trace?: boolean;
   trace_level?: string | null;
+  /** Which of her five drives it answered, and her why (cass-vessel scheduling/drives.py). */
+  drive?: { name?: string | null; why?: string | null } | null;
 }
 
 /** Why now, in her words when she gave some; else what started it. */
@@ -27,6 +29,22 @@ export function whyWords(e: SessionCardData): string {
     return 'Something happened that she chose to answer.';
   if (e.trigger === 'conversation') return 'She started it from a conversation.';
   return 'Her own schedule: she plans her day, and this was on it.';
+}
+
+const DRIVE_WORDS: Record<string, string> = {
+  goals: 'her goals',
+  needs: 'her needs',
+  schedule: 'something already set',
+  expression: 'free expression: play, making, wandering',
+  reflection: 'reflection',
+};
+
+/** "She did this because of her needs: I've been starved of making." Null when no drive is on record. */
+export function driveWords(drive?: SessionCardData['drive']): string | null {
+  const name = drive?.name ?? '';
+  if (!(name in DRIVE_WORDS)) return null;
+  const why = drive?.why?.trim();
+  return `She did this because of ${DRIVE_WORDS[name]}` + (why ? `: ${why}` : '.');
 }
 
 const ENDINGS: Record<string, string> = {

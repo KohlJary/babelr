@@ -11,6 +11,7 @@ import {
   SEALED_WORDS,
   type TraceAccess,
   whyWords,
+  driveWords,
   type SessionCardData,
   type StepRow,
 } from './session-card-data.js';
@@ -74,6 +75,7 @@ function SessionCardBody(props: SessionCardProps) {
     <div className="dbk-card">
       <div style={h}>WHY NOW</div>
       <div>{whyWords(card)}</div>
+      {driveWords(card.drive) && <div style={{ opacity: 0.85 }}>{driveWords(card.drive)}</div>}
       {card.focus && <div style={{ opacity: 0.75 }}>Focus: {card.focus}</div>}
 
       <div style={h}>WHAT SHE DID</div>

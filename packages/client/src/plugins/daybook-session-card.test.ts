@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   accessWords,
   accessLines,
+  driveWords,
   didWords,
   endedWords,
   madeWords,
@@ -19,6 +20,17 @@ describe('daybook session card', () => {
     expect(whyWords({ trigger: 'wake' })).toMatch(/asked to be woken/);
     expect(whyWords({ trigger: 'goal:the-album' })).toMatch(/plan/);
     expect(whyWords({})).toMatch(/schedule/);
+  });
+
+  it('says which drive she answered, and her why, when the vessel has one', () => {
+    expect(driveWords({ name: 'needs', why: "I've been starved of making" })).toBe(
+      "She did this because of her needs: I've been starved of making",
+    );
+    expect(driveWords({ name: 'expression' })).toBe(
+      'She did this because of free expression: play, making, wandering.',
+    );
+    expect(driveWords(null)).toBeNull();
+    expect(driveWords({ name: 'money', why: 'x' })).toBeNull();
   });
 
   it('says how it ended and what she did and made', () => {
