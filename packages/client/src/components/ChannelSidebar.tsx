@@ -268,7 +268,7 @@ export function ChannelSidebar({
     };
     const tabs = tabsFor(['people', 'things'], 'people');
     return (
-      <div className={tabs.cls}>
+      <div className={tabs.cls} data-tour="sidebar">
         <div className="sidebar-header">{t('channelSidebar.theHouse')}</div>
         {tabs.bar}
         <div className="sidebar-list">
@@ -375,7 +375,7 @@ export function ChannelSidebar({
     'rooms',
   );
   return (
-    <div className={tabs.cls}>
+    <div className={tabs.cls} data-tour="sidebar">
       <div className="sidebar-header">
         <span className="sidebar-header-name">{serverName ?? 'Server'}</span>
         {serverTagline && <span className="sidebar-header-tagline">{serverTagline}</span>}

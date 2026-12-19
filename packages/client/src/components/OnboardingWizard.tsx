@@ -13,6 +13,7 @@ import {
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { nameFromUsername } from '../utils/names';
+import { requestTutorialAfterOnboarding } from '../tutorial/store';
 
 interface OnboardingWizardProps {
   actor: ActorProfile;
@@ -507,6 +508,16 @@ export function OnboardingWizard({ actor, onComplete }: OnboardingWizardProps) {
                 onClick={() => void finish()}
               >
                 {t('onboarding.getStarted')}
+              </button>
+              <button
+                type="button"
+                className="onboarding-btn"
+                onClick={() => {
+                  requestTutorialAfterOnboarding();
+                  void finish();
+                }}
+              >
+                {t('tutorial.offer')}
               </button>
             </div>
           </div>

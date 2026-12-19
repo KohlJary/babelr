@@ -129,7 +129,7 @@ export function MessageList({
   }
 
   return (
-    <div className="message-list" ref={containerRef} onScroll={handleScroll}>
+    <div className="message-list" ref={containerRef} onScroll={handleScroll} data-tour="messages">
       {hasMore && (
         <button className="load-more" onClick={onLoadMore}>
           {t('messages.loadMore')}

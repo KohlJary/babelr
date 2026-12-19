@@ -252,7 +252,7 @@ export function MessageInput({ onSend, disabled, onTyping, mentionCandidates }: 
           {sendError}
         </div>
       )}
-      <div className="message-input">
+      <div className="message-input" data-tour="composer">
         <button
           className="upload-btn"
           onClick={() => fileInputRef.current?.click()}

@@ -1,6 +1,6 @@
 # Tutorial (proposal)
 
-Plans 8eb53ffb, the tutorial half. Drawn in `tutorial.oph`, not built. For Kohl's look first.
+Plans 8eb53ffb, the tutorial half. Drawn in `tutorial.oph`; built in `packages/client/src/tutorial/`.
 
 A short guided tour of the real app, for any server, not only houses. It reuses the house
 intro's tour machinery (`house/IntroOverlay.tsx`: a guide docked at the bottom, each step lighting
@@ -31,6 +31,11 @@ phone with the drawer shut) opens the drawer or says where it would be, never po
 - `data-tour` attributes on the seven targets (the intro already marks some).
 - A tour source for the guide that isn't the house intro, and the steps' strings in
   `shared/src/i18n/strings.ts` so they translate like the rest of the UI.
-- "Seen" remembered per account rather than per browser: a user setting on the server (a column
-  and a migration), or localStorage, as the intro uses today, if per-browser is good enough.
-  **Call** for Kohl: which.
+- "Seen" is remembered per browser (localStorage, as the intro does). Per account would be a
+  server setting and a migration; that's still Kohl's call, and nothing else changes if it moves.
+
+## As built, beyond the drawing
+
+- On a wide screen a part that isn't showing means no room is open, so the drawer and menu
+  hints are only given on a phone.
+- The composer step docks the guide at the top, so it doesn't cover what it's describing.

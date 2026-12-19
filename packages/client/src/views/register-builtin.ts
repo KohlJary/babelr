@@ -12,6 +12,8 @@ import { ChannelSettingsPanel } from '../components/ChannelSettingsPanel';
 import { FriendsPanel } from '../components/FriendsPanel';
 import { MentionsPanel } from '../components/MentionsPanel';
 import * as api from '../api';
+import { useT } from '../i18n/I18nProvider';
+import { startTutorial } from '../tutorial/store';
 
 /**
  * First-party view registrations: calendar, wiki, files, manual.
@@ -95,7 +97,7 @@ function ManualView({ host, viewState }: ViewProps) {
     };
   }, [host]);
   if (!serverId) return null;
-  return createElement(WikiPanel, {
+  const wiki = createElement(WikiPanel, {
     serverId,
     serverName: 'Babelr Manual',
     isManual: true,
@@ -104,6 +106,33 @@ function ManualView({ host, viewState }: ViewProps) {
     onPreviewEmbed: host.openEmbedPreview,
     onClose: host.closeView,
   });
+  // The tutorial is offered on the manual's front page (layouts/proposals/tutorial.oph, @offer).
+  if (slug) return wiki;
+  return createElement(
+    'div',
+    { className: 'manual-with-tour' },
+    createElement(ManualTourBar, {
+      onStart: () => {
+        host.closeView();
+        startTutorial();
+      },
+    }),
+    wiki,
+  );
+}
+
+function ManualTourBar({ onStart }: { onStart: () => void }) {
+  const t = useT();
+  return createElement(
+    'div',
+    { className: 'manual-tour-bar' },
+    createElement('span', null, t('tutorial.offerManual')),
+    createElement(
+      'button',
+      { type: 'button', className: 'house-btn house-btn-solid', onClick: onStart },
+      t('tutorial.offer'),
+    ),
+  );
 }
 
 function ServerSettingsView({ host }: ViewProps) {

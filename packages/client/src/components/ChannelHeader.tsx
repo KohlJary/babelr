@@ -55,7 +55,7 @@ export function ChannelHeader({
     fn();
   };
   return (
-    <header className="channel-header">
+    <header className="channel-header" data-tour="header">
       {onOpenDrawer && (
         <button
           type="button"
@@ -118,6 +118,7 @@ export function ChannelHeader({
           className="settings-btn"
           onClick={onOpenSettings}
           title={t('channelHeader.settings')}
+          data-tour="settings"
         >
           &#9881;
         </button>

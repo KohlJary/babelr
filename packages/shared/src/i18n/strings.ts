@@ -792,6 +792,38 @@ export const UI_STRINGS = {
   'house.finish': 'Finish',
   'house.leaveTour': 'Leave the tour',
   'house.resumeTour': 'Back to the tour',
+
+  // Tutorial: a short tour of the app for any server (client/src/tutorial)
+  'tutorial.title': 'A tour of Babelr',
+  'tutorial.offer': 'Take the 2-minute tour',
+  'tutorial.offerManual': 'New here? The tour shows where everything is, one part at a time.',
+  'tutorial.stepOf': '{n} of {total}',
+  'tutorial.back': 'Back',
+  'tutorial.notice': "Tour done. It's under ? › Take the tour if you want it again.",
+  'tutorial.rail.title': 'The rail',
+  'tutorial.rail.text':
+    'Your servers, down the left. + makes a server or joins one, and ? opens the manual.',
+  'tutorial.sidebar.title': 'The sidebar',
+  'tutorial.sidebar.text':
+    "A server's People, its Rooms (channels) and its Things (the tools: plans, polls, boards and the rest).",
+  'tutorial.composer.title': 'Writing',
+  'tutorial.composer.text':
+    'Enter sends and Shift+Enter starts a new line. @ mentions someone, and + or a paste attaches a file. Write in your own language; each reader gets it in theirs.',
+  'tutorial.messages.title': 'A message',
+  'tutorial.messages.text':
+    'Hover a message (tap it on a phone) to reply in a thread, react, edit your own, copy a reference to it, or see it in the language it was written in.',
+  'tutorial.header.title': 'The header',
+  'tutorial.header.text':
+    'Search (from: and in: narrow it), pinned messages, and everywhere you were mentioned.',
+  'tutorial.dms.title': 'Direct messages',
+  'tutorial.dms.text':
+    "Your one-to-one conversations start from the button lit here. The lock means the text is end-to-end encrypted; attachments and who-talked-to-whom aren't. The manual's Direct Messages page says exactly what is.",
+  'tutorial.settings.title': 'Settings and help',
+  'tutorial.settings.text':
+    'Settings holds your language, your profile and two-factor sign-in. The ? on the rail is the manual, and the tour lives there too.',
+  'tutorial.where.drawer': 'On a phone this is behind ☰ at the top left.',
+  'tutorial.where.menu': 'On a phone this is in the ⋯ menu at the top right.',
+  'tutorial.where.server': 'Open a room in any server to see this part.',
   'house.lookAround': 'Look around',
   'serverSidebar.house': 'The House',
 

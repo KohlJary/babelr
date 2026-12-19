@@ -8,6 +8,7 @@ import { useChannels } from '../hooks/useChannels';
 import { useDMs } from '../hooks/useDMs';
 import { ArrivalConsent } from './ArrivalConsent';
 import { IntroOverlay } from '../house/IntroOverlay';
+import { TutorialGuide } from '../tutorial/TutorialGuide';
 import { loadHouse, maybeAutoplay, useHouseStore } from '../house/store';
 import { useChat } from '../hooks/useChat';
 import { useTranslationSettings } from '../hooks/useTranslationSettings';
@@ -1200,6 +1201,11 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
             ) && <FloatingVoice voice={voice} actor={actor} channels={channels} />}
         </div>
         <IntroOverlay openView={openView} startDM={openDMWith} />
+        <TutorialGuide
+          showChat={() => {
+            if (viewInMain) closeView();
+          }}
+        />
       </ViewHostProvider>
     </EmbedHostProvider>
   );

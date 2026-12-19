@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: MIT */
+/* The tutorial borrows the house intro's guide (.tour-guide, .tour-lit in house/house.css). */
+.tutorial-step {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--house-dim);
+}
+.tutorial-step b {
+  color: var(--house-ink);
+}
+.tutorial-where {
+  color: var(--house-dim);
+  font-style: italic;
+}
+.tutorial-notice {
+  position: fixed;
+  z-index: 1500;
+  left: 50%;
+  bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  max-width: calc(100vw - 2rem);
+  padding: 0.6rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--house-line);
+  background: rgba(12, 13, 16, 0.94);
+  color: var(--house-ink);
+  font-size: 0.9rem;
+}
+.manual-tour-bar {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  border-bottom: 1px solid var(--border-color, rgba(255, 255, 255, 0.08));
+}
+.manual-with-tour {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+.manual-with-tour > .wiki-panel {
+  flex: 1;
+  min-height: 0;
+}
+
+.tour-guide.tutorial-guide-top {
+  top: calc(4rem + env(safe-area-inset-top, 0px));
+  bottom: auto;
+}

@@ -35,6 +35,7 @@ export function ServerSidebar({
         <>
           <button
             className={`server-icon house-icon ${houseActive ? 'active' : ''}`}
+            data-tour="dms"
             onClick={() => onOpenHouse()}
             title={t('serverSidebar.house')}
             aria-label={t('serverSidebar.house')}
@@ -76,6 +77,7 @@ export function ServerSidebar({
         <>
           <button
             className={`server-icon dm-icon ${dmMode ? 'active' : ''}`}
+            data-tour="dms"
             onClick={onSelectDMs}
             title={t('serverSidebar.directMessages')}
           >
