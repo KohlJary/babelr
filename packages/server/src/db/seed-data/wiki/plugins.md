@@ -1,4 +1,6 @@
-# Plugins
+# Writing a plugin
+
+For developers. The tools a person can use are described in [[man:tools]].
 
 Babelr exposes two extension points — the **embed registry** and the **view registry** — as a plugin SDK. First-party features (wiki, calendar, files, voice CallView) register against the same API plugin authors use, so plugins ship with full parity rather than second-class status.
 

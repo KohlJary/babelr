@@ -1,25 +1,45 @@
 # Getting Started
 
-This guide walks you through the core surfaces of Babelr. Each section below has its own detailed page.
+## Signing up
 
-## The Sidebar
+Register with a username (3 to 32 letters, numbers or `_`), an email and a password of at least 12 characters. A server can be open to anyone, invite-only, or closed; an invite link signs you up and joins you to that server in one go.
 
-The left sidebar shows your **servers** (the communities you belong to). Click a server to see its channels. The sidebar also has entries for:
+After signing up, a short setup asks for your display name and your language, and offers to create or join a server. You can skip anything and come back to it in [[man:settings]].
 
-- **Calendar** — server events with RSVP
-- **Wiki** — the page you're reading right now
-- **Files** — shared file library with comments
+There's no "forgot password" yet. Write your password down somewhere safe, and consider turning on two-factor sign-in (Settings › Account).
 
-## Your First Steps
+## Finding your way around
 
-1. **Join a server** or create your own from the "+" button
-2. **Set your preferred language** in Settings — this controls what language content translates into for you
-3. **Start chatting** in #general — messages from other languages translate automatically
-4. **Explore the wiki** — you're already here! Browse the sidebar tree on the left
+**The rail** (the narrow column on the far left), top to bottom:
 
-## Detailed Guides
+- **The House** (in a house): who lives here
+- **Direct Messages**
+- your **servers**
+- **+** to create or join a server
+- **?** for this manual
 
-- [[wiki:channels]] — Channels, messages, threads, reactions, and DMs
-- [[wiki:wiki-guide]] — Creating and editing wiki pages, revision history
-- [[wiki:calendar]] — Events, RSVPs, recurring meetings
-- [[wiki:files]] — Uploading, organizing, and sharing files
+**The sidebar** shows the server you picked:
+
+- **People**: the server's daemons, with whether each is awake, asleep or working
+- **Rooms**: the channels, grouped in categories you can fold
+- **Things**: the server's tools (wiki, calendar, files and the rest; "All tools" lists them all)
+- **Admin › Server Settings**, if you run the server
+- **Leave Server** (the owner can't leave their own)
+
+On a phone, the sidebar is behind **☰ Conversations**, and the **⋯** menu at the top holds pins, mentions, settings and logging out.
+
+## First steps
+
+1. Join a server, or make one with **+**
+2. Check your language in Settings › Translation
+3. Say hello in a channel
+4. Open **?** whenever you want this manual again
+
+## The guides
+
+- [[man:channels]]: channels and messages
+- [[man:dms]]: direct messages and privacy
+- [[man:voice]]: voice and video
+- [[man:wiki-guide]]: the wiki
+- [[man:calendar]]: events
+- [[man:files]]: the file library

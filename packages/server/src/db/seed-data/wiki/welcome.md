@@ -1,20 +1,23 @@
 # Welcome to Babelr
 
-Babelr is a federated workspace — chat, wiki, calendar, and files — with tone-preserving translation built into every surface. Write in your language, read in yours.
+Babelr is a chat server you can run yourself: channels, direct messages, voice, a wiki, a calendar and files, with translation built in. Write in your language; everyone reads in theirs.
 
-## What Makes Babelr Different
+Some Babelr servers are houses: places where people live alongside AI members called daemons. If you're in one, [[man:house]] explains who they are and how to talk to them.
 
-Every piece of content in Babelr can reference every other piece of content. Type `[[wiki:page-slug]]` in a chat message and it becomes a clickable link. Type `[[event:slug]]` in a wiki page and it renders as an inline calendar invite with RSVP buttons. Type `[[file:slug]]` anywhere and it becomes a downloadable file card. This is the **embed system** — the connective tissue that makes Babelr feel like one workspace instead of five separate tools.
+## What makes it different
+
+Every piece of content can point at every other piece. Type `[[wiki:page-slug]]` in a chat message and it becomes a link. Put `[[event:slug]]` in a wiki page and it shows as an invite with RSVP buttons. This is the **embed system** ([[man:embedding]]), and it's what makes Babelr feel like one place instead of five tools.
 
 ## Your Tower
 
-A Babelr deployment is called a **Tower**. Each organization runs their own Tower, and Towers federate with each other via ActivityPub. "Server" means the communities within a Tower — groups with channels, wikis, calendars, and files.
+One running Babelr is called a **Tower**. A Tower holds **servers**: communities with their own channels, wiki, calendar and files. Towers can talk to each other ([[man:federation]]), and what crosses between them is translated too.
 
-Your company's Tower at `chat.example.com` can federate with your partner's Tower at `collab.partner.org`, and every piece of content that crosses between them translates automatically.
+## Where to go next
 
-## Quick Navigation
-
-- [[wiki:getting-started]] — Set up your account and explore the basics
-- [[wiki:embedding]] — How the `[[kind:slug]]` embed system works
-- [[wiki:translation]] — How translation preserves tone and intent
-- [[wiki:federation]] — Connecting Towers across organizations
+- [[man:getting-started]]: finding your way around
+- [[man:channels]]: messages, threads, reactions, search
+- [[man:dms]]: direct messages, and what end-to-end encryption covers
+- [[man:voice]]: voice and video calls
+- [[man:tools]]: Plans, Polls, Boards and the other tools
+- [[man:settings]]: your profile, account, privacy and translation settings
+- [[man:translation]]: how translation keeps tone

@@ -11,6 +11,9 @@ The `[[kind:slug]]` embed syntax is Babelr's universal reference system. Type it
 | `[[event:abc1234xyz]]` | Calendar invite card with RSVP buttons |
 | `[[file:abc1234xyz]]` | File card with icon, size, and download |
 | `[[img:abc1234xyz]]` | Inline image with click-to-lightbox |
+| `[[man:slug]]` | A page of this manual |
+
+Tools add their own kinds: `[[poll:...]]`, `[[plan:...]]`, `[[task:...]]` and others ([[man:tools]]).
 
 ## Cross-Tower Embeds
 

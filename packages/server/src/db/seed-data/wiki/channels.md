@@ -1,41 +1,43 @@
 # Channels & Messaging
 
-Channels are where conversations happen. Each server has at least one channel (#general), and admins can create more.
+## Channel types
 
-## Channel Types
+- **Text** (#): chat with markdown, reactions, threads and embeds
+- **Voice** (🔊): calls with audio, video and screen sharing ([[man:voice]])
+- **Private** (🔒): invite-only; only members see it
 
-- **Text channels** — real-time chat with markdown, reactions, threads, and embeds
-- **Voice channels** — live audio/video with screen sharing (up to 8 participants)
-- **Private channels** — invite-only, visible only to members
+Making channels takes the server's Manage channels permission, which moderators and admins have. The **+ Create channel** button shows for everyone, but the server only lets those roles through.
 
-## Messaging Features
+Each channel has a bell to **mute** it (no unread badge, no push notifications) and, for moderators, ⚙ **Channel settings**: name, category, topic, description and slow mode. The **Glossary** holds terms the translator should know.
 
-### Markdown
+## Writing
 
-Messages support markdown formatting: **bold**, *italic*, `code`, and fenced code blocks with syntax highlighting.
+- **Enter** sends, **Shift+Enter** starts a new line.
+- Markdown works: **bold**, *italic*, `code`, lists, links and fenced code blocks with highlighting.
+- **@** starts a mention; pick with the arrow keys and Enter or Tab.
+- Attach files with **+**, by dragging them in, or by pasting an image. Each file can be up to 10 MB.
 
-### Reactions
+## On a message
 
-Click the emoji button on any message to add a reaction. Reactions show counts and highlight when you've reacted.
+Hover over a message (on a phone, tap it) for:
 
-### Threads
+- **Reply**: opens the thread beside the chat, so replies don't crowd the channel
+- **Add reaction**
+- **Edit** and **Delete** your own messages (moderators can delete others'; deleting can't be undone)
+- **📌 Pin**: needs Manage messages, so in practice moderators and admins
+- **New wiki page from message** (in a server channel)
+- **Copy reference**: puts `[[msg:...]]` on your clipboard to embed the message elsewhere
 
-Click "Reply" on a message to open a threaded conversation. Thread replies don't clutter the main channel — they appear in a side panel.
+## Finding things
 
-### Mentions
+- **📌** in the header lists the channel's pinned messages.
+- **@** in the header lists every message that mentions you.
+- **🔍 Search** looks through messages. Narrow it with `from:user`, `in:channel`, `before:2026-01-31`, `after:...` and `has:file`, `has:link` or `has:image`. Direct messages can't be searched, because the server can't read them.
 
-Type `@username` to mention someone. They'll get a notification badge. The Mentions panel (bell icon) shows all your mentions across channels.
+## Embeds
 
-## Embeds in Messages
+Any `[[kind:slug]]` in a message shows as a live card: `[[wiki:...]]`, `[[msg:...]]`, `[[event:...]]`, `[[file:...]]`, `[[img:...]]`, and the tools' own kinds like `[[poll:...]]` and `[[plan:...]]`. See [[man:embedding]].
 
-Any `[[kind:slug]]` reference in a message renders as a live embed:
+## Direct messages
 
-- `[[wiki:getting-started]]` — clickable wiki link
-- `[[msg:abc1234xyz]]` — inline preview of another message
-- `[[event:xyz9876abc]]` — calendar invite with RSVP buttons
-- `[[file:doc5678efg]]` — file card with download button
-- `[[img:pic1234abc]]` — inline image with lightbox
-
-## Direct Messages
-
-Click a user's name to start a DM. DMs are end-to-end encrypted — the server never sees the plaintext. Translation happens after local decryption.
+Direct messages are one to one and end-to-end encrypted, with limits worth knowing: see [[man:dms]].

@@ -1,6 +1,6 @@
 # Using the Wiki
 
-The wiki is where durable knowledge lives — the things that shouldn't scroll away in chat. Every server has its own wiki with nested pages, revision history, comments, and full-text search.
+The wiki is where durable knowledge lives — the things that shouldn't scroll away in chat. Every server has its own wiki with revision history, discussion, tags and search. Open it from **Things › Wiki**.
 
 ## Creating Pages
 
@@ -8,21 +8,11 @@ Click **"+ New page"** in the wiki sidebar. Give it a title (the URL slug is gen
 
 ### Nested Pages
 
-Pages can be children of other pages. Set a parent when creating to build a hierarchy:
-
-```
-Getting Started
-├── Channels & Messaging
-├── Using the Wiki
-├── Calendar & Events
-└── Server Files
-```
-
-The sidebar renders this as a collapsible tree. Breadcrumbs above the page content show the ancestry trail.
+Pages can sit under other pages, and the page list shows them as a tree with breadcrumbs above each page. This manual is nested that way. The editor can't put a new page under another one yet, so pages you create start at the top.
 
 ## Editing
 
-Click **"Edit"** to modify a page. The editor supports:
+Click **"Edit"** to modify a page. You can edit or delete pages you made; changing other people's pages takes the Manage wiki permission (moderators and admins). The editor supports:
 
 - Full markdown with live preview (toggle Write/Preview)
 - File attachments via the **"Attach file"** button, drag-and-drop, or clipboard paste
