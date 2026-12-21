@@ -1,0 +1,75 @@
+/* SPDX-License-Identifier: MIT */
+/* The Record plugin's styles, once inline in client.tsx (Plans 5c2ba13b).
+   Scoped under .record-view: these used to be inline, which outranks every
+   stylesheet rule, so each one carries two classes to keep that edge. */
+
+.record-view {
+  padding: 1rem 1.5rem;
+  overflow-y: auto;
+  height: 100%;
+  max-width: 60rem;
+}
+.record-view .record-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.record-view .record-title {
+  margin: 0;
+}
+.record-view .record-close {
+  margin-left: auto;
+}
+.record-view .record-muted {
+  opacity: 0.7;
+  font-size: 0.85em;
+}
+.record-view .record-unavailable {
+  color: var(--warning, #c90);
+}
+.record-view .record-review {
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+.record-view .record-kinds {
+  margin: 0.5rem 0;
+}
+.record-view .record-chip {
+  border: 1px solid var(--border, #555);
+  border-radius: 999px;
+  padding: 0.15rem 0.6rem;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+}
+.record-view .record-chip.on {
+  background: var(--accent, #4a6);
+}
+.record-view .record-day {
+  margin-top: 1rem;
+}
+.record-view .record-day-title {
+  margin-bottom: 0.25rem;
+}
+.record-view .record-entries {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.record-view .record-entry {
+  padding: 0.4rem 0;
+  border-bottom: 1px solid var(--border, #333);
+}
+.record-view .record-detail {
+  white-space: pre-wrap;
+  margin: 0.2rem 0 0 1.5rem;
+}
+.record-view .record-source {
+  margin-left: 1.5rem;
+}
+.record-view .record-spend-title {
+  margin-top: 1.5rem;
+}

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './record.css';
 import { useEffect, useMemo, useState } from 'react';
 
 /**
@@ -42,24 +43,6 @@ const KIND_ICONS: { [kind: string]: string } = {
   world: '🌍',
   day: '🗓️',
 };
-
-const wrap = {
-  padding: '1rem 1.5rem',
-  overflowY: 'auto' as const,
-  height: '100%',
-  maxWidth: '60rem',
-};
-const muted = { opacity: 0.7, fontSize: '0.85em' };
-const chip = (on: boolean) => ({
-  border: '1px solid var(--border, #555)',
-  borderRadius: 999,
-  padding: '0.15rem 0.6rem',
-  marginRight: 6,
-  marginBottom: 6,
-  cursor: 'pointer',
-  background: on ? 'var(--accent, #4a6)' : 'transparent',
-  color: 'inherit',
-});
 
 function dayOf(at: string): string {
   return at ? at.slice(0, 10) : 'undated';
@@ -114,9 +97,9 @@ export function RecordView(props: { routeBase: string; onClose: () => void; who?
     });
 
   return (
-    <section style={wrap}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-        <h2 style={{ margin: 0 }}>📜 {props.who ? `${props.who}’s record` : 'Record'}</h2>
+    <section className="record-view">
+      <div className="record-head">
+        <h2 className="record-title">📜 {props.who ? `${props.who}’s record` : 'Record'}</h2>
         <label>
           Last{' '}
           <select value={days} onChange={(e) => setDays(Number(e.target.value))}>
@@ -142,28 +125,28 @@ export function RecordView(props: { routeBase: string; onClose: () => void; who?
         >
           {review === null ? 'Daily review' : 'Back to the record'}
         </button>
-        <button type="button" onClick={onClose} style={{ marginLeft: 'auto' }}>
+        <button type="button" onClick={onClose} className="record-close">
           Close
         </button>
       </div>
-      <p style={muted}>
+      <p className="record-muted">
         What she planned, asked for, changed and did, for checking things work and following her
         progress. Every line says when, who acted, and where it came from. She can read it too.
       </p>
 
-      {review !== null && <pre style={{ whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>{review}</pre>}
+      {review !== null && <pre className="record-review">{review}</pre>}
       {review === null && error && <p>{error}</p>}
       {review === null && !record && !error && <p>Reading the record…</p>}
       {review === null && record && (
         <>
-          <div style={{ margin: '0.5rem 0' }}>
+          <div className="record-kinds">
             {Object.entries(record.kinds).map(([kind, words]) => {
               const n = record.entries.filter((e) => e.kind === kind).length;
               return (
                 <button
                   key={kind}
                   type="button"
-                  style={chip(!off.has(kind))}
+                  className={off.has(kind) ? 'record-chip' : 'record-chip on'}
                   onClick={() => toggle(kind)}
                 >
                   {KIND_ICONS[kind] ?? ''} {words} ({n})
@@ -172,30 +155,23 @@ export function RecordView(props: { routeBase: string; onClose: () => void; who?
             })}
           </div>
           {record.unavailable.length > 0 && (
-            <p style={{ ...muted, color: 'var(--warning, #c90)' }}>
+            <p className="record-muted record-unavailable">
               Not included, couldn’t be read: {record.unavailable.join('; ')}
             </p>
           )}
           {byDay.length === 0 && <p>Nothing in this range.</p>}
           {byDay.map(([day, entries]) => (
-            <div key={day} style={{ marginTop: '1rem' }}>
-              <h3 style={{ marginBottom: '0.25rem' }}>{day}</h3>
-              <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+            <div key={day} className="record-day">
+              <h3 className="record-day-title">{day}</h3>
+              <ul className="record-entries">
                 {entries.map((e, i) => (
-                  <li
-                    key={`${e.source}:${i}`}
-                    style={{ padding: '0.4rem 0', borderBottom: '1px solid var(--border, #333)' }}
-                  >
+                  <li key={`${e.source}:${i}`} className="record-entry">
                     <div>
-                      <span style={muted}>{e.at.slice(11, 16)}</span> {KIND_ICONS[e.kind] ?? ''}{' '}
-                      <strong>{e.who}</strong> · {e.title}
+                      <span className="record-muted">{e.at.slice(11, 16)}</span>{' '}
+                      {KIND_ICONS[e.kind] ?? ''} <strong>{e.who}</strong> · {e.title}
                     </div>
-                    {e.detail && (
-                      <div style={{ whiteSpace: 'pre-wrap', margin: '0.2rem 0 0 1.5rem' }}>
-                        {e.detail}
-                      </div>
-                    )}
-                    <div style={{ ...muted, marginLeft: '1.5rem' }}>source: {e.source}</div>
+                    {e.detail && <div className="record-detail">{e.detail}</div>}
+                    <div className="record-muted record-source">source: {e.source}</div>
                   </li>
                 ))}
               </ul>
@@ -203,7 +179,7 @@ export function RecordView(props: { routeBase: string; onClose: () => void; who?
           ))}
           {record.spend_by_day.length > 0 && (
             <>
-              <h3 style={{ marginTop: '1.5rem' }}>Sessions and spend by day</h3>
+              <h3 className="record-spend-title">Sessions and spend by day</h3>
               <table>
                 <thead>
                   <tr>
@@ -226,7 +202,7 @@ export function RecordView(props: { routeBase: string; onClose: () => void; who?
               </table>
             </>
           )}
-          <p style={muted}>
+          <p className="record-muted">
             Generated {record.generated_at}. Digest of these entries (sha256): {record.digest}
           </p>
         </>

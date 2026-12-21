@@ -1,0 +1,108 @@
+/* SPDX-License-Identifier: MIT */
+/* The daemon panels' styles, once inline in client.tsx (Plans 5c2ba13b).
+   These used to be inline, which outranks every stylesheet rule, so most
+   carry two classes to keep that edge. Markdown (.panel-md) is also used by
+   the daybook, so it's scoped to itself, not to the panel view. */
+
+.panel-muted {
+  opacity: 0.7;
+  font-size: 0.85em;
+}
+
+/* Markdown: drafts' headings, paragraphs, lists, quotes, rules */
+.panel-md {
+  line-height: 1.6;
+  max-width: 42rem;
+}
+.panel-md .panel-md-h {
+  font-weight: 700;
+  margin: 1rem 0 0.4rem;
+}
+.panel-md .panel-md-h1 {
+  font-size: 1.5em;
+}
+.panel-md .panel-md-h2 {
+  font-size: 1.25em;
+}
+.panel-md .panel-md-h3 {
+  font-size: 1.1em;
+}
+.panel-md .panel-md-h4 {
+  font-size: 1em;
+}
+.panel-md .panel-md-quote {
+  border-left: 3px solid var(--border, #666);
+  padding-left: 10px;
+}
+.panel-md .panel-md-p {
+  margin: 0.5rem 0;
+}
+
+/* The panels view */
+.panel-view {
+  padding: 1rem 1.5rem;
+  overflow-y: auto;
+  height: 100%;
+  max-width: 62rem;
+}
+.panel-view .panel-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.panel-view .panel-title {
+  margin: 0 0 0.5rem;
+}
+.panel-view .panel-close {
+  margin-left: auto;
+}
+.panel-view .panel-pills {
+  margin: 0.5rem 0 1rem;
+}
+.panel-view .panel-pill {
+  border: 1px solid var(--border, #555);
+  border-radius: 999px;
+  padding: 0.2rem 0.8rem;
+  margin-right: 6px;
+  cursor: pointer;
+  background: transparent;
+  color: inherit;
+}
+.panel-view .panel-pill.on {
+  background: var(--accent, #4a6);
+}
+.panel-view .panel-card {
+  border: 1px solid var(--border, #444);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin: 0.6rem 0;
+}
+.panel-view .panel-project-title {
+  margin: 0 0 0.2rem;
+}
+
+/* [[work:...]]: the card in a message and the sidebar preview */
+.message-embed.panel-work-inline {
+  cursor: pointer;
+}
+.panel-work-preview {
+  padding: 0.25rem 0.75rem;
+}
+
+/* Her room: the work she shows */
+.panel-room-work .panel-room-project {
+  margin: 0.4rem 0 0.9rem;
+}
+.panel-room-work .panel-room-name {
+  font-weight: 600;
+}
+.panel-room-work .panel-room-doc {
+  display: block;
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.25rem 0;
+}

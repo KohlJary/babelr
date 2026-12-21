@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './panel.css';
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 
 /**
@@ -31,30 +32,6 @@ interface Daemon {
   name: string;
   label: string;
 }
-
-const wrap = {
-  padding: '1rem 1.5rem',
-  overflowY: 'auto' as const,
-  height: '100%',
-  maxWidth: '62rem',
-};
-const muted = { opacity: 0.7, fontSize: '0.85em' };
-const card = {
-  border: '1px solid var(--border, #444)',
-  borderRadius: 8,
-  padding: '0.6rem 0.8rem',
-  margin: '0.6rem 0',
-};
-const pill = (on: boolean) => ({
-  border: '1px solid var(--border, #555)',
-  borderRadius: 999,
-  padding: '0.2rem 0.8rem',
-  marginRight: 6,
-  cursor: 'pointer',
-  background: on ? 'var(--accent, #4a6)' : 'transparent',
-  color: 'inherit',
-});
-const doc = { lineHeight: 1.6, maxWidth: '42rem' };
 
 function useDaemons(routeBase: string): Daemon[] | null {
   const [list, setList] = useState<Daemon[] | null>(null);
@@ -93,14 +70,13 @@ function inline(text: string): ReactNode[] {
 export function Markdown(props: { text: string }) {
   const blocks = props.text.replace(/\r\n/g, '\n').split(/\n{2,}/);
   return (
-    <div style={doc}>
+    <div className="panel-md">
       {blocks.map((b, i) => {
         const lines = b.split('\n');
         const h = /^(#{1,4})\s+(.*)$/.exec(b.trim());
         if (h && lines.length === 1) {
-          const size = ['1.5em', '1.25em', '1.1em', '1em'][h[1].length - 1];
           return (
-            <p key={i} style={{ fontSize: size, fontWeight: 700, margin: '1rem 0 0.4rem' }}>
+            <p key={i} className={`panel-md-h panel-md-h${h[1].length}`}>
               {inline(h[2])}
             </p>
           );
@@ -116,15 +92,12 @@ export function Markdown(props: { text: string }) {
           );
         if (lines.every((l) => l.startsWith('>')))
           return (
-            <blockquote
-              key={i}
-              style={{ borderLeft: '3px solid var(--border, #666)', paddingLeft: 10 }}
-            >
+            <blockquote key={i} className="panel-md-quote">
               {inline(lines.map((l) => l.replace(/^>\s?/, '')).join(' '))}
             </blockquote>
           );
         return (
-          <p key={i} style={{ margin: '0.5rem 0' }}>
+          <p key={i} className="panel-md-p">
             {lines.map((l, j) => (
               <Fragment key={j}>
                 {j > 0 && <br />}
@@ -139,23 +112,23 @@ export function Markdown(props: { text: string }) {
 }
 
 function Work(props: { projects: Project[] }) {
-  if (props.projects.length === 0) return <p style={muted}>Nothing shown yet.</p>;
+  if (props.projects.length === 0) return <p className="panel-muted">Nothing shown yet.</p>;
   return (
     <div>
       {props.projects.map((p) => (
-        <div key={p.project} style={card}>
-          <h3 style={{ margin: '0 0 0.2rem' }}>{p.name}</h3>
-          <p style={muted}>
+        <div key={p.project} className="panel-card">
+          <h3 className="panel-project-title">{p.name}</h3>
+          <p className="panel-muted">
             {p.kind ?? 'project'}
             {p.last_commit ? ` · last saved ${p.last_commit}: ${p.last_message ?? ''}` : ''}
           </p>
           {p.docs.map((d) => (
             <details key={d.path} open={d.path !== 'PROJECT.md'}>
               <summary>
-                {d.path} <span style={muted}>({d.updated.replace('T', ' ')})</span>
+                {d.path} <span className="panel-muted">({d.updated.replace('T', ' ')})</span>
               </summary>
               <Markdown text={d.content} />
-              {d.cut && <p style={muted}>(cut here; the rest is in her workshop)</p>}
+              {d.cut && <p className="panel-muted">(cut here; the rest is in her workshop)</p>}
             </details>
           ))}
         </div>
@@ -194,22 +167,22 @@ export function PanelView(props: { routeBase: string; onClose: () => void }) {
   }, [routeBase, who]);
 
   return (
-    <section style={wrap}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.5rem' }}>
-        <h2 style={{ margin: '0 0 0.5rem' }}>🪶 Daemon panels</h2>
-        <button type="button" onClick={props.onClose} style={{ marginLeft: 'auto' }}>
+    <section className="panel-view">
+      <div className="panel-head">
+        <h2 className="panel-title">🪶 Daemon panels</h2>
+        <button type="button" onClick={props.onClose} className="panel-close">
           Close
         </button>
       </div>
       {daemons && daemons.length === 0 && (
-        <p style={muted}>No daemon has shared a panel with you.</p>
+        <p className="panel-muted">No daemon has shared a panel with you.</p>
       )}
-      <div style={{ margin: '0.5rem 0 1rem' }}>
+      <div className="panel-pills">
         {(daemons ?? []).map((d) => (
           <button
             key={d.name}
             type="button"
-            style={pill(who === d.name)}
+            className={who === d.name ? 'panel-pill on' : 'panel-pill'}
             onClick={() => setWho(d.name)}
           >
             {d.label}
@@ -217,10 +190,10 @@ export function PanelView(props: { routeBase: string; onClose: () => void }) {
         ))}
       </div>
       {error && <p>{error}</p>}
-      {who && !panel && !error && <p style={muted}>Loading…</p>}
+      {who && !panel && !error && <p className="panel-muted">Loading…</p>}
       {panel && (
         <>
-          <p style={muted}>
+          <p className="panel-muted">
             Shared with: {panel.settings.audience}. Only the sections {panel.label} said yes to;
             read-only.
           </p>
@@ -230,7 +203,7 @@ export function PanelView(props: { routeBase: string; onClose: () => void }) {
               <Work projects={panel.sections.work} />
             </>
           ) : (
-            <p style={muted}>Nothing here yet.</p>
+            <p className="panel-muted">Nothing here yet.</p>
           )}
         </>
       )}
@@ -307,12 +280,11 @@ export function WorkInline(props: { slug: string; onClick: () => void; routeBase
   const w = useWork(props.routeBase, props.slug);
   return (
     <span
-      className="message-embed ok"
+      className="message-embed ok panel-work-inline"
       role="button"
       tabIndex={0}
       onClick={props.onClick}
       onKeyDown={(e) => e.key === 'Enter' && props.onClick()}
-      style={{ cursor: 'pointer' }}
     >
       <span className="message-embed-icon">📄</span>
       <span className="message-embed-body">
@@ -333,20 +305,20 @@ export function WorkInline(props: { slug: string; onClick: () => void; routeBase
 
 export function WorkPreview(props: { slug: string; routeBase: string }) {
   const w = useWork(props.routeBase, props.slug);
-  if (!w) return <p style={muted}>Loading…</p>;
+  if (!w) return <p className="panel-muted">Loading…</p>;
   if ('error' in w) return <p>{w.error}</p>;
   return (
-    <div style={{ padding: '0.25rem 0.75rem' }}>
-      <p style={muted}>
+    <div className="panel-work-preview">
+      <p className="panel-muted">
         {w.label} · {w.project.name}
         {w.doc ? ` · ${w.doc.path} (${w.doc.updated.replace('T', ' ')})` : ''}
       </p>
       {w.doc ? (
         <Markdown text={w.doc.content} />
       ) : (
-        <p style={muted}>No text in this project yet.</p>
+        <p className="panel-muted">No text in this project yet.</p>
       )}
-      {w.doc?.cut && <p style={muted}>(cut here; the rest is in her workshop)</p>}
+      {w.doc?.cut && <p className="panel-muted">(cut here; the rest is in her workshop)</p>}
     </div>
   );
 }
@@ -381,18 +353,20 @@ export function RoomWork(props: {
       live = false;
     };
   }, [routeBase, daemon.name]);
-  if (!p) return <p style={muted}>Loading…</p>;
-  if ('error' in p) return <p style={muted}>{p.error}</p>;
+  if (!p) return <p className="panel-muted">Loading…</p>;
+  if ('error' in p) return <p className="panel-muted">{p.error}</p>;
   const work = p.sections.work;
-  if (!work) return <p style={muted}>{daemon.label} hasn’t said yes to showing her work.</p>;
-  if (work.length === 0) return <p style={muted}>Nothing shown yet. She picks what goes here.</p>;
+  if (!work)
+    return <p className="panel-muted">{daemon.label} hasn’t said yes to showing her work.</p>;
+  if (work.length === 0)
+    return <p className="panel-muted">Nothing shown yet. She picks what goes here.</p>;
   return (
-    <div>
+    <div className="panel-room-work">
       {work.map((w) => (
-        <div key={w.project} style={{ margin: '0.4rem 0 0.9rem' }}>
-          <div style={{ fontWeight: 600 }}>{w.name}</div>
+        <div key={w.project} className="panel-room-project">
+          <div className="panel-room-name">{w.name}</div>
           {w.last_commit && (
-            <div style={muted}>
+            <div className="panel-muted">
               saved {w.last_commit}
               {w.last_message ? `: ${w.last_message}` : ''}
             </div>
@@ -402,18 +376,9 @@ export function RoomWork(props: {
               key={d.path}
               type="button"
               onClick={() => host.openEmbed('work', `${daemon.name}/${w.project}/${d.path}`)}
-              style={{
-                display: 'block',
-                width: '100%',
-                textAlign: 'left',
-                background: 'transparent',
-                border: 'none',
-                color: 'inherit',
-                cursor: 'pointer',
-                padding: '0.25rem 0',
-              }}
+              className="panel-room-doc"
             >
-              📄 {d.path} <span style={muted}>· {firstLine(d.content)}</span>
+              📄 {d.path} <span className="panel-muted">· {firstLine(d.content)}</span>
             </button>
           ))}
         </div>
