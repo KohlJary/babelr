@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './review.css';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';

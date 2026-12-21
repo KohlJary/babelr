@@ -1,0 +1,993 @@
+/* SPDX-License-Identifier: MIT */
+/* The Plans plugin's styles, moved out of packages/client/src/index.css. Imported by
+   client.tsx, which the client loads lazily, so this file lands after
+   index.css in the cascade, as it did when it lived inside it. */
+
+/* Plans plugin: plans, phases, items; the owner approves ------------------ */
+.plans-view {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 0.75rem 1rem;
+  width: 100%;
+  box-sizing: border-box;
+}
+.plans-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+.plans-count {
+  font-weight: 600;
+  color: #e2e8f0;
+}
+.plans-error {
+  color: #f87171;
+  margin-bottom: 0.5rem;
+}
+.plans-hint,
+.plans-meta,
+.plans-when {
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+.plans-layout {
+  display: grid;
+  grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr) minmax(18rem, 26rem);
+  gap: 1rem;
+  align-items: start;
+}
+/* No side pane (board, backlog, issue, dashboard, goal): the main column takes the room. */
+@media (min-width: 1101px) {
+  .plans-layout.plans-layout-two {
+    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1100px) {
+  .plans-layout {
+    grid-template-columns: 13rem minmax(0, 1fr);
+  }
+  .plans-history,
+  .plans-chat {
+    grid-column: 2;
+  }
+}
+@media (max-width: 700px) {
+  .plans-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .plans-history,
+  .plans-chat {
+    grid-column: 1;
+  }
+}
+.plans-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.plans-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.5rem 0.6rem;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  color: #e2e8f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plans-current {
+  border-color: #38bdf8;
+  background: #13213a;
+}
+.plans-list-title {
+  font-weight: 600;
+}
+.plans-list-meta {
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.plans-badge-you {
+  align-self: flex-start;
+  font-size: 0.7rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: #854d0e;
+  color: #fef08a;
+}
+.plans-main {
+  min-width: 0;
+}
+.plans-plan-top,
+.plans-phase-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.plans-plan-top h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.plans-goal {
+  margin: 0.75rem 0 1rem;
+}
+.plans-goal-text {
+  font-size: 1.02rem;
+  color: #e2e8f0;
+  margin: 0 0 0.4rem;
+}
+.plans-md {
+  line-height: 1.55;
+  color: #cbd5e1;
+  overflow-wrap: anywhere;
+}
+.plans-md > :first-child {
+  margin-top: 0;
+}
+.plans-phase {
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-left: 3px solid #475569;
+  border-radius: 8px;
+}
+.plans-phase-proposed {
+  border-left-color: #eab308;
+}
+.plans-phase-approved {
+  border-left-color: #22c55e;
+}
+.plans-phase-done {
+  border-left-color: #38bdf8;
+  opacity: 0.85;
+}
+.plans-phase-declined {
+  border-left-color: #ef4444;
+}
+.plans-phase h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.plans-phase-n {
+  color: #94a3b8;
+  font-weight: 400;
+  margin-right: 0.3rem;
+}
+.plans-phase-goal {
+  margin: 0.3rem 0 0.5rem;
+  color: #cbd5e1;
+}
+.plans-chip {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: #1e293b;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+.plans-chip-proposed {
+  color: #fde047;
+}
+.plans-chip-approved {
+  color: #86efac;
+}
+.plans-chip-done {
+  color: #7dd3fc;
+}
+.plans-chip-declined {
+  color: #fca5a5;
+}
+.plans-declined,
+.plans-warn {
+  font-size: 0.85rem;
+  color: #fca5a5;
+  margin: 0.3rem 0;
+}
+.plans-warn {
+  color: #fde047;
+}
+.plans-item {
+  border-top: 1px solid #1e293b;
+}
+.plans-item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 40px;
+  padding: 0.35rem 0;
+  background: none;
+  border: none;
+  color: #e2e8f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.plans-item-title {
+  flex: 1;
+  min-width: 0;
+}
+.plans-item-done .plans-item-title {
+  text-decoration: line-through;
+  color: #94a3b8;
+}
+.plans-item-declined .plans-item-title {
+  color: #64748b;
+}
+.plans-item-owner,
+.plans-item-status {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.plans-kind {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.05rem 0.4rem;
+  border-radius: 4px;
+  background: #1e293b;
+  color: #cbd5e1;
+}
+.plans-kind-build {
+  color: #7dd3fc;
+}
+.plans-kind-outreach {
+  color: #f9a8d4;
+}
+.plans-kind-research {
+  color: #c4b5fd;
+}
+.plans-kind-decision {
+  color: #fde047;
+}
+.plans-item-body {
+  padding: 0 0 0.6rem 0.5rem;
+}
+.plans-onyou-tab {
+  margin-bottom: 0.6rem;
+  border-bottom: 1px solid #1e293b;
+}
+.plans-onyou ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plans-onyou-row {
+  border-top: 1px solid #1e293b;
+  padding: 0.45rem 0;
+}
+.plans-view button.plans-onyou-open {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.plans-onyou-where {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.plans-onyou-order {
+  margin-left: 0.6rem;
+  display: inline-flex;
+  gap: 0.4rem;
+}
+.plans-item-focus {
+  outline: 2px solid #fde047;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+/* Plans, the Jira way (layouts/plans-jira.oph): keys, labels, the board,
+   the backlog, the issue view, the waiting rows. */
+.plans-view .plans-key {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  color: #93c5fd;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.plans-view .plans-key:hover {
+  text-decoration: underline;
+}
+.plans-label {
+  font-size: 0.7rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 3px;
+  background: #1e3a5f;
+  color: #bfdbfe;
+  white-space: nowrap;
+}
+.plans-list-heading {
+  margin: 0.75rem 0.5rem 0.25rem;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #64748b;
+}
+.plans-waiting-row,
+.plans-backlog-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.plans-waiting-row > .plans-onyou-open,
+.plans-backlog-row > .plans-onyou-open {
+  flex: 1 1 16rem;
+}
+.plans-focused {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+.plans-filter {
+  margin-bottom: 0.75rem;
+}
+.plans-filter form {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+.plans-filter-input {
+  flex: 1 1 20rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.85rem;
+  padding: 0.4rem 0.6rem;
+  background: #0f172a;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 4px;
+}
+.plans-lane-title {
+  margin: 1rem 0 0.4rem;
+  font-size: 0.9rem;
+  color: #cbd5e1;
+}
+.plans-columns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(10rem, 1fr));
+  gap: 0.6rem;
+  align-items: start;
+}
+.plans-column {
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 0.5rem;
+  min-height: 6rem;
+}
+.plans-column-over {
+  border-color: #3b82f6;
+  background: #10203a;
+}
+.plans-column-title {
+  margin: 0 0 0.5rem;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #94a3b8;
+}
+.plans-card {
+  background: #1e293b;
+  border-radius: 4px;
+  padding: 0.5rem;
+  margin-bottom: 0.4rem;
+  cursor: grab;
+  border-left: 3px solid #475569;
+}
+.plans-card:hover {
+  background: #263449;
+}
+.plans-card-title {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  margin-bottom: 0.35rem;
+}
+.plans-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.plans-card.plans-kind-build {
+  border-left-color: #22c55e;
+}
+.plans-card.plans-kind-decision {
+  border-left-color: #f59e0b;
+}
+.plans-card.plans-kind-outreach {
+  border-left-color: #a78bfa;
+}
+.plans-card.plans-kind-research {
+  border-left-color: #38bdf8;
+}
+.plans-backlog-list {
+  list-style: none;
+  padding: 0;
+}
+.plans-backlog-row {
+  border-top: 1px solid #1e293b;
+  padding: 0.35rem 0;
+}
+.plans-grip {
+  cursor: grab;
+  color: #64748b;
+}
+.plans-dragging {
+  opacity: 0.4;
+}
+.plans-issue-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  gap: 1.25rem;
+  align-items: start;
+}
+.plans-issue-side label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  color: #94a3b8;
+}
+.plans-fields {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.85rem;
+  margin-top: 0.75rem;
+}
+.plans-fields dt {
+  color: #94a3b8;
+}
+.plans-fields dd {
+  margin: 0;
+}
+@media (max-width: 760px) {
+  .plans-columns {
+    grid-template-columns: 1fr;
+  }
+  .plans-issue-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.plans-onyou-row > .plans-meta {
+  padding-left: 0.5rem;
+}
+.plans-map-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1rem;
+  margin: 0.4rem 0 0.6rem;
+}
+.plans-map-head select {
+  margin-left: auto;
+}
+.plans-map-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: flex-start;
+}
+/* The board: a night map with faint contour lines, the one loud thing here. */
+.plans-map {
+  --map-ink: #0a1324;
+  --map-line: #1c2a44;
+  --map-trail: #9fb3cf;
+  --map-lamp: #f5b942;
+  --map-other: #6cc4e8;
+  --map-dim: #42526b;
+  --map-broken: #ef7a7a;
+  --map-crest: #b9a6f5;
+  position: relative;
+  flex: 3 1 min(22rem, 100%);
+  min-width: 0;
+  border: 1px solid var(--map-line);
+  border-radius: 14px;
+  background:
+    repeating-radial-gradient(
+      ellipse at 30% 110%,
+      transparent 0 38px,
+      rgba(120, 150, 200, 0.05) 38px 39px
+    ),
+    repeating-radial-gradient(
+      ellipse at 85% -10%,
+      transparent 0 52px,
+      rgba(120, 150, 200, 0.04) 52px 53px
+    ),
+    var(--map-ink);
+  overflow: hidden;
+}
+.plans-map-panel {
+  flex: 2 1 min(18rem, 100%);
+  min-width: 0;
+  border: 1px solid #1e293b;
+  border-radius: 10px;
+  padding: 0.25rem 0.75rem;
+}
+.plans-map-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.plans-map-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.plans-edge {
+  stroke-width: 2;
+  stroke-linecap: round;
+  fill: none;
+}
+.plans-edge-ahead {
+  stroke: var(--map-dim);
+  stroke-dasharray: 1 7; /* a dotted trail, still to walk */
+}
+.plans-edge-walked {
+  stroke: var(--map-trail);
+  stroke-width: 3;
+}
+.plans-edge-broken {
+  stroke: var(--map-broken);
+  stroke-dasharray: 6 6;
+  opacity: 0.7;
+}
+.plans-view .plans-node {
+  position: absolute;
+  transform: translate(-50%, -22px);
+  width: clamp(5.5rem, 30%, 8.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  background: none;
+  border: none;
+  padding: 0;
+  color: #cbd5e1;
+  font: inherit;
+  cursor: pointer;
+}
+.plans-node-glyph {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--map-dim);
+  background: var(--map-ink);
+  font-size: 1.15rem;
+  line-height: 1;
+}
+.plans-node-title {
+  font-size: 0.75rem;
+  line-height: 1.25;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.4rem;
+  background: var(--map-ink); /* the trail runs behind the name, not through it */
+}
+.plans-view .plans-node:focus-visible {
+  outline: none;
+}
+.plans-view .plans-node:focus-visible .plans-node-glyph,
+.plans-node-picked .plans-node-glyph {
+  box-shadow:
+    0 0 0 3px var(--map-ink),
+    0 0 0 5px #e2e8f0;
+}
+.plans-node-done .plans-node-glyph {
+  background: var(--map-trail);
+  border-color: var(--map-trail);
+  color: var(--map-ink);
+  font-weight: 700;
+}
+.plans-node-done .plans-node-title {
+  color: #8796ad;
+}
+.plans-node-lit .plans-node-glyph {
+  width: 52px;
+  height: 52px;
+  margin-top: -4px;
+  border-color: var(--map-lamp);
+  background: radial-gradient(circle, #3b2a0c 0%, var(--map-ink) 75%);
+  color: var(--map-lamp);
+  box-shadow: 0 0 18px 2px rgba(245, 185, 66, 0.45);
+  animation: plans-lamp 2.6s ease-in-out infinite;
+}
+.plans-node-lit .plans-node-title {
+  color: #fde7b0;
+  font-weight: 600;
+}
+.plans-node-lit.plans-node-picked .plans-node-glyph {
+  box-shadow:
+    0 0 0 3px var(--map-ink),
+    0 0 0 5px var(--map-lamp),
+    0 0 22px 4px rgba(245, 185, 66, 0.5);
+}
+@keyframes plans-lamp {
+  50% {
+    box-shadow: 0 0 26px 6px rgba(245, 185, 66, 0.6);
+  }
+}
+.plans-node-rank {
+  position: absolute;
+  top: -10px;
+  left: calc(50% + 16px);
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.25rem;
+  border-radius: 0.65rem;
+  background: var(--map-lamp);
+  color: var(--map-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3rem;
+  z-index: 1;
+}
+.plans-node-ready .plans-node-glyph {
+  border-color: #d6a64a;
+  color: #e9c98a;
+}
+.plans-node-waiting .plans-node-glyph {
+  border-color: var(--map-other);
+  border-style: dashed;
+  color: var(--map-other);
+}
+.plans-node-locked {
+  opacity: 0.5;
+}
+.plans-node-stuck {
+  opacity: 0.55;
+}
+.plans-node-stuck .plans-node-glyph {
+  border-color: var(--map-broken);
+  color: var(--map-broken);
+}
+/* The goal at the top: a crest, not a step. */
+.plans-view .plans-node-boss {
+  cursor: default;
+  transform: translate(-50%, -30px);
+  width: 13rem;
+}
+.plans-node-boss .plans-node-glyph {
+  width: 60px;
+  height: 60px;
+  border: none;
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, #6d5bc4, #2b2358);
+  color: #efeaff;
+  font-size: 1.6rem;
+}
+.plans-node-boss .plans-node-title {
+  color: var(--map-crest);
+  font-weight: 600;
+  font-size: 0.85rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .plans-node-lit .plans-node-glyph {
+    animation: none;
+  }
+}
+.plans-onyou-fold {
+  margin: 0.6rem 0;
+}
+.plans-onyou-fold > summary {
+  cursor: pointer;
+  color: #94a3b8;
+}
+.plans-draft {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 0.9rem;
+  background: #0b1220;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 0.6rem 0.75rem;
+  margin: 0.4rem 0;
+  max-height: 24rem;
+  overflow-y: auto;
+}
+.plans-resolution {
+  margin: 0.4rem 0;
+  font-size: 0.9rem;
+  color: #86efac;
+}
+.plans-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+  margin-top: 0.4rem;
+}
+.plans-row input {
+  flex: 1;
+  min-width: 8rem;
+}
+.plans-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.plans-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+.plans-view input,
+.plans-view textarea,
+.plans-view select {
+  padding: 0.45rem 0.55rem;
+  background: #020617;
+  border: 1px solid #475569;
+  border-radius: 6px;
+  color: #e2e8f0;
+  font: inherit;
+}
+.plans-view textarea {
+  resize: vertical;
+}
+.plans-view button.plans-primary,
+.plans-view button.plans-secondary,
+.plans-view button.plans-approve,
+.plans-view button.plans-danger {
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  font: inherit;
+  cursor: pointer;
+}
+.plans-view button.plans-primary {
+  background: #1d4ed8;
+  border-color: #2563eb;
+}
+.plans-view button.plans-approve {
+  background: #15803d;
+  border-color: #16a34a;
+  font-weight: 600;
+}
+.plans-view button.plans-danger {
+  background: #7f1d1d;
+  border-color: #b91c1c;
+}
+.plans-view button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.plans-link {
+  background: none;
+  border: none;
+  padding: 0.3rem 0;
+  color: #7dd3fc;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.plans-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  position: sticky;
+  top: 0.5rem;
+  height: calc(100vh - 8rem);
+  min-height: 22rem;
+}
+.plans-chat-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.plans-chat-log {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-right: 0.25rem;
+}
+.plans-chat-msg {
+  max-width: 92%;
+  padding: 0.4rem 0.6rem;
+  border-radius: 10px;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.plans-chat-msg .plans-md > :first-child {
+  margin-top: 0;
+}
+.plans-chat-msg .plans-md > :last-child {
+  margin-bottom: 0;
+}
+.plans-chat-me {
+  align-self: flex-end;
+  background: #1e3a5f;
+}
+.plans-chat-them {
+  align-self: flex-start;
+  background: #1e293b;
+}
+.plans-chat-form {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-end;
+}
+.plans-chat-form textarea {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+}
+.plans-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+  position: sticky;
+  top: 0.5rem;
+  max-height: calc(100vh - 8rem);
+}
+.plans-tabs {
+  display: flex;
+  gap: 0.25rem;
+}
+.plans-tabs button {
+  flex: 1;
+  min-height: 34px;
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.plans-tabs button[aria-selected='true'] {
+  color: #e2e8f0;
+  border-color: #38bdf8;
+}
+.plans-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-height: 6rem;
+}
+.plans-event {
+  font-size: 0.85rem;
+  color: #cbd5e1;
+}
+.plans-comment {
+  padding: 0.4rem 0.6rem;
+  border-radius: 8px;
+  background: #1e293b;
+}
+.plans-who {
+  font-weight: 600;
+  color: #e2e8f0;
+  font-size: 0.85rem;
+}
+.plans-preview-phases {
+  list-style: none;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.plans-preview-items {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.9rem;
+}
+.plans-preview .plans-phase {
+  margin: 0.5rem 0;
+  padding: 0.55rem;
+}
+.plans-compose {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-end;
+}
+.plans-compose textarea {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Plans: the plan's own thread in its right pane */
+.plans-thread {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.plans-thread .thing-thread {
+  margin-top: 0.25rem;
+  border-top: none;
+  flex: 1;
+}
+
+/* Plans: the work ledger on an issue, epic or goal (owner and named readers only) */
+.plans-work {
+  border: 1px solid var(--border, #2a3550);
+  border-radius: 8px;
+  padding: 0.6rem 0.8rem;
+  margin: 0.8rem 0;
+}
+.plans-work h3 {
+  margin: 0 0 0.3rem;
+  font-size: 0.95rem;
+}
+.plans-work-totals {
+  margin: 0.2rem 0;
+}
+.plans-work-span summary {
+  cursor: pointer;
+  font-size: 0.85rem;
+  padding: 0.2rem 0;
+}
+.plans-work-span .plans-key {
+  margin-right: 0.4rem;
+}
+.plans-view .plans-work a.plans-secondary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 0.9rem;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: #1e293b;
+  color: #e2e8f0;
+  text-decoration: none;
+}
+.plans-work code {
+  word-break: break-all;
+}
