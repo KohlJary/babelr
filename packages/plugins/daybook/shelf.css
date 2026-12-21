@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: MIT */
+/* What the Daybook hands the sidebar (shelf.tsx), once inline (Plans
+   5c2ba13b). Scoped under .dbk-shelf where it can be: these used to be
+   inline, which outranks every stylesheet rule. */
+
+.dbk-shelf-gone {
+  opacity: 0.7;
+}
+.dbk-shelf {
+  line-height: 1.55;
+}
+.dbk-shelf .dbk-shelf-who {
+  color: inherit;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.6rem;
+}
+.dbk-shelf .dbk-shelf-entry {
+  margin-bottom: 1.1rem;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+.dbk-shelf .dbk-shelf-entry.multi {
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--border-color, #333);
+}
+.dbk-shelf .dbk-shelf-entry.multi.last {
+  border-bottom: none;
+}
+.dbk-shelf .dbk-shelf-title {
+  margin: 0 0 0.2rem;
+  font-size: 1.05rem;
+}
+.dbk-shelf .dbk-shelf-when {
+  opacity: 0.65;
+  font-size: 0.82rem;
+  margin-bottom: 0.5rem;
+}
+.dbk-shelf .dbk-shelf-quiet {
+  opacity: 0.7;
+}
+.dbk-shelf .dbk-shelf-meta {
+  opacity: 0.65;
+  font-size: 0.82rem;
+}

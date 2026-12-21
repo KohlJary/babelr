@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './shelf.css';
 import { Markdown } from '@babelr/plugin-panel/client';
 import { SessionCard } from './session-card.js';
 import type { SessionCardData } from './session-card-data.js';
@@ -63,42 +64,29 @@ export function DaybookPreview(props: { slug: string }) {
   const item = shelf.get(props.slug);
   if (!item) {
     return (
-      <p style={{ opacity: 0.7 }}>
+      <p className="dbk-shelf-gone">
         This was opened from an earlier visit to the Daybook. Open the Daybook and pick it again.
       </p>
     );
   }
   return (
-    <div style={{ lineHeight: 1.55 }}>
-      <div
-        style={{
-          color: item.hue ?? 'inherit',
-          fontWeight: 700,
-          fontSize: '.8rem',
-          letterSpacing: '.06em',
-          marginBottom: '.6rem',
-        }}
-      >
+    <div className="dbk-shelf">
+      <div className="dbk-shelf-who" style={item.hue ? { color: item.hue } : undefined}>
         {item.who} · {item.kind}
       </div>
       {item.entries.map((e, i) => (
         <article
           key={i}
-          style={{
-            marginBottom: '1.1rem',
-            paddingBottom: item.entries.length > 1 ? '1rem' : 0,
-            borderBottom:
-              item.entries.length > 1 && i < item.entries.length - 1
-                ? '1px solid var(--border-color, #333)'
-                : 'none',
-          }}
+          className={
+            item.entries.length < 2
+              ? 'dbk-shelf-entry'
+              : i < item.entries.length - 1
+                ? 'dbk-shelf-entry multi'
+                : 'dbk-shelf-entry multi last'
+          }
         >
-          <h3 style={{ margin: '0 0 .2rem', fontSize: '1.05rem' }}>{e.title}</h3>
-          {e.at && (
-            <div style={{ opacity: 0.65, fontSize: '.82rem', marginBottom: '.5rem' }}>
-              {when(e.at)}
-            </div>
-          )}
+          <h3 className="dbk-shelf-title">{e.title}</h3>
+          {e.at && <div className="dbk-shelf-when">{when(e.at)}</div>}
           {e.card && e.daemon && item.routeBase ? (
             <SessionCard
               card={e.card}
@@ -109,9 +97,9 @@ export function DaybookPreview(props: { slug: string }) {
           ) : e.detail ? (
             <Markdown text={unmark(e.detail)} />
           ) : (
-            <p style={{ opacity: 0.7 }}>No text.</p>
+            <p className="dbk-shelf-quiet">No text.</p>
           )}
-          {e.meta && <p style={{ opacity: 0.65, fontSize: '.82rem' }}>{e.meta}</p>}
+          {e.meta && <p className="dbk-shelf-meta">{e.meta}</p>}
         </article>
       ))}
     </div>

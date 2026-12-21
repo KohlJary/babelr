@@ -19,25 +19,6 @@ const TRIGGER_GLYPH: Record<string, string> = { plan: '🗺️', schedule: '🕰
 const hours = (min: number) =>
   min >= 60 ? `${Math.floor(min / 60)}h ${Math.round(min % 60)}m` : `${Math.round(min)}m`;
 
-export const HZ_STYLE = `
-.dbk-hz-spend{display:flex;height:.6rem;border-radius:999px;overflow:hidden;background:rgba(148,163,184,.15);margin:.2rem 0 .35rem}
-.dbk-hz-spend span{display:block;height:100%}
-.dbk-hz-spend .plan{background:#a78bfa}.dbk-hz-spend .schedule{background:#38bdf8}.dbk-hz-spend .event{background:#fbbf24}.dbk-hz-spend .unknown{background:rgba(148,163,184,.4)}
-.dbk-hz-legend{display:flex;flex-wrap:wrap;gap:.8rem;font-size:.75rem;color:var(--text-secondary,#94a3b8);margin-bottom:.8rem}
-.dbk-hz-legend i{display:inline-block;width:.6rem;height:.6rem;border-radius:2px;margin-right:.3rem;vertical-align:-1px}
-.dbk-hz-plans{display:grid;grid-template-columns:repeat(auto-fill,minmax(14rem,1fr));gap:.6rem;margin-bottom:1rem}
-.dbk-hz-plan{text-align:left;padding:.7rem .8rem;border-radius:10px;border:1px solid rgba(148,163,184,.25);border-left:4px solid var(--hue,#a78bfa);background:rgba(148,163,184,.06);color:inherit;font:inherit;cursor:pointer}
-.dbk-hz-plan[aria-pressed=true]{outline:2px solid var(--hue,#a78bfa)}
-.dbk-hz-plan[data-dim=true]{opacity:.4}
-.dbk-hz-plan b{display:block;font-size:.95rem;margin-bottom:.2rem}
-.dbk-hz-plan small{display:block;color:var(--text-secondary,#94a3b8);font-size:.75rem}
-.dbk-hz-done{display:flex;flex-direction:column;gap:.25rem;margin-bottom:1rem}
-.dbk-hz-row{display:flex;gap:.5rem;align-items:baseline;text-align:left;padding:.3rem .5rem;border:none;border-radius:6px;border-left:3px solid var(--hue,#a78bfa);background:rgba(148,163,184,.06);color:inherit;font:inherit;font-size:.85rem;cursor:pointer}
-.dbk-hz-row[data-dim=true]{opacity:.35}
-.dbk-hz-row .t{color:var(--text-secondary,#94a3b8);font-variant-numeric:tabular-nums}
-.dbk-hz-row .m{margin-left:auto;color:var(--text-secondary,#94a3b8);font-size:.75rem}
-`;
-
 export function Horizons<T extends SessionLike>(props: {
   rows: T[];
   today: string;
@@ -76,7 +57,7 @@ export function Horizons<T extends SessionLike>(props: {
             {(['plan', 'schedule', 'event', 'unknown'] as const).map((k) =>
               spend[k] ? (
                 <span key={k}>
-                  <i className={`dbk-hz-spend ${k}`} style={{ display: 'inline-block' }} />
+                  <i className={`dbk-hz-spend dbk-hz-key ${k}`} />
                   {Math.round((spend[k] / total) * 100)}% {TRIGGER_WORD[k]}
                 </span>
               ) : null,

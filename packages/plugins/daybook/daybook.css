@@ -1,0 +1,885 @@
+/* SPDX-License-Identifier: MIT */
+/* The Daybook's styles (Plans 5c2ba13b). These were three strings in a
+   <style> tag inside the view (client.tsx, calendar.tsx, horizons.tsx), in
+   this order; client.tsx imports this file now. */
+
+.dbk {
+  --dbk-bg: var(--bg-secondary, #15151b);
+  --dbk-card: var(--bg-tertiary, #1d1d26);
+  --dbk-line: var(--border, #2c2c38);
+  --dbk-mute: var(--text-muted, #9a9aab);
+  height: 100%;
+  overflow-y: auto;
+  padding: 0 0 3rem;
+  color: var(--text-primary, #ececf1);
+}
+.dbk * {
+  box-sizing: border-box;
+}
+.dbk-hero {
+  position: relative;
+  padding: 2.2rem 2rem 1.6rem;
+  overflow: hidden;
+  border-bottom: 1px solid var(--dbk-line);
+}
+.dbk-hero::before {
+  content: '';
+  position: absolute;
+  inset: -40% -10% auto -10%;
+  height: 180%;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      40% 50% at 15% 30%,
+      color-mix(in srgb, var(--h0) 35%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      35% 45% at 70% 20%,
+      color-mix(in srgb, var(--h1) 30%, transparent),
+      transparent 70%
+    ),
+    radial-gradient(
+      30% 40% at 90% 80%,
+      color-mix(in srgb, var(--h2) 22%, transparent),
+      transparent 70%
+    );
+  filter: blur(8px);
+  opacity: 0.9;
+}
+.dbk-hero > * {
+  position: relative;
+}
+.dbk-hero > .dbk-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+}
+.dbk-kicker {
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 0.72rem;
+  color: var(--dbk-mute);
+}
+.dbk-title {
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 800;
+  line-height: 1.05;
+  margin: 0.3rem 0 0.4rem;
+  letter-spacing: -0.02em;
+}
+.dbk-sub {
+  color: var(--dbk-mute);
+  max-width: 46rem;
+  margin: 0;
+}
+.dbk-range {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+.dbk-pill {
+  border: 1px solid var(--dbk-line);
+  border-radius: 999px;
+  padding: 0.3rem 0.9rem;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.dbk-pill[aria-pressed='true'] {
+  background: var(--text-primary, #fff);
+  color: var(--bg-primary, #000);
+  border-color: transparent;
+  font-weight: 600;
+}
+.dbk-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.8rem;
+  margin-top: 1.4rem;
+}
+.dbk-stat {
+  background: color-mix(in srgb, var(--dbk-card) 80%, transparent);
+  border: 1px solid var(--dbk-line);
+  border-radius: 14px;
+  padding: 0.8rem 1rem;
+  backdrop-filter: blur(6px);
+}
+.dbk-stat b {
+  display: block;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.dbk-stat span {
+  color: var(--dbk-mute);
+  font-size: 0.82rem;
+}
+.dbk-body {
+  padding: 1.4rem 2rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.6rem;
+}
+.dbk-h {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--dbk-mute);
+  margin: 0 0 0.7rem;
+  font-weight: 600;
+}
+.dbk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 1rem;
+}
+.dbk-card {
+  position: relative;
+  border-radius: 18px;
+  padding: 1.1rem 1.2rem;
+  background: var(--dbk-card);
+  border: 1px solid var(--dbk-line);
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  overflow: hidden;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+}
+.dbk-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--hue);
+}
+.dbk-card[aria-pressed='true'] {
+  border-color: var(--hue);
+  box-shadow:
+    0 0 0 1px var(--hue),
+    0 10px 40px -18px var(--hue);
+}
+.dbk-card::after {
+  content: '';
+  position: absolute;
+  inset: auto -30% -60% auto;
+  width: 70%;
+  height: 120%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--hue) 28%, transparent),
+    transparent
+  );
+  pointer-events: none;
+}
+.dbk-who {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+}
+.dbk-face {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  flex: none;
+  background: var(--hue) center/cover;
+  box-shadow:
+    0 0 0 3px var(--dbk-card),
+    0 0 0 5px var(--hue);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 1.3rem;
+  color: #111;
+}
+.dbk-name {
+  font-weight: 800;
+  font-size: 1.25rem;
+}
+.dbk-live {
+  font-size: 0.8rem;
+  color: var(--dbk-mute);
+}
+.dbk-demo {
+  display: inline-block;
+  margin: 0.15rem 0;
+  padding: 0 0.4rem;
+  border-radius: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  border: 1px dashed var(--hue);
+  color: var(--dbk-mute);
+}
+.dbk-live i {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: var(--hue);
+  margin-right: 0.35rem;
+  box-shadow: 0 0 8px var(--hue);
+}
+.dbk-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.9rem;
+  margin: 0.9rem 0 0.7rem;
+  font-size: 0.88rem;
+}
+.dbk-counts b {
+  font-variant-numeric: tabular-nums;
+}
+.dbk-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+}
+.dbk-spark i {
+  flex: 1;
+  min-height: 3px;
+  border-radius: 3px;
+  background: var(--hue);
+  opacity: 0.85;
+}
+.dbk-quote {
+  margin: 0.8rem 0 0;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text-secondary, #d4d4dc);
+  border-left: 2px solid var(--hue);
+  padding-left: 0.7rem;
+}
+.dbk-note {
+  font-size: 0.8rem;
+  color: var(--dbk-mute);
+  margin: 0.6rem 0 0;
+}
+.dbk-up {
+  display: grid;
+  gap: 0.5rem;
+}
+.dbk-upr {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  background: var(--dbk-card);
+  border: 1px solid var(--dbk-line);
+  border-radius: 12px;
+  padding: 0.6rem 0.9rem;
+}
+.dbk-upr .t {
+  width: 4.2rem;
+  flex: none;
+  color: var(--dbk-mute);
+  font-size: 0.82rem;
+}
+.dbk-upr .n {
+  font-weight: 600;
+}
+.dbk-upr .d {
+  color: var(--dbk-mute);
+  font-size: 0.84rem;
+}
+.dbk-tag {
+  font-size: 0.72rem;
+  border-radius: 999px;
+  padding: 0.1rem 0.55rem;
+  border: 1px solid var(--hue);
+  color: var(--hue);
+  flex: none;
+  margin-left: auto;
+}
+.dbk-heat {
+  overflow-x: auto;
+}
+.dbk-heat table {
+  border-collapse: separate;
+  border-spacing: 3px;
+}
+.dbk-heat th {
+  font-weight: 400;
+  font-size: 0.72rem;
+  color: var(--dbk-mute);
+  text-align: left;
+  padding-right: 0.5rem;
+  white-space: nowrap;
+}
+.dbk-heat td {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--dbk-card);
+  cursor: pointer;
+  padding: 0;
+}
+.dbk-heat td[aria-selected='true'] {
+  outline: 2px solid var(--text-primary, #fff);
+}
+.dbk-hi {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  gap: 1rem;
+}
+.dbk-hic {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  background: var(--dbk-card);
+  border: 1px solid var(--dbk-line);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.dbk-hic:hover {
+  border-color: var(--hue);
+}
+.dbk-hic .k {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--hue);
+  font-weight: 700;
+}
+.dbk-hic .ttl {
+  font-weight: 700;
+  margin: 0.35rem 0;
+}
+.dbk-hic p {
+  margin: 0;
+  color: var(--text-secondary, #d4d4dc);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+.dbk-days {
+  display: flex;
+  gap: 1.2rem;
+  align-items: flex-start;
+}
+.dbk-daynav {
+  min-width: 11rem;
+  position: sticky;
+  top: 0;
+}
+.dbk-daynav button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.dbk-daynav button[aria-current='true'] {
+  background: var(--dbk-card);
+  font-weight: 700;
+}
+.dbk-daynav span:last-child {
+  color: var(--dbk-mute);
+  font-size: 0.82rem;
+}
+.dbk-entries {
+  flex: 1;
+  min-width: 0;
+}
+.dbk-e {
+  border-bottom: 1px solid var(--dbk-line);
+  padding: 0.45rem 0;
+}
+.dbk-e > button {
+  background: transparent;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  font: inherit;
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+}
+.dbk-e .tm {
+  color: var(--dbk-mute);
+  font-size: 0.82rem;
+  width: 2.8rem;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.dbk-e .who {
+  font-weight: 700;
+  color: var(--hue);
+}
+.dbk-open {
+  padding: 0.4rem 0 0.4rem 3.3rem;
+}
+.dbk-mute {
+  color: var(--dbk-mute);
+  font-size: 0.85rem;
+}
+@media (max-width: 640px) {
+  .dbk-hero {
+    padding: 1.6rem 1rem 1.2rem;
+  }
+  .dbk-body {
+    padding: 1rem;
+  }
+  .dbk-days {
+    flex-direction: column;
+  }
+  .dbk-daynav {
+    position: static;
+    width: 100%;
+    display: flex;
+    overflow-x: auto;
+    gap: 0.3rem;
+  }
+  .dbk-daynav button {
+    width: auto;
+    white-space: nowrap;
+    gap: 0.5rem;
+  }
+  .dbk-open {
+    padding-left: 0.5rem;
+  }
+}
+
+/* The calendar (calendar.tsx). 64px is an hour (HOUR_PX); daybook-css.test.ts
+   fails if the two drift apart. */
+.dbk-cal-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.8rem;
+}
+.dbk-cal-bar .ttl {
+  font-weight: 700;
+  margin-right: auto;
+}
+.dbk-nav {
+  border: 1px solid var(--dbk-line);
+  background: transparent;
+  color: inherit;
+  border-radius: 8px;
+  padding: 0.25rem 0.6rem;
+  cursor: pointer;
+  font: inherit;
+}
+.dbk-nav:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.dbk-wk {
+  border: 1px solid var(--dbk-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--dbk-bg);
+}
+.dbk-wk-head {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  min-width: max-content;
+  display: grid;
+  grid-template-columns: 3rem repeat(7, minmax(8rem, 1fr));
+  border-bottom: 1px solid var(--dbk-line);
+  background: var(--dbk-card);
+}
+.dbk-wk-head div {
+  padding: 0.45rem 0.5rem;
+  font-size: 0.8rem;
+  color: var(--dbk-mute);
+  white-space: nowrap;
+}
+.dbk-wk-head div[data-today='true'] {
+  color: var(--text-primary, #fff);
+  font-weight: 700;
+}
+.dbk-wk-head b {
+  font-size: 1.05rem;
+  margin-left: 0.25rem;
+  color: var(--text-primary, #fff);
+}
+.dbk-wk-scroll {
+  max-height: min(48rem, 75vh);
+  overflow: auto;
+}
+.dbk-wk-grid {
+  min-width: max-content;
+  display: grid;
+  grid-template-columns: 3rem repeat(7, minmax(8rem, 1fr));
+  position: relative;
+}
+.dbk-wk-hours {
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  background: var(--dbk-bg);
+}
+.dbk-wk-head > div:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 7;
+  background: var(--dbk-card);
+}
+.dbk-wk-hours div {
+  height: 64px;
+  font-size: 0.7rem;
+  color: var(--dbk-mute);
+  text-align: right;
+  padding-right: 0.35rem;
+  transform: translateY(-0.45rem);
+}
+.dbk-wk-col {
+  position: relative;
+  border-left: 1px solid var(--dbk-line);
+  background: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 63px,
+    var(--dbk-line) 63px,
+    var(--dbk-line) 64px
+  );
+}
+.dbk-wk-col[data-today='true'] {
+  background-color: color-mix(in srgb, var(--h0, #f472b6) 6%, transparent);
+}
+.dbk-wk-col[data-out='true'] {
+  opacity: 0.4;
+}
+.dbk-blk {
+  position: absolute;
+  border-radius: 6px;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  overflow: hidden;
+  white-space: normal;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  font-family: inherit;
+  color: #111;
+  background: color-mix(in srgb, var(--hue) 85%, transparent);
+  border: 1px solid var(--hue);
+  box-shadow: 0 2px 8px -4px var(--hue);
+}
+.dbk-blk:hover,
+.dbk-rail:hover {
+  filter: brightness(1.12);
+  z-index: 3;
+}
+.dbk-blk[aria-pressed='true'],
+.dbk-rail[aria-pressed='true'] {
+  outline: 2px solid var(--text-primary, #fff);
+  z-index: 4;
+}
+.dbk-blk[data-dim='true'],
+.dbk-rail[data-dim='true'] {
+  opacity: 0.25;
+}
+.dbk-rail {
+  position: absolute;
+  border-radius: 3px;
+  padding: 0;
+  border: none;
+  cursor: pointer;
+  z-index: 2;
+  background: color-mix(in srgb, var(--hue) calc(var(--strength, 0.5) * 100%), transparent);
+}
+.dbk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1rem;
+  padding: 0.55rem 0.8rem;
+  border-top: 1px solid var(--dbk-line);
+  font-size: 0.75rem;
+  color: var(--dbk-mute);
+}
+.dbk-legend .sw {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  margin-right: 0.3rem;
+  vertical-align: -2px;
+  background: var(--dbk-mute);
+}
+.dbk-legend .sw.blk {
+  background: color-mix(in srgb, var(--h0, #f472b6) 85%, transparent);
+}
+.dbk-legend .sw.up {
+  background: transparent;
+  border: 1px dashed var(--h0, #f472b6);
+}
+.dbk-legend .sw.rail {
+  width: 0.35rem;
+  background: var(--h0, #f472b6);
+}
+.dbk-blk .bt {
+  font-size: 0.68rem;
+  opacity: 0.75;
+}
+.dbk-blk .bn {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+}
+.dbk-up-blk {
+  position: absolute;
+  border-radius: 6px;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.78rem;
+  line-height: 1.25;
+  border: 1px dashed var(--hue);
+  color: var(--hue);
+  background: transparent;
+  overflow: hidden;
+}
+.dbk-now {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #ef4444;
+  z-index: 5;
+}
+.dbk-now::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: -3px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+.dbk-mo {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.dbk-mo-h {
+  font-size: 0.72rem;
+  color: var(--dbk-mute);
+  text-align: center;
+  padding-bottom: 0.2rem;
+}
+.dbk-mo-d {
+  min-height: 5.2rem;
+  border-radius: 10px;
+  background: var(--dbk-card);
+  border: 1px solid var(--dbk-line);
+  padding: 0.35rem 0.4rem;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.dbk-mo-d[data-other='true'] {
+  opacity: 0.35;
+}
+.dbk-mo-d[data-today='true'] {
+  border-color: var(--text-primary, #fff);
+}
+.dbk-mo-d .n {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.dbk-mo-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--hue);
+}
+.dbk-mo-d .ic {
+  font-size: 0.72rem;
+  color: var(--dbk-mute);
+  line-height: 1.3;
+}
+.dbk-sel {
+  margin-top: 1rem;
+  border: 1px solid var(--dbk-line);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  background: var(--dbk-card);
+}
+@media (max-width: 640px) {
+  .dbk-mo-d {
+    min-height: 3.6rem;
+  }
+  .dbk-mo-d .ic {
+    display: none;
+  }
+}
+
+/* The horizons (horizons.tsx) */
+.dbk-hz-spend {
+  display: flex;
+  height: 0.6rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgba(148, 163, 184, 0.15);
+  margin: 0.2rem 0 0.35rem;
+}
+.dbk-hz-spend span {
+  display: block;
+  height: 100%;
+}
+.dbk-hz-spend .plan {
+  background: #a78bfa;
+}
+.dbk-hz-spend .schedule {
+  background: #38bdf8;
+}
+.dbk-hz-spend .event {
+  background: #fbbf24;
+}
+.dbk-hz-spend .unknown {
+  background: rgba(148, 163, 184, 0.4);
+}
+.dbk-hz-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+  font-size: 0.75rem;
+  color: var(--text-secondary, #94a3b8);
+  margin-bottom: 0.8rem;
+}
+.dbk-hz-legend i {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 2px;
+  margin-right: 0.3rem;
+  vertical-align: -1px;
+}
+.dbk-hz-plans {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+.dbk-hz-plan {
+  text-align: left;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  border-left: 4px solid var(--hue, #a78bfa);
+  background: rgba(148, 163, 184, 0.06);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dbk-hz-plan[aria-pressed='true'] {
+  outline: 2px solid var(--hue, #a78bfa);
+}
+.dbk-hz-plan[data-dim='true'] {
+  opacity: 0.4;
+}
+.dbk-hz-plan b {
+  display: block;
+  font-size: 0.95rem;
+  margin-bottom: 0.2rem;
+}
+.dbk-hz-plan small {
+  display: block;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.75rem;
+}
+.dbk-hz-done {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+}
+.dbk-hz-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  text-align: left;
+  padding: 0.3rem 0.5rem;
+  border: none;
+  border-radius: 6px;
+  border-left: 3px solid var(--hue, #a78bfa);
+  background: rgba(148, 163, 184, 0.06);
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.dbk-hz-row[data-dim='true'] {
+  opacity: 0.35;
+}
+.dbk-hz-row .t {
+  color: var(--text-secondary, #94a3b8);
+  font-variant-numeric: tabular-nums;
+}
+.dbk-hz-row .m {
+  margin-left: auto;
+  color: var(--text-secondary, #94a3b8);
+  font-size: 0.75rem;
+}
+
+/* Once inline in client.tsx and horizons.tsx (Plans 5c2ba13b). Inline styles
+   outrank every rule, so these are scoped under .dbk with the element's own
+   class too. Hues, positions and sizes that come from the data stay inline. */
+.dbk .dbk-range.dbk-range-who {
+  margin-top: 0;
+  margin-bottom: 0.8rem;
+}
+.dbk .dbk-range.dbk-flush-top,
+.dbk .dbk-mute.dbk-flush-top {
+  margin-top: 0;
+}
+.dbk .dbk-mute.dbk-flush {
+  margin: 0;
+}
+.dbk .dbk-thread {
+  border-left: 3px solid var(--hue);
+  padding-left: 0.7rem;
+  margin-bottom: 0.9rem;
+}
+.dbk .dbk-thread .dbk-thread-step {
+  margin: 0.35rem 0;
+}
+.dbk .dbk-thread .dbk-go,
+.dbk .dbk-upr.dbk-go {
+  cursor: pointer;
+}
+.dbk .dbk-thread .dbk-done {
+  font-weight: 600;
+}
+.dbk .dbk-sel .dbk-sel-head {
+  margin-bottom: 0.5rem;
+}
+.dbk .dbk-sel .dbk-sel-head .who {
+  font-weight: 700;
+}
+.dbk .dbk-sel .dbk-sel-title {
+  font-weight: 700;
+  margin-bottom: 0.4rem;
+}
+.dbk .dbk-sel-row {
+  margin-bottom: 0.6rem;
+}
+.dbk .dbk-hz-spend.dbk-hz-key {
+  display: inline-block;
+}

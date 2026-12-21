@@ -1,20 +1,13 @@
 // SPDX-License-Identifier: MIT
+import './daybook.css';
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Markdown } from '@babelr/plugin-panel/client';
-import {
-  CAL_STYLE,
-  MonthView,
-  WeekView,
-  addDays,
-  weekStart,
-  type CalRow,
-  type CalUp,
-} from './calendar.js';
+import { MonthView, WeekView, addDays, weekStart, type CalRow, type CalUp } from './calendar.js';
 import { shelve, unmark, type ShelfEntry, type ShelfItem } from './shelf.js';
 import { SessionCard } from './session-card.js';
 import type { SessionCardData } from './session-card-data.js';
 import { strands, threadWords, type Thread } from './threads-data.js';
-import { Horizons, HZ_STYLE } from './horizons.js';
+import { Horizons } from './horizons.js';
 import { planKey, servedPlans } from './horizons-data.js';
 
 /**
@@ -120,81 +113,6 @@ function ago(at: string): string {
   if (m < 60 * 24) return `${Math.round(m / 60)}h ago`;
   return `${Math.round(m / 1440)}d ago`;
 }
-
-const STYLE = `
-.dbk{--dbk-bg:var(--bg-secondary,#15151b);--dbk-card:var(--bg-tertiary,#1d1d26);--dbk-line:var(--border,#2c2c38);--dbk-mute:var(--text-muted,#9a9aab);
-  height:100%;overflow-y:auto;padding:0 0 3rem;color:var(--text-primary,#ececf1)}
-.dbk *{box-sizing:border-box}
-.dbk-hero{position:relative;padding:2.2rem 2rem 1.6rem;overflow:hidden;border-bottom:1px solid var(--dbk-line)}
-.dbk-hero::before{content:"";position:absolute;inset:-40% -10% auto -10%;height:180%;pointer-events:none;
-  background:radial-gradient(40% 50% at 15% 30%,color-mix(in srgb,var(--h0) 35%,transparent),transparent 70%),
-             radial-gradient(35% 45% at 70% 20%,color-mix(in srgb,var(--h1) 30%,transparent),transparent 70%),
-             radial-gradient(30% 40% at 90% 80%,color-mix(in srgb,var(--h2) 22%,transparent),transparent 70%);
-  filter:blur(8px);opacity:.9}
-.dbk-hero>*{position:relative}
-.dbk-hero>.dbk-close{position:absolute;top:1rem;right:1rem}
-.dbk-kicker{text-transform:uppercase;letter-spacing:.18em;font-size:.72rem;color:var(--dbk-mute)}
-.dbk-title{font-size:clamp(2rem,4vw,3.2rem);font-weight:800;line-height:1.05;margin:.3rem 0 .4rem;letter-spacing:-.02em}
-.dbk-sub{color:var(--dbk-mute);max-width:46rem;margin:0}
-.dbk-range{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:1rem}
-.dbk-pill{border:1px solid var(--dbk-line);border-radius:999px;padding:.3rem .9rem;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:.85rem}
-.dbk-pill[aria-pressed=true]{background:var(--text-primary,#fff);color:var(--bg-primary,#000);border-color:transparent;font-weight:600}
-.dbk-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.8rem;margin-top:1.4rem}
-.dbk-stat{background:color-mix(in srgb,var(--dbk-card) 80%,transparent);border:1px solid var(--dbk-line);border-radius:14px;padding:.8rem 1rem;backdrop-filter:blur(6px)}
-.dbk-stat b{display:block;font-size:2rem;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
-.dbk-stat span{color:var(--dbk-mute);font-size:.82rem}
-.dbk-body{padding:1.4rem 2rem;display:grid;grid-template-columns:minmax(0,1fr);gap:1.6rem}
-.dbk-h{font-size:.78rem;text-transform:uppercase;letter-spacing:.14em;color:var(--dbk-mute);margin:0 0 .7rem;font-weight:600}
-.dbk-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(17rem,1fr));gap:1rem}
-.dbk-card{position:relative;border-radius:18px;padding:1.1rem 1.2rem;background:var(--dbk-card);border:1px solid var(--dbk-line);
-  cursor:pointer;text-align:left;color:inherit;font:inherit;overflow:hidden;transition:transform .15s ease,border-color .15s ease}
-.dbk-card:hover{transform:translateY(-2px);border-color:var(--hue)}
-.dbk-card[aria-pressed=true]{border-color:var(--hue);box-shadow:0 0 0 1px var(--hue),0 10px 40px -18px var(--hue)}
-.dbk-card::after{content:"";position:absolute;inset:auto -30% -60% auto;width:70%;height:120%;background:radial-gradient(closest-side,color-mix(in srgb,var(--hue) 28%,transparent),transparent);pointer-events:none}
-.dbk-who{display:flex;align-items:center;gap:.8rem}
-.dbk-face{width:52px;height:52px;border-radius:50%;flex:none;background:var(--hue) center/cover;box-shadow:0 0 0 3px var(--dbk-card),0 0 0 5px var(--hue);
-  display:grid;place-items:center;font-weight:800;font-size:1.3rem;color:#111}
-.dbk-name{font-weight:800;font-size:1.25rem}
-.dbk-live{font-size:.8rem;color:var(--dbk-mute)}
-.dbk-demo{display:inline-block;margin:.15rem 0;padding:0 .4rem;border-radius:.4rem;font-size:.72rem;font-weight:700;border:1px dashed var(--hue);color:var(--dbk-mute)}
-.dbk-live i{display:inline-block;width:.5rem;height:.5rem;border-radius:50%;background:var(--hue);margin-right:.35rem;box-shadow:0 0 8px var(--hue)}
-.dbk-counts{display:flex;flex-wrap:wrap;gap:.35rem .9rem;margin:.9rem 0 .7rem;font-size:.88rem}
-.dbk-counts b{font-variant-numeric:tabular-nums}
-.dbk-spark{display:flex;align-items:flex-end;gap:3px;height:34px}
-.dbk-spark i{flex:1;min-height:3px;border-radius:3px;background:var(--hue);opacity:.85}
-.dbk-quote{margin:.8rem 0 0;font-size:.9rem;line-height:1.45;color:var(--text-secondary,#d4d4dc);border-left:2px solid var(--hue);padding-left:.7rem}
-.dbk-note{font-size:.8rem;color:var(--dbk-mute);margin:.6rem 0 0}
-.dbk-up{display:grid;gap:.5rem}
-.dbk-upr{display:flex;align-items:center;gap:.8rem;background:var(--dbk-card);border:1px solid var(--dbk-line);border-radius:12px;padding:.6rem .9rem}
-.dbk-upr .t{width:4.2rem;flex:none;color:var(--dbk-mute);font-size:.82rem}
-.dbk-upr .n{font-weight:600}
-.dbk-upr .d{color:var(--dbk-mute);font-size:.84rem}
-.dbk-tag{font-size:.72rem;border-radius:999px;padding:.1rem .55rem;border:1px solid var(--hue);color:var(--hue);flex:none;margin-left:auto}
-.dbk-heat{overflow-x:auto}
-.dbk-heat table{border-collapse:separate;border-spacing:3px}
-.dbk-heat th{font-weight:400;font-size:.72rem;color:var(--dbk-mute);text-align:left;padding-right:.5rem;white-space:nowrap}
-.dbk-heat td{width:18px;height:18px;border-radius:4px;background:var(--dbk-card);cursor:pointer;padding:0}
-.dbk-heat td[aria-selected=true]{outline:2px solid var(--text-primary,#fff)}
-.dbk-hi{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
-.dbk-hic{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;background:var(--dbk-card);border:1px solid var(--dbk-line);border-radius:16px;padding:1rem 1.1rem;cursor:pointer;text-align:left;color:inherit;font:inherit}
-.dbk-hic:hover{border-color:var(--hue)}
-.dbk-hic .k{font-size:.75rem;text-transform:uppercase;letter-spacing:.12em;color:var(--hue);font-weight:700}
-.dbk-hic .ttl{font-weight:700;margin:.35rem 0}
-.dbk-hic p{margin:0;color:var(--text-secondary,#d4d4dc);font-size:.9rem;line-height:1.45}
-.dbk-days{display:flex;gap:1.2rem;align-items:flex-start}
-.dbk-daynav{min-width:11rem;position:sticky;top:0}
-.dbk-daynav button{display:flex;justify-content:space-between;width:100%;padding:.4rem .6rem;border:none;border-radius:8px;background:transparent;color:inherit;cursor:pointer;font:inherit}
-.dbk-daynav button[aria-current=true]{background:var(--dbk-card);font-weight:700}
-.dbk-daynav span:last-child{color:var(--dbk-mute);font-size:.82rem}
-.dbk-entries{flex:1;min-width:0}
-.dbk-e{border-bottom:1px solid var(--dbk-line);padding:.45rem 0}
-.dbk-e>button{background:transparent;border:none;color:inherit;cursor:pointer;text-align:left;width:100%;font:inherit;display:flex;gap:.5rem;align-items:baseline}
-.dbk-e .tm{color:var(--dbk-mute);font-size:.82rem;width:2.8rem;flex:none;font-variant-numeric:tabular-nums}
-.dbk-e .who{font-weight:700;color:var(--hue)}
-.dbk-open{padding:.4rem 0 .4rem 3.3rem}
-.dbk-mute{color:var(--dbk-mute);font-size:.85rem}
-@media (max-width:640px){.dbk-hero{padding:1.6rem 1rem 1.2rem}.dbk-body{padding:1rem}.dbk-days{flex-direction:column}.dbk-daynav{position:static;width:100%;display:flex;overflow-x:auto;gap:.3rem}.dbk-daynav button{width:auto;white-space:nowrap;gap:.5rem}.dbk-open{padding-left:.5rem}}
-`;
 
 type Group = { key: string; rows: Row[] };
 
@@ -433,7 +351,6 @@ export function DaybookView(props: {
         } as CSSProperties
       }
     >
-      <style>{STYLE + CAL_STYLE + HZ_STYLE}</style>
       <header className="dbk-hero">
         <button type="button" className="dbk-pill dbk-close" onClick={props.onClose}>
           Close
@@ -507,12 +424,7 @@ export function DaybookView(props: {
           <>
             <div>
               <h2 className="dbk-h">The daemons</h2>
-              <div
-                className="dbk-range"
-                role="group"
-                aria-label="Show"
-                style={{ marginTop: 0, marginBottom: '.8rem' }}
-              >
+              <div className="dbk-range dbk-range-who" role="group" aria-label="Show">
                 {[{ name: 'all', label: 'Everyone' }, ...books].map((b) => (
                   <button
                     key={b.name}
@@ -683,7 +595,7 @@ export function DaybookView(props: {
               return (
                 <div>
                   <h2 className="dbk-h">Threads they started</h2>
-                  <p className="dbk-mute" style={{ marginTop: 0 }}>
+                  <p className="dbk-mute dbk-flush-top">
                     Each one asked to come back to something, in their own words, and then did (or
                     didn’t).
                   </p>
@@ -692,14 +604,7 @@ export function DaybookView(props: {
                       <div
                         key={i}
                         className="dbk-thread"
-                        style={
-                          {
-                            '--hue': hue[b.name],
-                            borderLeft: `3px solid ${hue[b.name]}`,
-                            paddingLeft: '.7rem',
-                            marginBottom: '.9rem',
-                          } as CSSProperties
-                        }
+                        style={{ '--hue': hue[b.name] } as CSSProperties}
                       >
                         <span className="dbk-tag">{b.label}</span>
                         {st.map((t, j) => {
@@ -707,24 +612,24 @@ export function DaybookView(props: {
                           const from = session(b, t.asked_in);
                           const back = session(b, t.came_back_in);
                           return (
-                            <div key={j} style={{ margin: '.35rem 0' }}>
+                            <div key={j} className="dbk-thread-step">
                               <div
-                                className="dbk-mute"
+                                className={from ? 'dbk-mute dbk-go' : 'dbk-mute'}
                                 role={from ? 'button' : undefined}
                                 tabIndex={from ? 0 : undefined}
-                                style={{ cursor: from ? 'pointer' : undefined }}
                                 onClick={() => open(from)}
                               >
                                 {w.asked}
                               </div>
                               {t.why && <div>“{excerpt(t.why, 280)}”</div>}
                               <div
+                                className={
+                                  [back ? 'dbk-go' : '', w.done ? 'dbk-done' : '']
+                                    .filter(Boolean)
+                                    .join(' ') || undefined
+                                }
                                 role={back ? 'button' : undefined}
                                 tabIndex={back ? 0 : undefined}
-                                style={{
-                                  cursor: back ? 'pointer' : undefined,
-                                  fontWeight: w.done ? 600 : undefined,
-                                }}
                                 onClick={() => open(back)}
                               >
                                 ↳ {w.back}
@@ -757,13 +662,8 @@ export function DaybookView(props: {
                     {up.map((c, i) => (
                       <div
                         key={i}
-                        className="dbk-upr"
-                        style={
-                          {
-                            '--hue': hue[c.b.name],
-                            cursor: sidebar ? 'pointer' : undefined,
-                          } as CSSProperties
-                        }
+                        className={sidebar ? 'dbk-upr dbk-go' : 'dbk-upr'}
+                        style={{ '--hue': hue[c.b.name] } as CSSProperties}
                         role={sidebar ? 'button' : undefined}
                         tabIndex={sidebar ? 0 : undefined}
                         onClick={() =>
@@ -809,7 +709,7 @@ export function DaybookView(props: {
                       </div>
                     ))}
                     {quiet.length > 0 && (
-                      <p className="dbk-mute" style={{ margin: 0 }}>
+                      <p className="dbk-mute dbk-flush">
                         {quiet.map((b) => b.label).join(' and ')}: nothing queued
                         {up.length ? '' : ' right now'}.
                       </p>
@@ -881,7 +781,7 @@ export function DaybookView(props: {
                     </button>
                   </>
                 )}
-                <div className="dbk-range" role="group" aria-label="View" style={{ marginTop: 0 }}>
+                <div className="dbk-range dbk-flush-top" role="group" aria-label="View">
                   {(['week', 'month', 'list'] as const).map((v) => (
                     <button
                       key={v}
@@ -947,8 +847,8 @@ export function DaybookView(props: {
               )}
               {view !== 'list' && sel && !sidebar && (
                 <div className="dbk-sel" style={{ '--hue': hue[sel[0].daemon] } as CSSProperties}>
-                  <div className="dbk-mute" style={{ marginBottom: '.5rem' }}>
-                    <span className="who" style={{ color: hue[sel[0].daemon], fontWeight: 700 }}>
+                  <div className="dbk-mute dbk-sel-head">
+                    <span className="who" style={{ color: hue[sel[0].daemon] }}>
                       {sel[0].label}
                     </span>{' '}
                     ·{' '}
@@ -956,7 +856,7 @@ export function DaybookView(props: {
                   </div>
                   {sel.length === 1 ? (
                     <>
-                      <div style={{ fontWeight: 700, marginBottom: '.4rem' }}>
+                      <div className="dbk-sel-title">
                         {timeOf(sel[0].at)} · {KIND_ICON[sel[0].kind] ?? '•'} {sel[0].title}
                       </div>
                       {sel[0].kind === 'sessions' && Array.isArray(sel[0].did) ? (
@@ -978,7 +878,7 @@ export function DaybookView(props: {
                     </>
                   ) : (
                     sel.slice(0, 200).map((x, i) => (
-                      <div key={i} style={{ marginBottom: '.6rem' }}>
+                      <div key={i} className="dbk-sel-row">
                         <div className="dbk-mute">
                           {timeOf(x.at)} · {KIND_ICON[x.kind] ?? '•'} {x.title}
                         </div>
@@ -1032,7 +932,7 @@ export function DaybookView(props: {
                               {isOpen && (
                                 <div className="dbk-open">
                                   {g.rows.slice(0, 200).map((x, i) => (
-                                    <div key={i} style={{ marginBottom: '.6rem' }}>
+                                    <div key={i} className="dbk-sel-row">
                                       <div className="dbk-mute">
                                         {timeOf(x.at)} · {x.title}
                                       </div>

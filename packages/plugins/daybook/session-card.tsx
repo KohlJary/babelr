@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './session-card.css';
 import { useState } from 'react';
 import { Markdown } from '@babelr/plugin-panel/client';
 import {
@@ -70,25 +71,24 @@ function SessionCardBody(props: SessionCardProps) {
       .finally(() => setLoading(false));
   };
 
-  const h = { margin: '.7rem 0 .2rem', fontSize: '.78rem', letterSpacing: '.06em', opacity: 0.75 };
   return (
-    <div className="dbk-card">
-      <div style={h}>WHY NOW</div>
+    <div className="dbk-card dbk-session">
+      <div className="dbk-sc-h">WHY NOW</div>
       <div>{whyWords(card)}</div>
-      {driveWords(card.drive) && <div style={{ opacity: 0.85 }}>{driveWords(card.drive)}</div>}
-      {card.focus && <div style={{ opacity: 0.75 }}>Focus: {card.focus}</div>}
+      {driveWords(card.drive) && <div className="dbk-sc-drive">{driveWords(card.drive)}</div>}
+      {card.focus && <div className="dbk-sc-soft">Focus: {card.focus}</div>}
 
-      <div style={h}>WHAT SHE DID</div>
+      <div className="dbk-sc-h">WHAT SHE DID</div>
       {card.did?.length ? (
         <div>{card.did.map(didWords).join(' · ')}</div>
       ) : (
-        <div style={{ opacity: 0.7 }}>No tools; she thought it through.</div>
+        <div className="dbk-sc-quiet">No tools; she thought it through.</div>
       )}
 
       {!!card.made?.length && (
         <>
-          <div style={h}>WHAT SHE MADE</div>
-          <ul style={{ margin: 0, paddingLeft: '1.1rem' }}>
+          <div className="dbk-sc-h">WHAT SHE MADE</div>
+          <ul className="dbk-sc-made">
             {card.made.map((m, i) => (
               <li key={i}>{madeWords(m)}</li>
             ))}
@@ -96,7 +96,7 @@ function SessionCardBody(props: SessionCardProps) {
         </>
       )}
 
-      <div style={h}>HOW IT ENDED</div>
+      <div className="dbk-sc-h">HOW IT ENDED</div>
       <div>{endedWords(card.ended)}</div>
       {props.summary ? <Markdown text={props.summary} /> : null}
 
@@ -107,34 +107,34 @@ function SessionCardBody(props: SessionCardProps) {
           </button>
         ) : (
           <div className="dbk-trace">
-            <div style={h}>
+            <div className="dbk-sc-h">
               EVERY STEP{level === 'ids' ? ' · her words aren’t shown, at her choice' : ''}
             </div>
-            {access && level !== 'exists' && <div style={{ opacity: 0.75 }}>{access}</div>}
+            {access && level !== 'exists' && <div className="dbk-sc-soft">{access}</div>}
             {why.map((w) => (
-              <div key={w} style={{ opacity: 0.75, fontSize: '.85rem' }}>
+              <div key={w} className="dbk-sc-why">
                 {w}
               </div>
             ))}
             {level === 'exists' ? (
-              <div style={{ opacity: 0.75 }}>{SEALED_WORDS}</div>
+              <div className="dbk-sc-soft">{SEALED_WORDS}</div>
             ) : (
-              rows.length === 0 && <div style={{ opacity: 0.7 }}>No steps recorded.</div>
+              rows.length === 0 && <div className="dbk-sc-quiet">No steps recorded.</div>
             )}
             {rows.map((r) => (
-              <div key={r.n} style={{ marginBottom: '.5rem' }}>
-                <div style={{ opacity: 0.6, fontSize: '.8rem' }}>step {r.n}</div>
-                {r.text && <div style={{ whiteSpace: 'pre-wrap' }}>{r.text}</div>}
+              <div key={r.n} className="dbk-sc-step">
+                <div className="dbk-sc-n">step {r.n}</div>
+                {r.text && <div className="dbk-sc-text">{r.text}</div>}
                 {r.withheld !== null && (
-                  <div style={{ opacity: 0.7 }}>
+                  <div className="dbk-sc-quiet">
                     ({r.withheld} characters of her words, {r.withheldWhy ?? 'not shown'})
                   </div>
                 )}
                 {r.calls.map((c, j) => (
-                  <div key={j} style={{ fontSize: '.88rem' }}>
+                  <div key={j} className="dbk-sc-call">
                     → {c.name.replace(/_/g, ' ')}
                     {c.error ? ' (failed)' : ''}
-                    {c.result ? <span style={{ opacity: 0.7 }}> · {c.result}</span> : null}
+                    {c.result ? <span className="dbk-sc-quiet"> · {c.result}</span> : null}
                   </div>
                 ))}
               </div>
@@ -142,13 +142,13 @@ function SessionCardBody(props: SessionCardProps) {
           </div>
         )
       ) : (
-        <div style={{ opacity: 0.6, fontSize: '.82rem', marginTop: '.6rem' }}>
+        <div className="dbk-sc-closed">
           {card.trace_level === 'no'
             ? 'She keeps her step-by-step to herself.'
             : 'Her step-by-step isn’t open yet; that’s her call.'}
         </div>
       )}
-      {err && <div style={{ color: 'var(--danger, #e66)' }}>{err}</div>}
+      {err && <div className="dbk-sc-err">{err}</div>}
     </div>
   );
 }

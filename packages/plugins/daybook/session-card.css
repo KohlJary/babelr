@@ -1,0 +1,49 @@
+/* SPDX-License-Identifier: MIT */
+/* A session's card (session-card.tsx), in the Daybook and in the sidebar's
+   shelf, once inline (Plans 5c2ba13b). Scoped under .dbk-session: these used
+   to be inline, which outranks every stylesheet rule. */
+
+.dbk-session .dbk-sc-h {
+  margin: 0.7rem 0 0.2rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+.dbk-session .dbk-sc-drive {
+  opacity: 0.85;
+}
+.dbk-session .dbk-sc-soft {
+  opacity: 0.75;
+}
+.dbk-session .dbk-sc-quiet {
+  opacity: 0.7;
+}
+.dbk-session .dbk-sc-made {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.dbk-session .dbk-sc-why {
+  opacity: 0.75;
+  font-size: 0.85rem;
+}
+.dbk-session .dbk-sc-step {
+  margin-bottom: 0.5rem;
+}
+.dbk-session .dbk-sc-n {
+  opacity: 0.6;
+  font-size: 0.8rem;
+}
+.dbk-session .dbk-sc-text {
+  white-space: pre-wrap;
+}
+.dbk-session .dbk-sc-call {
+  font-size: 0.88rem;
+}
+.dbk-session .dbk-sc-closed {
+  opacity: 0.6;
+  font-size: 0.82rem;
+  margin-top: 0.6rem;
+}
+.dbk-session .dbk-sc-err {
+  color: var(--danger, #e66);
+}
