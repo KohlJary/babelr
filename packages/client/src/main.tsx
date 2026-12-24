@@ -9,9 +9,11 @@ import './index.css';
 // Side-effect import: attaches window.babelrDebug for runtime diagnostic toggles.
 import './debug';
 import { registerBuiltinEmbeds } from './embeds/register-builtin';
+import { trackViewportHeight } from './viewport-height';
 import { registerBuiltinViews } from './views/register-builtin';
 import { initPlugins } from './plugins/plugin-loader';
 
+trackViewportHeight();
 registerBuiltinEmbeds();
 registerBuiltinViews();
 // Plugins load after built-ins so a plugin can override a built-in
