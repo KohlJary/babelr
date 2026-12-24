@@ -60,6 +60,10 @@ export default async function authRoutes(fastify: FastifyInstance) {
   const domain = fastify.config.domain;
 
   // What the sign-up form needs to know before anyone is signed in.
+  // The base for links meant to be opened on another device (the DM key QR): PUBLIC_URL, or null.
+  // A browser on localhost (the host machine) can't hand a phone a localhost link (Kohl, 2026-12-24).
+  fastify.get('/auth/link-base', async () => ({ publicUrl: fastify.config.publicUrl ?? null }));
+
   fastify.get('/auth/registration', async () => {
     const mode = fastify.config.registration;
     return registrationInfo(mode, mode !== 'open' && (await isEmptyInstance(db)));

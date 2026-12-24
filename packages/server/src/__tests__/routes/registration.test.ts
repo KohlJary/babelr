@@ -122,6 +122,12 @@ describe('config parsing', () => {
 });
 
 describe('REGISTRATION=open (default)', () => {
+  it('says where links for another device should point (PUBLIC_URL, or null)', async () => {
+    const res = await openApp.inject({ method: 'GET', url: '/auth/link-base' });
+    expect(res.statusCode).toBe(200);
+    expect(JSON.parse(res.body)).toEqual({ publicUrl: openApp.config.publicUrl ?? null });
+  });
+
   it('anyone may register, and says so', async () => {
     await register(openApp, 'first');
     expect((await register(openApp, 'stranger')).statusCode).toBe(201);

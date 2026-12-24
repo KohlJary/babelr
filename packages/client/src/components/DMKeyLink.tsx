@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { LINK_SHOW_MS, loadKeyPair, makeLink } from '../crypto';
+import { fetchLinkBase } from '../crypto/link';
 import { useT } from '../i18n/I18nProvider';
 import './DMKeyLink.css';
 
@@ -28,7 +29,7 @@ export function DMKeyLink() {
         setError(t('e2eKey.noKeyHere'));
         return;
       }
-      const { url, code } = await makeLink(pair, window.location.origin);
+      const { url, code } = await makeLink(pair, await fetchLinkBase());
       const qr = await QRCode.toDataURL(url, { errorCorrectionLevel: 'L', margin: 2, width: 320 });
       setShown({ qr, code });
     } catch (err) {

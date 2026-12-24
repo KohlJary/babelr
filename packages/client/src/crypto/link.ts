@@ -36,6 +36,32 @@ export function normalizeCode(typed: string): string {
   return typed.toUpperCase().replace(/[\s-]/g, '').replace(/O/g, '0').replace(/[IL]/g, '1');
 }
 
+/** The origin a link for another device should use: the server's public URL (PUBLIC_URL) when
+ *  it has one, else this page's origin. A laptop on localhost:3000 can't send a phone to localhost
+ *  (Kohl, 2026-12-24). */
+export function linkBase(publicUrl: string | null | undefined, pageOrigin: string): string {
+  const pub = (publicUrl ?? '').trim().replace(/\/+$/, '');
+  if (pub && /^https?:\/\//.test(pub)) return pub;
+  return pageOrigin.replace(/\/+$/, '');
+}
+
+/** linkBase, asking the server for its public URL (GET /auth/link-base). */
+export async function fetchLinkBase(
+  pageOrigin: string = window.location.origin,
+  get: (url: string) => Promise<Response> = (url) => fetch(url, { credentials: 'same-origin' }),
+): Promise<string> {
+  try {
+    const res = await get('/api/auth/link-base');
+    if (res.ok) {
+      const body = (await res.json()) as { publicUrl?: string | null };
+      return linkBase(body.publicUrl, pageOrigin);
+    }
+  } catch {
+    // an older server, or offline: this page's origin
+  }
+  return linkBase(null, pageOrigin);
+}
+
 /** The URL for the QR, and the code to show beside it. */
 export async function makeLink(
   keyPair: CryptoKeyPair,

@@ -110,3 +110,40 @@ describe('DM key by QR link', () => {
     );
   });
 });
+
+describe('the link base for another device', () => {
+  it('a localhost or 127.* page with a public URL configured links to the public URL', async () => {
+    const { linkBase, fetchLinkBase } = await import('./link');
+    for (const origin of ['http://localhost:3000', 'http://127.0.0.1:3000']) {
+      expect(linkBase('https://babelr.example.org/', origin)).toBe('https://babelr.example.org');
+      const get = async () =>
+        new Response(JSON.stringify({ publicUrl: 'https://babelr.example.org' }));
+      expect(await fetchLinkBase(origin, get)).toBe('https://babelr.example.org');
+    }
+    const pair = await generateKeyPair();
+    const { url } = await makeLink(
+      pair,
+      await fetchLinkBase(
+        'http://localhost:3000',
+        async () => new Response(JSON.stringify({ publicUrl: 'https://babelr.example.org' })),
+      ),
+      undefined,
+      FAST,
+    );
+    expect(url.startsWith('https://babelr.example.org/#link-key=')).toBe(true);
+  });
+
+  it('with no public URL, or no answer, it falls back to the page origin', async () => {
+    const { linkBase, fetchLinkBase } = await import('./link');
+    expect(linkBase(null, 'https://chat.example.com')).toBe('https://chat.example.com');
+    expect(linkBase('not a url', 'http://localhost:3000')).toBe('http://localhost:3000');
+    expect(
+      await fetchLinkBase('http://localhost:3000', async () => new Response('', { status: 404 })),
+    ).toBe('http://localhost:3000');
+    expect(
+      await fetchLinkBase('http://localhost:3000', async () => {
+        throw new Error('offline');
+      }),
+    ).toBe('http://localhost:3000');
+  });
+});
