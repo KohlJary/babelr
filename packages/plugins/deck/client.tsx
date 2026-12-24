@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './deck.css';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { marked } from 'marked';

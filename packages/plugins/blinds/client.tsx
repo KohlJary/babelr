@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './blinds.css';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import type {
   AnswerRating,

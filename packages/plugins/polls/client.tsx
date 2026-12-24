@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: MIT
+import './polls.css';
 import { useEffect, useState, useCallback } from 'react';
 import type { PollPayload } from './manifest.js';
 // In-tree plugins import client-internal components directly.
