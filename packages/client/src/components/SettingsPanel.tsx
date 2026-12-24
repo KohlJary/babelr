@@ -157,7 +157,6 @@ function ProfileTab({
         <label>{t('profile.aliases')}</label>
         <input
           type="text"
-          placeholder="kohl"
           value={aliases}
           onChange={(e) => setAliases(e.target.value)}
           className="modal-input"
