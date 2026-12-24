@@ -1,7 +1,28 @@
 // SPDX-License-Identifier: MIT
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ActorProfile, RegisterInput, LoginInput } from '@babelr/shared';
 import * as api from '../api';
+import { signInBackup } from '../crypto/login-backup';
+import type { StrandedRecovery } from '../crypto/login-backup';
+import { loginBackupDeps } from './useE2E';
+import { setKeyBackupNotice } from './keyBackupNotice';
+
+/**
+ * The DM key saved with the password (crypto/login-backup.ts), run while the password is still
+ * in memory and before the app mounts, so useE2E finds the key already here. It never stops a
+ * sign-in: anything that goes wrong only means no key came over this time.
+ */
+async function bringKeyWithPassword(password: string): Promise<StrandedRecovery | null> {
+  try {
+    const outcome = await signInBackup(password, loginBackupDeps);
+    if (outcome.kind === 'stranded') return outcome.recovery;
+    if (outcome.kind === 'conflict') setKeyBackupNotice('keyBackup.conflict');
+    if (outcome.kind === 'unreadable') setKeyBackupNotice('keyBackup.unreadable');
+  } catch (err) {
+    console.warn('DM key backup at sign-in failed:', err);
+  }
+  return null;
+}
 
 /**
  * `rateLimitRecoveries` (from useRateLimit) re-asks who is signed in
@@ -14,6 +35,10 @@ export function useAuth(rateLimitRecoveries = 0) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [twoFactorChallenge, setTwoFactorChallenge] = useState<string | null>(null);
+  /** A saved DM key that won't open with this password: KeyBackupRecovery asks first. */
+  const [keyRecovery, setKeyRecovery] = useState<StrandedRecovery | null>(null);
+  // Only across the 2FA step, then dropped: the password is never stored.
+  const pendingPassword = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,8 +64,10 @@ export function useAuth(rateLimitRecoveries = 0) {
     try {
       const result = await api.login(input);
       if (result.type === '2fa') {
+        pendingPassword.current = input.password;
         setTwoFactorChallenge(result.challengeToken);
       } else {
+        setKeyRecovery(await bringKeyWithPassword(input.password));
         setActor(result.profile);
       }
     } catch (err) {
@@ -56,6 +83,9 @@ export function useAuth(rateLimitRecoveries = 0) {
       setError(null);
       try {
         const profile = await api.complete2faChallenge(twoFactorChallenge, code);
+        const password = pendingPassword.current;
+        pendingPassword.current = null;
+        if (password) setKeyRecovery(await bringKeyWithPassword(password));
         setTwoFactorChallenge(null);
         setActor(profile);
       } catch (err) {
@@ -71,6 +101,8 @@ export function useAuth(rateLimitRecoveries = 0) {
     setError(null);
     try {
       const profile = await api.register(input);
+      // A first device: the key is made here now, and saved with the password.
+      await bringKeyWithPassword(input.password);
       // Registering through an invite link already joined the server:
       // leave /invite/:code so the app doesn't treat it as a fresh join.
       if (input.inviteCode && window.location.pathname.startsWith('/invite/')) {
@@ -86,8 +118,12 @@ export function useAuth(rateLimitRecoveries = 0) {
 
   const handleLogout = useCallback(async () => {
     await api.logout();
+    pendingPassword.current = null;
+    setKeyRecovery(null);
     setActor(null);
   }, []);
+
+  const finishKeyRecovery = useCallback(() => setKeyRecovery(null), []);
 
   const updateActor = useCallback((updated: ActorProfile) => {
     setActor(updated);
@@ -98,6 +134,8 @@ export function useAuth(rateLimitRecoveries = 0) {
     loading,
     error,
     twoFactorChallenge,
+    keyRecovery,
+    finishKeyRecovery,
     login: handleLogin,
     complete2fa: handleComplete2fa,
     register: handleRegister,

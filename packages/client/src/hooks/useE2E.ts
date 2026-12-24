@@ -14,6 +14,7 @@ import {
 } from '../crypto';
 import { adoptPair, settleKey, startFresh } from '../crypto/device-key';
 import type { DeviceKeyDeps } from '../crypto/device-key';
+import type { LoginBackupDeps } from '../crypto/login-backup';
 import * as api from '../api';
 
 /** The real dependencies of crypto/device-key.ts: IndexedDB and the server. */
@@ -25,6 +26,13 @@ export const deviceKeyDeps: DeviceKeyDeps = {
   getMe: api.getMe,
   getUserPublicKey: api.getUserPublicKey,
   setPublicKey: api.setPublicKey,
+};
+
+/** The same, plus the server's password-wrapped copy (crypto/login-backup.ts). */
+export const loginBackupDeps: LoginBackupDeps = {
+  ...deviceKeyDeps,
+  getKeyBackup: api.getKeyBackup,
+  putKeyBackup: api.putKeyBackup,
 };
 
 /** Fired on window when something outside this hook (Settings › Messages › DM key › pairing)

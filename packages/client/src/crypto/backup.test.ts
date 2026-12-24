@@ -70,3 +70,14 @@ describe('keySetup: a device never replaces the account key on its own', () => {
     expect(keySetup(a, b)).toBe('mismatch');
   });
 });
+
+describe('a backup line from the server', () => {
+  it("can't set an iteration count that would hang the tab", async () => {
+    const line = await exportKeyBackup(await generateKeyPair(), 'correct horse battery', FAST);
+    const parts = JSON.parse(atob(line.slice('babelr-dm-key-v1:'.length)));
+    const forged = 'babelr-dm-key-v1:' + btoa(JSON.stringify({ ...parts, i: 1e12 }));
+    await expect(importKeyBackup(forged, 'correct horse battery')).rejects.toMatchObject({
+      reason: 'format',
+    });
+  });
+});

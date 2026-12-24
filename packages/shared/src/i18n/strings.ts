@@ -891,6 +891,36 @@ export const UI_STRINGS = {
   'e2eKey.makeBackup': 'Make a backup',
   'e2eKey.backupReady':
     'Copy this line to your other device. It works with the passphrase you chose.',
+  // The DM key saved with your password (crypto/login-backup.ts, DMKeyLoginBackup, KeyBackupRecovery)
+  'keyBackup.title': 'Saved with your password',
+  'keyBackup.on': 'On: signing in with your password on a new device brings your DM key.',
+  'keyBackup.offState':
+    'Off: your DM key stays on your devices. Move it with pairing, a QR link or a backup line.',
+  'keyBackup.threat':
+    "The server keeps a copy of your DM key, locked with your password, and can't read it. That protects your messages if the database is stolen. It doesn't protect them from the people running this server: they could change the page to catch your password as you type it. If that matters to you, keep it off and move your key by pairing.",
+  'keyBackup.turnOn': 'Save it with my password',
+  'keyBackup.turnOff': 'Turn off and delete the saved copy',
+  'keyBackup.passwordPrompt': 'Your account password',
+  'keyBackup.saved': 'Saved. A new device you sign in on will have your DM key.',
+  'keyBackup.deleted': 'Turned off. The server no longer has a copy of your DM key.',
+  'keyBackup.loadFailed': "Couldn't check whether your DM key is saved.",
+  'keyBackup.strandedTitle': 'Your saved DM key was made with an older password.',
+  'keyBackup.strandedBody':
+    "Enter the password you had before to open it. It'll be saved with your current password after that.",
+  'keyBackup.previousPassword': 'Previous password',
+  'keyBackup.open': 'Open it',
+  'keyBackup.wrongPrevious': "That password doesn't open it either.",
+  'keyBackup.useThisDevice': "Save this device's key instead",
+  'keyBackup.notNow': 'Not now',
+  'keyBackup.notNowHint':
+    'The saved copy stays as it is. You can bring your key over by pairing, or start a fresh one, from Settings › Messages › DM key.',
+  'keyBackup.conflict':
+    "The DM key saved with your password isn't your account's current key, and neither is this device's, so both were left as they are. Pair with the device that has your current key.",
+  'keyBackup.unreadable':
+    "The DM key saved with your password is damaged and couldn't be read. It was left as it is.",
+  'keyBackup.stale':
+    "Your saved DM key still uses your old password; you'll be asked for it on your next sign-in.",
+  'keyBackup.dismiss': 'OK',
   // A phone by QR (crypto/link.ts, DMKeyLink, LinkKeyPrompt)
   'e2eKey.linkTitle': 'Link a phone',
   'e2eKey.linkButton': 'Link a phone',

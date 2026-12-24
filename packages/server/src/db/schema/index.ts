@@ -31,3 +31,4 @@ export { serverWelcomers, welcomes, inviteArrivals } from './welcome.ts';
 export { guestCards, guestCardFacts } from './guest-cards.ts';
 export { locationPoints } from './location-points.ts';
 export { pluginSettings } from './plugin-settings.ts';
+export { dmKeyBackups } from './dm-key-backups.ts';

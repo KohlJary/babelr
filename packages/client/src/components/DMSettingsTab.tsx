@@ -10,6 +10,7 @@ import type {
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { DMKeyBackup } from './DMKeyBackup';
+import { DMKeyLoginBackup } from './DMKeyLoginBackup';
 import { DMKeyLink } from './DMKeyLink';
 import { DMKeyPair } from './DMKeyPair';
 import type { UIStringKey } from '@babelr/shared';
@@ -230,6 +231,7 @@ export function DMSettingsTab() {
       </ul>
 
       <DMKeyBackup />
+      <DMKeyLoginBackup />
       <DMKeyLink />
       <DMKeyPair />
     </div>

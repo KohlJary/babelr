@@ -799,11 +799,44 @@ export async function updateWikiSettings(
 }
 
 // E2E encryption
-export async function changePassword(currentPassword: string, newPassword: string): Promise<void> {
+/** `keyBackup`: this device's DM key wrapped with the new password, stored in the same
+ *  transaction as the new hash (crypto/login-backup.ts). */
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string,
+  keyBackup?: string,
+): Promise<void> {
   await apiFetch('/auth/password', {
     method: 'PUT',
-    body: JSON.stringify({ currentPassword, newPassword }),
+    body: JSON.stringify({ currentPassword, newPassword, ...(keyBackup ? { keyBackup } : {}) }),
   });
+}
+
+/** The password-wrapped DM key the server keeps: `blob` null when there is none, `off` when
+ *  the person turned it off (Settings › Messages › DM key). */
+export async function getKeyBackup(): Promise<{ blob: string | null; off: boolean }> {
+  const res = await fetch(`${API_BASE}/auth/key-backup`, { credentials: 'include' });
+  if (res.status === 404) {
+    const body = await res.json().catch(() => ({}));
+    return { blob: null, off: body?.off === true };
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({ error: res.statusText }));
+    throw new ApiError(res.status, body.error ?? res.statusText);
+  }
+  const { blob } = await res.json();
+  return { blob: typeof blob === 'string' ? blob : null, off: false };
+}
+
+export async function putKeyBackup(blob: string, currentPassword?: string): Promise<void> {
+  await apiFetch('/auth/key-backup', {
+    method: 'PUT',
+    body: JSON.stringify({ blob, ...(currentPassword !== undefined ? { currentPassword } : {}) }),
+  });
+}
+
+export async function deleteKeyBackup(): Promise<void> {
+  await apiFetch('/auth/key-backup', { method: 'DELETE' });
 }
 
 export async function updateProfile(profile: {

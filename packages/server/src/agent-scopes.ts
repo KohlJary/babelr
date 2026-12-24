@@ -17,7 +17,7 @@
  *
  * Never mapped, on purpose: anything that acts as another actor, admin
  * and moderation routes (servers, roles, bans, audit logs), profile,
- * password and 2FA routes.
+ * password and 2FA routes, and the DM key backup (`/auth/key-backup`).
  *
  * `GET /ws` needs `events:read`, and the socket sees no more than the token
  * could read over REST: it may follow a DM only with `dms:read` (or

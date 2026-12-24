@@ -2,6 +2,7 @@
 import { useAuth } from './hooks/useAuth';
 import { AuthForm } from './components/AuthForm';
 import { TwoFactorChallenge } from './components/TwoFactorChallenge';
+import { KeyBackupRecovery } from './components/KeyBackupRecovery';
 import { ChatView } from './components/ChatView';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { I18nProvider } from './i18n/I18nProvider';
@@ -21,6 +22,8 @@ export function App() {
     loading,
     error,
     twoFactorChallenge,
+    keyRecovery,
+    finishKeyRecovery,
     login,
     complete2fa,
     register,
@@ -55,6 +58,8 @@ export function App() {
         <FrontDoor onComeIn={() => setCameIn(true)} />
       ) : !actor ? (
         <AuthForm onLogin={login} onRegister={register} error={error} />
+      ) : keyRecovery ? (
+        <KeyBackupRecovery recovery={keyRecovery} onDone={finishKeyRecovery} />
       ) : needsOnboarding ? (
         <OnboardingWizard actor={actor} onComplete={updateActor} />
       ) : (

@@ -17,6 +17,8 @@ import QRCode from 'qrcode';
 import { actorLikeType } from '../actor-kind.ts';
 import { checkInvite, consumeInvite, isEmptyInstance, registrationInfo } from '../registration.ts';
 import { INVITE_LOOKUP_RATE_LIMIT, LOGIN_RATE_LIMIT, REGISTER_RATE_LIMIT } from '../rate-limit.ts';
+import { dmKeyBackups } from '../db/schema/dm-key-backups.ts';
+import { KEY_BACKUP_OFF, isKeyBackupBlob, keyBackupOff, storeKeyBackup } from '../key-backup.ts';
 
 /** Thrown inside the register transaction when the invite's last use
  *  went to someone else between the check and the insert. */
@@ -334,15 +336,17 @@ export default async function authRoutes(fastify: FastifyInstance) {
     },
   );
 
-  // Change password
-  fastify.put<{ Body: { currentPassword: string; newPassword: string } }>(
+  // Change password. `keyBackup` is this device's DM key wrapped with the new password
+  // (docs/dm-key-login-backup.md): the hash and the backup change in one transaction, so the
+  // backup is never left under a password that no longer signs in.
+  fastify.put<{ Body: { currentPassword: string; newPassword: string; keyBackup?: unknown } }>(
     '/auth/password',
     async (request, reply) => {
       if (!request.actor) {
         return reply.status(401).send({ error: 'Not authenticated' });
       }
 
-      const { currentPassword, newPassword } = request.body;
+      const { currentPassword, newPassword, keyBackup } = request.body ?? {};
 
       if (!currentPassword || !newPassword) {
         return reply.status(400).send({ error: 'Current and new passwords are required' });
@@ -361,12 +365,87 @@ export default async function authRoutes(fastify: FastifyInstance) {
         return reply.status(403).send({ error: 'Current password is incorrect' });
       }
 
-      const newHash = await argon2.hash(newPassword);
-      await db.update(actors).set({ passwordHash: newHash }).where(eq(actors.id, request.actor.id));
+      if (keyBackup !== undefined && !isKeyBackupBlob(keyBackup)) {
+        return reply.status(400).send({ error: 'keyBackup must be a DM key backup line' });
+      }
 
+      const actorId = request.actor.id;
+      const newHash = await argon2.hash(newPassword);
+      // A person who turned the backup off keeps it off, whatever a client sends.
+      const storeBackup = typeof keyBackup === 'string' && !keyBackupOff(request.actor.properties);
+      await db.transaction(async (tx) => {
+        await tx.update(actors).set({ passwordHash: newHash }).where(eq(actors.id, actorId));
+        if (storeBackup) await storeKeyBackup(tx, actorId, keyBackup);
+      });
+
+      return { ok: true, keyBackupStored: storeBackup };
+    },
+  );
+
+  // The DM key backup: the person's keypair, wrapped in their browser with their password.
+  // Their own session only: agent tokens never reach these (they aren't in the scope map, and
+  // each route refuses a token itself too).
+  fastify.get('/auth/key-backup', async (request, reply) => {
+    if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
+    if (request.agentScopes) return reply.status(403).send({ error: 'Only the person reads this' });
+    const [row] = await db
+      .select({ blob: dmKeyBackups.blob })
+      .from(dmKeyBackups)
+      .where(eq(dmKeyBackups.actorId, request.actor.id))
+      .limit(1);
+    if (!row) {
+      return reply
+        .status(404)
+        .send({ error: 'No DM key backup', off: keyBackupOff(request.actor.properties) });
+    }
+    return { blob: row.blob };
+  });
+
+  // `currentPassword` is optional: Settings sends it when turning the backup on, so a mistyped
+  // password can't leave a backup that won't open. Sign-in has just checked it.
+  fastify.put<{ Body: { blob?: unknown; currentPassword?: unknown } }>(
+    '/auth/key-backup',
+    async (request, reply) => {
+      if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
+      if (request.agentScopes)
+        return reply.status(403).send({ error: 'Only the person sets this' });
+      const blob = request.body?.blob;
+      if (!isKeyBackupBlob(blob)) {
+        return reply
+          .status(400)
+          .send({ error: 'blob must be a babelr-dm-key-v1: line of at most 8 KB' });
+      }
+      const currentPassword = request.body?.currentPassword;
+      if (currentPassword !== undefined) {
+        const hash = request.actor.passwordHash;
+        if (
+          typeof currentPassword !== 'string' ||
+          !hash ||
+          !(await argon2.verify(hash, currentPassword))
+        ) {
+          return reply.status(403).send({ error: 'That password is incorrect' });
+        }
+      }
+      await storeKeyBackup(db, request.actor.id, blob);
       return { ok: true };
     },
   );
+
+  fastify.delete('/auth/key-backup', async (request, reply) => {
+    if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
+    if (request.agentScopes) return reply.status(403).send({ error: 'Only the person sets this' });
+    const actorId = request.actor.id;
+    await db.transaction(async (tx) => {
+      await tx.delete(dmKeyBackups).where(eq(dmKeyBackups.actorId, actorId));
+      await tx
+        .update(actors)
+        .set({
+          properties: sql`coalesce(${actors.properties}, '{}'::jsonb) || ${JSON.stringify({ [KEY_BACKUP_OFF]: true })}::jsonb`,
+        })
+        .where(eq(actors.id, actorId));
+    });
+    return { ok: true };
+  });
 
   fastify.post('/auth/logout', async (request, reply) => {
     await fastify.destroySession(request, reply);

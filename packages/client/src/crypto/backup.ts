@@ -58,6 +58,40 @@ async function wrappingKey(
   );
 }
 
+/**
+ * Wraps keypairs with `passphrase` under one fresh salt: the PBKDF2 work is done once, here.
+ * What it holds is a non-extractable AES key, not the passphrase, so sign-in can keep one for a
+ * moment (a stranded backup waiting for the previous password) without keeping the password.
+ * Each wrap still gets its own IV.
+ */
+export async function keyWrapper(
+  passphrase: string,
+  iterations = ITERATIONS,
+): Promise<(keyPair: CryptoKeyPair) => Promise<string>> {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const key = await wrappingKey(passphrase, salt, iterations);
+  return async (keyPair) => {
+    const payload = JSON.stringify({
+      publicKey: await crypto.subtle.exportKey('jwk', keyPair.publicKey),
+      privateKey: await crypto.subtle.exportKey('jwk', keyPair.privateKey),
+    });
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const ct = await crypto.subtle.encrypt(
+      { name: 'AES-GCM', iv },
+      key,
+      new TextEncoder().encode(payload),
+    );
+    return (
+      PREFIX +
+      b64(
+        new TextEncoder().encode(
+          JSON.stringify({ i: iterations, s: b64(salt), v: b64(iv), c: b64(ct) }),
+        ),
+      )
+    );
+  };
+}
+
 /** The keypair as one line, encrypted with `passphrase`. */
 export async function exportKeyBackup(
   keyPair: CryptoKeyPair,
@@ -67,26 +101,7 @@ export async function exportKeyBackup(
   if (passphrase.length < MIN_PASSPHRASE) {
     throw new BackupError('short', `Use a passphrase of at least ${MIN_PASSPHRASE} characters.`);
   }
-  const payload = JSON.stringify({
-    publicKey: await crypto.subtle.exportKey('jwk', keyPair.publicKey),
-    privateKey: await crypto.subtle.exportKey('jwk', keyPair.privateKey),
-  });
-  const salt = crypto.getRandomValues(new Uint8Array(16));
-  const iv = crypto.getRandomValues(new Uint8Array(12));
-  const key = await wrappingKey(passphrase, salt, iterations);
-  const ct = await crypto.subtle.encrypt(
-    { name: 'AES-GCM', iv },
-    key,
-    new TextEncoder().encode(payload),
-  );
-  return (
-    PREFIX +
-    b64(
-      new TextEncoder().encode(
-        JSON.stringify({ i: iterations, s: b64(salt), v: b64(iv), c: b64(ct) }),
-      ),
-    )
-  );
+  return (await keyWrapper(passphrase, iterations))(keyPair);
 }
 
 /** The keypair from a backup line. Throws BackupError on a bad line or passphrase. */
@@ -98,6 +113,14 @@ export async function importKeyBackup(text: string, passphrase: string): Promise
   try {
     parts = JSON.parse(new TextDecoder().decode(unb64(line.slice(PREFIX.length))));
   } catch {
+    throw new BackupError(
+      'format',
+      'That backup is incomplete or damaged. Copy the whole line again.',
+    );
+  }
+  // The count comes from the line, which may now come from the server: bound it, so a line can't
+  // make this tab run PBKDF2 for minutes.
+  if (!Number.isInteger(parts.i) || parts.i < 1000 || parts.i > 10_000_000) {
     throw new BackupError(
       'format',
       'That backup is incomplete or damaged. Copy the whole line again.',

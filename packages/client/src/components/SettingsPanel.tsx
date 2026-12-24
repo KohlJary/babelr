@@ -10,6 +10,8 @@ import { TwoFactorSettings } from './TwoFactorSettings';
 import { LinkPhone } from './LinkPhone';
 import { FrontDoorSetting } from '../house/FrontDoor';
 import { NewPasswordField } from './NewPasswordField';
+import { changePasswordWithBackup } from '../crypto/login-backup';
+import { loginBackupDeps } from '../hooks/useE2E';
 import { TabbedView } from './TabbedView';
 import { AgentsTab } from './AgentsTab';
 import { ConnectTab } from './ConnectTab';
@@ -403,8 +405,16 @@ function AccountTab({
     setPwSubmitting(true);
     setPwStatus(null);
     try {
-      await api.changePassword(currentPw, newPw);
-      setPwStatus(t('settings.passwordChanged'));
+      // With this device's DM key, the key saved with the password changes with it, in one request.
+      const outcome = await changePasswordWithBackup(currentPw, newPw, {
+        ...loginBackupDeps,
+        changePassword: api.changePassword,
+      });
+      setPwStatus(
+        outcome.kind === 'stale'
+          ? `${t('settings.passwordChanged')}. ${t('keyBackup.stale')}`
+          : t('settings.passwordChanged'),
+      );
       setCurrentPw('');
       setNewPw('');
     } catch (err) {
