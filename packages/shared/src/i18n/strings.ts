@@ -904,29 +904,20 @@ export const UI_STRINGS = {
   'e2eKey.linkUnlock': 'Unlock DMs',
   'e2eKey.linkWrongCode': "That code doesn't open this link. Check it against the other screen.",
   'e2eKey.linkDone': 'DMs on this device are unlocked.',
-  // A new device: bring the DM key over from another one (crypto/pairing.ts, NewDeviceKey)
-  'newDevice.title': 'This is a new device. Bring your messages over?',
-  'newDevice.body':
-    'Your direct messages are encrypted with a key that lives on your other devices. Bring it here to read them.',
-  'newDevice.pair': 'I have Babelr open on another device',
-  'newDevice.pairHint': 'Approve it there. Nothing to type.',
-  'newDevice.fresh': 'Start fresh on this device',
-  'newDevice.freshHint':
-    "Makes a new key here. Older direct messages won't open on this device, and your other devices won't open new ones until you bring this key to them.",
-  'newDevice.freshDone': "New key made. Older direct messages won't open on this device.",
-  'newDevice.restoreLink': 'Restore from a backup line',
-  'newDevice.notNow': 'Not now',
-  'newDevice.waiting':
+  // Pair from another device: Settings › Messages › DM key (crypto/pairing.ts, DMKeyPair)
+  'pairing.settingsTitle': 'Pair from another device',
+  'pairing.settingsHint':
+    "On a device that doesn't have your DM key yet: ask one of your signed-in devices that does. It shows a banner to approve, and the key comes over sealed for this device only. Nothing to type.",
+  'pairing.start': 'Pair from another device',
+  'pairing.waiting':
     'On your other device, approve the request when it shows this code. Check that the codes match.',
-  'newDevice.qrHint': "Or scan this with the other device's camera to go straight to the approval.",
-  'newDevice.fallback':
-    'Not showing up there? On that device, open Settings › Messages › DM key › Link a phone.',
-  'newDevice.expired': 'That request ran out or was turned down. Start again?',
-  'newDevice.again': 'Start again',
-  'newDevice.done': 'Your DM key is here. Your messages open on this device now.',
+  'pairing.qrHint': "Or scan this with the other device's camera to go straight to the approval.",
+  'pairing.expired': 'That request ran out or was turned down. Start again?',
+  'pairing.again': 'Start again',
+  'pairing.done': 'Your DM key is here. Your messages open on this device now.',
   // The other side: a device that has the key approves (PairingApproval)
   'pairing.ask': 'A new device wants your DM key: {code}. Approve?',
-  'pairing.askHint': 'Approve only if this is the code on the device you just signed in on.',
+  'pairing.askHint': 'Approve only if this is the code showing on your other device.',
   'pairing.approve': 'Approve',
   'pairing.deny': 'Deny',
   'pairing.approved': 'Sent. Your new device has your DM key.',

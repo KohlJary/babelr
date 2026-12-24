@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { UI_STRINGS } from '@babelr/shared';
+import { readFileSync } from 'node:fs';
 import type { PairingRequestView, PublicEcJwk, SealedKey } from '@babelr/shared';
 import {
   PairingError,
@@ -24,8 +24,7 @@ import type { DeviceKeyDeps } from './device-key';
 import { generateKeyPair, exportPublicKeyJWK, deriveSharedKey } from './keys';
 import { encryptMessage } from './encrypt';
 import { decryptMessage } from './decrypt';
-import { NewDeviceKey } from '../components/NewDeviceKey';
-import type { E2EContext } from '../hooks/useE2E';
+import { DMKeyPair } from '../components/DMKeyPair';
 
 /** A stand-in for the server's relay, with its semantics: single use, gone once taken. */
 function memoryRelay() {
@@ -205,7 +204,7 @@ describe('first sign-in on a device', () => {
     expect(kd.deps.setPublicKey).not.toHaveBeenCalled();
   });
 
-  it('start fresh makes a new key, publishes it, and says older DMs will not open', async () => {
+  it('claiming a key here (start over) makes a new one and publishes it', async () => {
     const elsewhere = await generateKeyPair();
     const kd = keyDeps();
     const before = await exportPublicKeyJWK(elsewhere.publicKey);
@@ -215,20 +214,22 @@ describe('first sign-in on a device', () => {
     const mine = await exportPublicKeyJWK(pair.publicKey);
     expect(kd.published()).toEqual(mine);
     expect(mine.x).not.toBe(before.x);
+  });
+});
 
-    // What the screen says, on the button and once it's done.
-    expect(UI_STRINGS['newDevice.freshHint']).toMatch(
-      /Older direct messages won't open on this device/,
-    );
-    expect(UI_STRINGS['newDevice.freshDone']).toMatch(
-      /Older direct messages won't open on this device/,
-    );
-    const e2e = { keyState: 'missing' } as E2EContext;
-    const html = renderToStaticMarkup(createElement(NewDeviceKey, { e2e, onDismiss: () => {} }));
-    expect(html).toContain('This is a new device. Bring your messages over?');
-    expect(html).toContain('I have Babelr open on another device');
-    expect(html).toContain('Start fresh on this device');
-    expect(html).toContain('Older direct messages won&#x27;t open on this device');
-    expect(html).toContain('Restore from a backup line');
+describe('where pairing lives', () => {
+  it('is a Settings option under Messages › DM key, beside Link a phone', () => {
+    const html = renderToStaticMarkup(createElement(DMKeyPair));
+    expect(html).toContain('<h4>Pair from another device</h4>');
+    expect(html).toContain('>Pair from another device</button>');
+    const tab = readFileSync(new URL('../components/DMSettingsTab.tsx', import.meta.url), 'utf8');
+    expect(tab).toMatch(/<DMKeyLink \/>\s*<DMKeyPair \/>/);
+  });
+
+  it('is not an onboarding step: first sign-in never shows it', () => {
+    for (const f of ['../components/OnboardingWizard.tsx', '../components/ChatView.tsx']) {
+      const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+      expect(src, f).not.toMatch(/DMKeyPair|NewDeviceKey|pairThisDevice/);
+    }
   });
 });

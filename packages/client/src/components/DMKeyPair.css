@@ -1,0 +1,22 @@
+/* SPDX-License-Identifier: MIT */
+/* Settings › Messages › DM key › Pair from another device (DMKeyPair.tsx), and the approval
+   banner on the device that has the key (PairingApproval.tsx). */
+.dm-key-pair-waiting {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.5rem 0;
+}
+.dm-key-pair-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  user-select: all;
+}
+.dm-key-pair-qr {
+  background: #fff;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}

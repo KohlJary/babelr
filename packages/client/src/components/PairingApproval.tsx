@@ -7,7 +7,7 @@ import { loadKeyPair } from '../crypto';
 import { clearWantedPairing, pairingCode, sealForPairing, wantedPairing } from '../crypto/pairing';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
-import './NewDeviceKey.css';
+import './DMKeyPair.css';
 
 /** A request with the code worked out here from its key, not the one the server claims. */
 interface Shown {

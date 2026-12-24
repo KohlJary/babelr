@@ -5,10 +5,11 @@
  *
  * - `settleKey`: on startup. An account with no key anywhere gets one quietly (no question to
  *   answer: there's nothing older to lose). An account whose key is on another device gets
- *   'missing', and the new-device panel (NewDeviceKey) asks how to bring it over.
+ *   'missing', and the existing E2EKeyBanner says so (a backup line, a QR link, or pairing in
+ *   Settings › Messages › DM key bring it over).
  * - `adoptPair`: a keypair brought here (pairing, a backup line, a QR link) becomes this
  *   device's, and the account's again if a newer key had replaced it.
- * - `startFresh`: a new key here, published as the account's. Older DMs won't open here.
+ * - `startFresh`: a new key here, published as the account's (useE2E.claimKeyHere).
  */
 import { keySetup } from './setup';
 

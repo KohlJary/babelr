@@ -16,7 +16,8 @@ import { adoptPair, settleKey, startFresh } from '../crypto/device-key';
 import type { DeviceKeyDeps } from '../crypto/device-key';
 import * as api from '../api';
 
-const deviceKeyDeps: DeviceKeyDeps = {
+/** The real dependencies of crypto/device-key.ts: IndexedDB and the server. */
+export const deviceKeyDeps: DeviceKeyDeps = {
   loadKeyPair,
   saveKeyPair,
   generateKeyPair,
@@ -25,6 +26,10 @@ const deviceKeyDeps: DeviceKeyDeps = {
   getUserPublicKey: api.getUserPublicKey,
   setPublicKey: api.setPublicKey,
 };
+
+/** Fired on window when something outside this hook (Settings › Messages › DM key › pairing)
+ *  brought a key to this device: the hook settles again and DMs open without a reload. */
+export const DM_KEY_CHANGED = 'babelr:dm-key-changed';
 
 export interface E2EContext {
   ready: boolean;
@@ -80,7 +85,7 @@ export function useE2E(): E2EContext {
   // On mount: decide what to do with this device's key (crypto/device-key.ts).
   // The account's key is never replaced without asking.
   useEffect(() => {
-    (async () => {
+    const settle = async () => {
       try {
         const settled = await settleKey(deviceKeyDeps);
         if (settled.state === 'ready') {
@@ -88,6 +93,7 @@ export function useE2E(): E2EContext {
         } else if (settled.state === 'mismatch') {
           // Keep reading with what we have (older DMs may open), but say so.
           privateKeyRef.current = settled.pair.privateKey;
+          sharedKeyCache.current.clear();
           setReady(true);
           setKeyState('mismatch');
         } else {
@@ -97,7 +103,11 @@ export function useE2E(): E2EContext {
         console.error('E2E initialization failed:', err);
         setKeyState('failed');
       }
-    })();
+    };
+    void settle();
+    const onChanged = () => void settle();
+    window.addEventListener(DM_KEY_CHANGED, onChanged);
+    return () => window.removeEventListener(DM_KEY_CHANGED, onChanged);
   }, [adopt]);
 
   const restoreKeyPair = useCallback(
