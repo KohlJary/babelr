@@ -14,6 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@babelr/plugin-arcade": "^0.1.0",
     "@babelr/plugin-blinds": "^0.1.0",
     "@babelr/plugin-deck": "^0.1.0",
     "@babelr/plugin-hello": "^0.1.0",

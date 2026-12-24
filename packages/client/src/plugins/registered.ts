@@ -11,6 +11,11 @@ import type { PluginManifest, PluginClientApi } from '@babelr/plugin-sdk';
  * Keep alphabetized.
  */
 
+// arcade's manifest.ts reads its token and config with node:fs.
+import {
+  clientManifest as arcadeManifest,
+  setupClient as arcadeSetupClient,
+} from '@babelr/plugin-arcade/client-entry';
 import helloManifest from '@babelr/plugin-hello';
 import pollsManifest from '@babelr/plugin-polls';
 import pmManifest from '@babelr/plugin-project-management';
@@ -66,6 +71,7 @@ export interface RegisteredPlugin {
 }
 
 export const registeredPlugins: RegisteredPlugin[] = [
+  { manifest: arcadeManifest, setupClient: arcadeSetupClient },
   { manifest: blindsManifest, setupClient: blindsSetupClient },
   { manifest: deckManifest, setupClient: deckSetupClient },
   { manifest: helloManifest },

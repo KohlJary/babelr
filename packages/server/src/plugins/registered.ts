@@ -13,6 +13,7 @@ import type { PluginManifest } from '@babelr/plugin-sdk';
  * Keep the list alphabetized.
  */
 
+import arcadeManifest from '@babelr/plugin-arcade';
 import blindsManifest from '@babelr/plugin-blinds';
 import deckManifest from '@babelr/plugin-deck';
 import helloManifest from '@babelr/plugin-hello';
@@ -28,6 +29,7 @@ import daybookManifest from '@babelr/plugin-daybook';
 import remembersManifest from '@babelr/plugin-remembers';
 
 const manifests: PluginManifest[] = [
+  arcadeManifest,
   blindsManifest,
   deckManifest,
   helloManifest,

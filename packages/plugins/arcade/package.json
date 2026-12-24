@@ -1,0 +1,29 @@
+{
+  "name": "@babelr/plugin-arcade",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "main": "./manifest.ts",
+  "types": "./manifest.ts",
+  "exports": {
+    ".": "./manifest.ts",
+    "./client-entry": "./client-entry.ts",
+    "./client": "./client.tsx",
+    "./sharing": "./sharing.ts",
+    "./sync": "./sync.ts"
+  },
+  "dependencies": {
+    "@babelr/plugin-sdk": "*",
+    "@babelr/shared": "*",
+    "@babelr/plugin-panel": "*",
+    "drizzle-orm": "^0.39.3"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.0.0",
+    "react": "^19.0.0"
+  }
+}

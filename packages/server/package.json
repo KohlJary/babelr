@@ -15,6 +15,7 @@
     "dump:i18n": "tsx --env-file=../../.env src/scripts/dump-ui-translations.ts"
   },
   "dependencies": {
+    "@babelr/plugin-arcade": "^0.1.0",
     "@babelr/plugin-blinds": "^0.1.0",
     "@babelr/plugin-deck": "^0.1.0",
     "@babelr/plugin-hello": "^0.1.0",
