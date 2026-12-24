@@ -7,7 +7,7 @@ import {
   onKeyBackupRewrap,
   setKeyBackupRewrap,
 } from '../hooks/keyBackupRewrap';
-import { setKeyBackupNotice } from '../hooks/keyBackupNotice';
+import { setKeyBackupNotice, setSavedCopyStale } from '../hooks/keyBackupNotice';
 import { useT } from '../i18n/I18nProvider';
 
 /**
@@ -40,12 +40,15 @@ export function KeyBackupRewrapPrompt() {
   };
 
   return (
-    <div className="verification-banner" role="alertdialog">
+    <div className="verification-banner verification-banner-wrap" role="alertdialog">
       <span className="verification-banner-text">{t('keyBackup.rewrapTitle')}</span>
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void run(() => rewrapAfterKeyChange(password, loginBackupDeps), 'keyBackup.rewrapDone');
+          void run(async () => {
+            await rewrapAfterKeyChange(password, loginBackupDeps);
+            setSavedCopyStale(false);
+          }, 'keyBackup.rewrapDone');
         }}
       >
         <input

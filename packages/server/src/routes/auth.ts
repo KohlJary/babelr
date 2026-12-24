@@ -431,6 +431,28 @@ export default async function authRoutes(fastify: FastifyInstance) {
     },
   );
 
+  // Is this the account's current password? Checks only, writes nothing: "Open my saved copy"
+  // asks before it treats a copy that won't open as made with an older password, so a typo
+  // isn't mistaken for a password change. Rate limited like sign-in.
+  fastify.post<{ Body: { password?: unknown } }>(
+    '/auth/password/check',
+    { config: { rateLimit: LOGIN_RATE_LIMIT } },
+    async (request, reply) => {
+      if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
+      if (request.agentScopes)
+        return reply.status(403).send({ error: 'Only the person checks this' });
+      const password = request.body?.password;
+      if (typeof password !== 'string' || !password) {
+        return reply.status(400).send({ error: 'password is required' });
+      }
+      const hash = request.actor.passwordHash;
+      if (!hash || !(await argon2.verify(hash, password))) {
+        return reply.status(403).send({ error: 'That password is incorrect' });
+      }
+      return { ok: true };
+    },
+  );
+
   fastify.delete('/auth/key-backup', async (request, reply) => {
     if (!request.actor) return reply.status(401).send({ error: 'Not authenticated' });
     if (request.agentScopes) return reply.status(403).send({ error: 'Only the person sets this' });

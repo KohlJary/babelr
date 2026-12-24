@@ -877,6 +877,10 @@ export const UI_STRINGS = {
     "Your DM key is on another device, so your direct messages won't open here. Bring it over with a backup from that device (Settings › Messages › DM key), or start a new key here.",
   'e2eKey.mismatch':
     "Another device replaced your DM key, so new direct messages won't open here. Bring that key over with a backup from the other device, or make this device's key yours again.",
+  'e2eKey.missingSaved':
+    "Your DM key is on another device, so your direct messages won't open here. It's also saved with your password: open your saved copy, or bring it from a device that has it.",
+  'e2eKey.mismatchSaved':
+    "Another device replaced your DM key, so new direct messages won't open here. If the new key is saved with your password, open your saved copy; or bring it from the other device.",
   'e2eKey.bringKey': 'Bring my key here',
   'e2eKey.startOver': 'Start a new key here',
   'e2eKey.useThisDevice': "Use this device's key",
@@ -912,6 +916,7 @@ export const UI_STRINGS = {
   'keyBackup.previousPassword': 'Previous password',
   'keyBackup.open': 'Open it',
   'keyBackup.wrongPrevious': "That password doesn't open it either.",
+  'keyBackup.wrongCurrent': 'That password is incorrect.',
   'keyBackup.useThisDevice': "Save this device's key instead",
   'keyBackup.notNow': 'Not now',
   'keyBackup.notNowHint':

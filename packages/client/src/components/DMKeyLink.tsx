@@ -4,6 +4,7 @@ import QRCode from 'qrcode';
 import { LINK_SHOW_MS, loadKeyPair, makeLink } from '../crypto';
 import { fetchLinkBase } from '../crypto/link';
 import { useT } from '../i18n/I18nProvider';
+import { DM_KEY_CHANGED } from '../hooks/useE2E';
 import './DMKeyLink.css';
 
 /** Settings › Messages › DM key: a QR the phone's camera opens, and the code to type there
@@ -13,6 +14,17 @@ export function DMKeyLink() {
   const [shown, setShown] = useState<{ qr: string; code: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Nothing to link from a device without the key; shown again when one arrives.
+  const [keyHere, setKeyHere] = useState(false);
+  useEffect(() => {
+    const load = () =>
+      loadKeyPair()
+        .then((p) => setKeyHere(!!p))
+        .catch(() => setKeyHere(false));
+    void load();
+    window.addEventListener(DM_KEY_CHANGED, load);
+    return () => window.removeEventListener(DM_KEY_CHANGED, load);
+  }, []);
 
   useEffect(() => {
     if (!shown) return;
@@ -38,6 +50,8 @@ export function DMKeyLink() {
       setBusy(false);
     }
   };
+
+  if (!keyHere) return null;
 
   return (
     <div className="dm-key-link">

@@ -583,6 +583,47 @@ body {
   opacity: 0.5;
   cursor: not-allowed;
 }
+/* The DM key banner holds forms (a saved copy to open, a previous password): it wraps on
+   every width, and its parts shrink instead of pushing the page sideways. */
+.verification-banner-wrap {
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.verification-banner-wrap .verification-banner-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.key-backup-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.key-backup-inline > .verification-banner-text {
+  flex: 1 1 100%;
+}
+.key-backup-inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  flex: 1 1 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.key-backup-inline-form input {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-width: 20rem;
+}
 /* Two-factor authentication ----------------------------------------- */
 .auth-hint {
   color: #94a3b8;

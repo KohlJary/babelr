@@ -32,6 +32,8 @@ function account() {
     puts: [] as Array<{ blob: string; currentPassword?: string }>,
     publishes: 0,
     deletes: 0,
+    password: PW,
+    passwordChecks: 0,
     passwordChanges: [] as Array<{ current: string; next: string; keyBackup?: string }>,
   };
   function device(initial: CryptoKeyPair | null = null) {
@@ -52,7 +54,15 @@ function account() {
         server.published = jwk;
       },
       getKeyBackup: async () => ({ blob: server.backup, off: server.off }),
+      checkPassword: async (pw) => {
+        server.passwordChecks++;
+        return pw === server.password;
+      },
       putKeyBackup: async (blob, currentPassword) => {
+        // As the server does: a currentPassword that isn't the current one writes nothing.
+        if (currentPassword !== undefined && currentPassword !== server.password) {
+          throw new Error('That password is incorrect');
+        }
         server.puts.push({ blob, currentPassword });
         server.backup = blob;
       },
@@ -63,6 +73,7 @@ function account() {
       },
       changePassword: async (current, next, keyBackup) => {
         server.passwordChanges.push({ current, next, keyBackup });
+        server.password = next;
         if (keyBackup) server.backup = keyBackup;
       },
       iterations: FAST,
@@ -432,6 +443,22 @@ describe('"Open my saved copy" on a signed-in device without the key', () => {
     expect((await openSavedCopy(PW, tab.deps)).kind).toBe('restored');
     expect(await fp(tab.here.key!)).toBe(await fp(first.here.key!));
     expect(server.puts).toHaveLength(1);
+  });
+
+  it('a typo in the current password says so, and is never taken for an older password', async () => {
+    const { server, device } = account();
+    const first = device();
+    await signInBackup(PW, first.deps);
+    const saved = server.backup;
+    const tab = device();
+    expect((await openSavedCopy('correct horse battery stapel', tab.deps)).kind).toBe(
+      'wrong-password',
+    );
+    expect(tab.here.key).toBeNull();
+    expect(server.backup).toBe(saved);
+    // The right one then opens it directly: no previous-password step.
+    expect((await openSavedCopy(PW, tab.deps)).kind).toBe('restored');
+    expect(server.passwordChecks).toBe(2);
   });
 
   it('after "Not now": the previous password, and the re-wrap is checked against the current one', async () => {

@@ -21,6 +21,8 @@ export interface LoginBackupDeps extends DeviceKeyDeps {
   getKeyBackup: () => Promise<{ blob: string | null; off: boolean }>;
   /** `currentPassword`, when given, is checked by the server first (Settings' turn-on). */
   putKeyBackup: (blob: string, currentPassword?: string) => Promise<void>;
+  /** Whether this is the account's current password (the server checks; nothing is written). */
+  checkPassword: (password: string) => Promise<boolean>;
   /** Turn the backup off: the server deletes its copy and remembers the choice. */
   deleteKeyBackup: () => Promise<void>;
   /** PBKDF2 iterations for new wraps; tests make it small. Default: backup.ts's 600,000. */
@@ -59,7 +61,9 @@ export type SignInOutcome =
   /** The backup isn't a readable line at all. Nothing touched. */
   | { kind: 'unreadable' }
   /** Nothing to save: the key is on another device and there's no backup. */
-  | { kind: 'none' };
+  | { kind: 'none' }
+  /** "Open my saved copy" only: that isn't the current password. Nothing read or written. */
+  | { kind: 'wrong-password' };
 
 export interface StrandedRecovery {
   /** This device holds the published key, so "save this device's key instead" is a real choice. */
@@ -298,14 +302,16 @@ export async function dropStaleBackup(deps: LoginBackupDeps): Promise<void> {
 
 /**
  * Settings and the keyless banner, once signed in: "Open my saved copy". The person types their
- * current password; every write this makes is checked against it on the server, so a mistyped
- * one can't leave the copy under the wrong password. A copy made with an older password comes
- * back as 'stranded', with the previous-password step.
+ * current password, and the server confirms it first: only then is a copy that won't open one
+ * made with an older password ('stranded', with the previous-password step). Without that check
+ * a typo looked like a password change: the person was sent to the previous-password step, and
+ * the re-save was refused after the key had already been stored. Every write is checked too.
  */
 export async function openSavedCopy(
   password: string,
   deps: LoginBackupDeps,
 ): Promise<SignInOutcome> {
+  if (!(await deps.checkPassword(password))) return { kind: 'wrong-password' };
   return signInBackup(password, {
     ...deps,
     putKeyBackup: (blob) => deps.putKeyBackup(blob, password),

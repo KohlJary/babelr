@@ -338,3 +338,37 @@ describe('PUT /auth/password with keyBackup', () => {
     expect(await row(pat.body.id)).toBeNull();
   });
 });
+
+describe('POST /auth/password/check', () => {
+  const check = (headers: Record<string, string>, password: unknown) =>
+    app.inject({ method: 'POST', url: '/auth/password/check', headers, payload: { password } });
+
+  it('says whether it is the current password, and writes nothing', async () => {
+    const pat = await createTestUser(app, 'pat');
+    const blob = await wrap(await newPair(), PASSWORD);
+    await putBackup({ cookie: pat.cookie }, blob);
+
+    expect((await check({ cookie: pat.cookie }, PASSWORD)).statusCode).toBe(200);
+    const wrong = await check({ cookie: pat.cookie }, 'test-password-12charz');
+    expect(wrong.statusCode).toBe(403);
+    expect(JSON.parse(wrong.body).error).toBe('That password is incorrect');
+    expect((await check({ cookie: pat.cookie }, '')).statusCode).toBe(400);
+
+    expect((await row(pat.body.id))!.blob).toBe(blob);
+    expect((await login('pat@test.babelr.local', PASSWORD)).statusCode).toBe(200);
+  });
+
+  it('checks the caller only: signed out 401, agent tokens 403', async () => {
+    const pat = await createTestUser(app, 'pat');
+    expect((await check({}, PASSWORD)).statusCode).toBe(401);
+    const token = await agentToken(pat.cookie);
+    const byToken = await check({ authorization: `Bearer ${token}` }, PASSWORD);
+    expect(byToken.statusCode).toBe(403);
+    // Refused as a token, not merely because the agent has no password to match.
+    expect(JSON.parse(byToken.body).error).not.toBe('That password is incorrect');
+    // Another account's password is not this one's.
+    const sam = await createTestUser(app, 'sam');
+    await changePassword(sam.cookie, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+    expect((await check({ cookie: pat.cookie }, NEW_PASSWORD)).statusCode).toBe(403);
+  });
+});

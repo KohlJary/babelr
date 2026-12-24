@@ -835,6 +835,17 @@ export async function putKeyBackup(blob: string, currentPassword?: string): Prom
   });
 }
 
+/** Whether `password` is the account's current one. Checks only; writes nothing. */
+export async function checkPassword(password: string): Promise<boolean> {
+  try {
+    await apiFetch('/auth/password/check', { method: 'POST', body: JSON.stringify({ password }) });
+    return true;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 403) return false;
+    throw err;
+  }
+}
+
 export async function deleteKeyBackup(): Promise<void> {
   await apiFetch('/auth/key-backup', { method: 'DELETE' });
 }

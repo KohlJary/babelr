@@ -36,6 +36,7 @@ export const loginBackupDeps: LoginBackupDeps = {
   getKeyBackup: api.getKeyBackup,
   putKeyBackup: api.putKeyBackup,
   deleteKeyBackup: api.deleteKeyBackup,
+  checkPassword: api.checkPassword,
 };
 
 /** Fired on window when something outside this hook (Settings › Messages › DM key › pairing)

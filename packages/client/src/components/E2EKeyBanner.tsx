@@ -2,7 +2,12 @@
 import { useEffect, useState } from 'react';
 import type { E2EContext } from '../hooks/useE2E';
 import { useT } from '../i18n/I18nProvider';
-import { keyBackupNotice, onKeyBackupNotice, setKeyBackupNotice } from '../hooks/keyBackupNotice';
+import {
+  keyBackupNotice,
+  onKeyBackupNotice,
+  savedCopyStale,
+  setKeyBackupNotice,
+} from '../hooks/keyBackupNotice';
 import * as api from '../api';
 import { KeyBackupRewrapPrompt } from './KeyBackupRewrapPrompt';
 import { OpenSavedCopy } from './OpenSavedCopy';
@@ -25,7 +30,15 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState(keyBackupNotice);
-  useEffect(() => onKeyBackupNotice(() => setNotice(keyBackupNotice())), []);
+  const [stale, setStale] = useState(savedCopyStale);
+  useEffect(
+    () =>
+      onKeyBackupNotice(() => {
+        setNotice(keyBackupNotice());
+        setStale(savedCopyStale());
+      }),
+    [],
+  );
   // Whether there's a copy saved with the password to open, on a device without the key.
   const keyless = e2e.keyState === 'missing' || e2e.keyState === 'mismatch';
   const [hasSaved, setHasSaved] = useState(false);
@@ -41,8 +54,11 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
     };
   }, [keyless]);
 
+  // A copy worth opening: one exists, and this tab hasn't found it stale.
+  const canOpenSaved = hasSaved && !stale;
+
   const noticeLine = notice && (
-    <div className="verification-banner" role="status">
+    <div className="verification-banner verification-banner-wrap" role="status">
       <span className="verification-banner-text">{t(notice)}</span>
       <button
         type="button"
@@ -83,9 +99,17 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
     <>
       <KeyBackupRewrapPrompt />
       {noticeLine}
-      <div className="verification-banner" role="status">
+      <div className="verification-banner verification-banner-wrap" role="status">
         <span className="verification-banner-text">
-          {t(e2e.keyState === 'missing' ? 'e2eKey.missing' : 'e2eKey.mismatch')}
+          {t(
+            e2e.keyState === 'missing'
+              ? canOpenSaved
+                ? 'e2eKey.missingSaved'
+                : 'e2eKey.missing'
+              : canOpenSaved
+                ? 'e2eKey.mismatchSaved'
+                : 'e2eKey.mismatch',
+          )}
         </span>
         {restoring ? (
           <form
@@ -128,7 +152,7 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
           </form>
         ) : (
           <>
-            {hasSaved && <OpenSavedCopy buttonClass="verification-banner-btn" />}
+            {canOpenSaved && <OpenSavedCopy buttonClass="verification-banner-btn" />}
             <button
               type="button"
               className="verification-banner-btn"

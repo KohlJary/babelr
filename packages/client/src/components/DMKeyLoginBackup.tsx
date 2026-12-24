@@ -6,6 +6,12 @@ import { loginBackupDeps } from '../hooks/useE2E';
 import { useT } from '../i18n/I18nProvider';
 import { loadKeyPair } from '../crypto';
 import { onKeyBackupRewrap } from '../hooks/keyBackupRewrap';
+import {
+  keyBackupNotice,
+  onKeyBackupNotice,
+  savedCopyStale,
+  setSavedCopyStale,
+} from '../hooks/keyBackupNotice';
 import { DM_KEY_CHANGED } from '../hooks/useE2E';
 import { KeyBackupRewrapPrompt } from './KeyBackupRewrapPrompt';
 import { OpenSavedCopy } from './OpenSavedCopy';
@@ -25,6 +31,18 @@ export function DMKeyLoginBackup() {
   const [error, setError] = useState<string | null>(null);
 
   const [keyHere, setKeyHere] = useState(true);
+  // What the last open, sign-in or key change came to, said here too: the banner is behind
+  // Settings, and the "Open my saved copy" button unmounts once the key arrives.
+  const [notice, setNotice] = useState(keyBackupNotice);
+  const [stale, setStale] = useState(savedCopyStale);
+  useEffect(
+    () =>
+      onKeyBackupNotice(() => {
+        setNotice(keyBackupNotice());
+        setStale(savedCopyStale());
+      }),
+    [],
+  );
 
   // Again whenever the key or the saved copy changes elsewhere (a new key, pairing, the prompt).
   useEffect(() => {
@@ -62,6 +80,7 @@ export function DMKeyLoginBackup() {
   const turnOn = () =>
     run(async () => {
       await turnBackupOn(password, loginBackupDeps);
+      setSavedCopyStale(false);
       setPassword('');
       setAsking(false);
       setSaved(true);
@@ -85,7 +104,10 @@ export function DMKeyLoginBackup() {
       )}
       <p className="settings-hint">{t('keyBackup.threat')}</p>
       <KeyBackupRewrapPrompt />
-      {saved === true && !keyHere && <OpenSavedCopy buttonClass="agents-unsuspend" />}{' '}
+      {notice && <p className="settings-hint">{t(notice)}</p>}
+      {saved === true && !keyHere && !stale && (
+        <OpenSavedCopy buttonClass="agents-unsuspend" />
+      )}{' '}
       {saved === true && (
         <button type="button" className="agents-unsuspend" disabled={busy} onClick={turnOff}>
           {t('keyBackup.turnOff')}

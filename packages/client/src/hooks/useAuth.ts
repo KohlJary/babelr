@@ -5,7 +5,7 @@ import * as api from '../api';
 import { signInBackup } from '../crypto/login-backup';
 import type { StrandedRecovery } from '../crypto/login-backup';
 import { loginBackupDeps } from './useE2E';
-import { setKeyBackupNotice } from './keyBackupNotice';
+import { tellKeyBackupOutcome } from './keyBackupNotice';
 
 /**
  * The DM key saved with the password (crypto/login-backup.ts), run while the password is still
@@ -16,9 +16,7 @@ async function bringKeyWithPassword(password: string): Promise<StrandedRecovery 
   try {
     const outcome = await signInBackup(password, loginBackupDeps);
     if (outcome.kind === 'stranded') return outcome.recovery;
-    if (outcome.kind === 'conflict') setKeyBackupNotice('keyBackup.conflict');
-    if (outcome.kind === 'unreadable') setKeyBackupNotice('keyBackup.unreadable');
-    if (outcome.kind === 'stale-backup') setKeyBackupNotice('keyBackup.staleBackup');
+    tellKeyBackupOutcome(outcome, false);
   } catch (err) {
     console.warn('DM key backup at sign-in failed:', err);
   }
