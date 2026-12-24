@@ -42,17 +42,29 @@ backup off) and move it between devices by pairing.
 On sign-in with a password (the AuthForm path, after any 2FA step), with the password
 still in memory:
 
+The account's published public key is the truth. Compare fingerprints (SHA-256 of the
+public JWK's canonical form) of the published key, this device's key, and the backup's key
+once unwrapped.
+
 | This device | Server backup | Then |
 |---|---|---|
 | has a key | none | wrap it with the password and PUT |
-| has a key | exists | nothing (a later password change re-wraps) |
-| no key | exists | GET, unwrap, store, publish nothing (the public key is already published) |
+| has a key, matches published | opens, matches | nothing |
+| has a key, matches published | opens, doesn't match | re-wrap this device's key and PUT |
+| has a key, doesn't match | opens, matches published | replace the local key with the backup's |
+| has a key | opens, neither matches | say so plainly; touch nothing |
+| no key | opens | store it, publish nothing (the public key is already published) |
 | no key | none | the existing quiet path makes a key; wrap and PUT |
-| no key | exists, won't unwrap | say so plainly ("your saved key was made with an older password"); offer pairing or a fresh key; never overwrite the backup on its own |
+| any | exists, won't unwrap | offer "enter your previous password" first; on success re-wrap with the current password and PUT. Then pairing or a fresh key. Never overwrite the backup on its own |
 
 - Registration: once the key is made, wrap and PUT.
-- Password change (`PUT /auth/password`): the client has the new password, so it re-wraps
-  and PUTs the new blob after the change succeeds.
+- Password change (`PUT /auth/password`):
+  - With a local key, the client wraps it with the new password before the change and sends
+    the new blob in the same request. The server swaps the password hash and the blob in
+    one transaction, so a crash can't leave a backup under the wrong password.
+  - With no local key, the change goes through and the UI says plainly: "your saved DM key
+    still uses your old password; you'll be asked for it on your next sign-in". The
+    previous-password row above then covers it.
 - SSO sign-ins have no password, so there's no backup; pairing or the key line is the way.
 - Settings › Messages › DM key: "Saved with your password" (on or off), with the
   threat-model line. Off deletes the server copy.
@@ -64,6 +76,16 @@ still in memory:
 - The server stores only `babelr-dm-key-v1:` ciphertext: no JWK fields, and the key's
   `d` is never in the request or the row.
 - A password change re-wraps: the old password no longer opens it, and the new one does.
+- The change and the new blob land together, or neither does.
+- Mismatched fingerprints, both ways: a stale backup is replaced by this device's key; a
+  stale local key is replaced by the backup's; neither matching touches nothing.
+- A stranded backup (password changed from a device with no key) opens with the previous
+  password and is re-wrapped with the current one.
 - Turning it off deletes the row.
 - Agent tokens get 403. Another account gets nothing.
 - A red-check for each.
+
+## Follow-up
+
+Argon2id (WASM) for the wrap instead of PBKDF2, which is the weak link against a GPU
+attack on a stolen database. The `v1:` prefix leaves room for a `v2:` format.
