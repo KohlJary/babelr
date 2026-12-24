@@ -1,6 +1,8 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from 'workbox-core';
-import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching';
+import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from 'workbox-precaching';
+import { NavigationRoute, registerRoute } from 'workbox-routing';
+import { NOT_APP, navigationStrategy } from './sw-navigation';
 
 declare const self: ServiceWorkerGlobalScope;
 
@@ -12,6 +14,14 @@ void self.skipWaiting();
 clientsClaim();
 cleanupOutdatedCaches();
 
+// Page loads go network first (sw-navigation.ts), registered before the precache's own route
+// so the precached index.html answers a page load only as the offline or slow-network fallback.
+registerRoute(
+  new NavigationRoute(
+    navigationStrategy(() => matchPrecache('/index.html')),
+    { denylist: [NOT_APP] },
+  ),
+);
 // Precache the app shell (injected by vite-plugin-pwa at build time)
 precacheAndRoute(self.__WB_MANIFEST);
 
