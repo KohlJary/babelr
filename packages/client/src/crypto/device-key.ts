@@ -48,13 +48,16 @@ export async function settleKey(deps: DeviceKeyDeps): Promise<Settled> {
   return { state: 'missing' };
 }
 
-export async function adoptPair(pair: CryptoKeyPair, deps: DeviceKeyDeps): Promise<void> {
+/** Returns whether the account's published key changed (a saved copy may now be stale). */
+export async function adoptPair(pair: CryptoKeyPair, deps: DeviceKeyDeps): Promise<boolean> {
   await deps.saveKeyPair(pair);
   const jwk = await deps.exportJwk(pair.publicKey);
   const me = await deps.getMe();
   const { publicKey: onServer } = await deps.getUserPublicKey(me.id);
   // The brought key is the account's unless it's older than a replacement: then it becomes it again.
-  if (keySetup(jwk, onServer ?? null) !== 'ready') await deps.setPublicKey(jwk);
+  if (keySetup(jwk, onServer ?? null) === 'ready') return false;
+  await deps.setPublicKey(jwk);
+  return true;
 }
 
 export async function startFresh(deps: DeviceKeyDeps): Promise<CryptoKeyPair> {

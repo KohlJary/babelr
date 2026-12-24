@@ -18,6 +18,7 @@ async function bringKeyWithPassword(password: string): Promise<StrandedRecovery 
     if (outcome.kind === 'stranded') return outcome.recovery;
     if (outcome.kind === 'conflict') setKeyBackupNotice('keyBackup.conflict');
     if (outcome.kind === 'unreadable') setKeyBackupNotice('keyBackup.unreadable');
+    if (outcome.kind === 'stale-backup') setKeyBackupNotice('keyBackup.staleBackup');
   } catch (err) {
     console.warn('DM key backup at sign-in failed:', err);
   }

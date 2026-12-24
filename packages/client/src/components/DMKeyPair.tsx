@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import type { WsServerMessage } from '@babelr/shared';
 import { useWebSocket } from '../hooks/useWebSocket';
-import { DM_KEY_CHANGED, deviceKeyDeps } from '../hooks/useE2E';
-import { adoptPair } from '../crypto/device-key';
+import { DM_KEY_CHANGED, loginBackupDeps } from '../hooks/useE2E';
+import { adoptBrought } from '../crypto/login-backup';
+import { setKeyBackupRewrap } from '../hooks/keyBackupRewrap';
 import { fetchLinkBase } from '../crypto/link';
 import { pairThisDevice, pairingUrl } from '../crypto/pairing';
 import type { PairingHandle } from '../crypto/pairing';
@@ -97,8 +98,9 @@ export function DMKeyPair() {
           if (handle.current !== h) return;
           handle.current = null;
           try {
-            await adoptPair(arrived, deviceKeyDeps);
+            const { backupNeedsPassword } = await adoptBrought(arrived, loginBackupDeps);
             window.dispatchEvent(new Event(DM_KEY_CHANGED));
+            if (backupNeedsPassword) setKeyBackupRewrap(true);
             setView({ kind: 'done' });
           } catch (err) {
             setError(err instanceof Error ? err.message : String(err));

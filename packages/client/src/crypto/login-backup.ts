@@ -13,7 +13,7 @@
  * is testable without IndexedDB or a server. useAuth wires in the real ones.
  */
 import { BackupError, importKeyBackup, keyWrapper } from './backup';
-import { settleKey } from './device-key';
+import { adoptPair, settleKey, startFresh } from './device-key';
 import type { DeviceKeyDeps } from './device-key';
 
 export interface LoginBackupDeps extends DeviceKeyDeps {
@@ -21,6 +21,8 @@ export interface LoginBackupDeps extends DeviceKeyDeps {
   getKeyBackup: () => Promise<{ blob: string | null; off: boolean }>;
   /** `currentPassword`, when given, is checked by the server first (Settings' turn-on). */
   putKeyBackup: (blob: string, currentPassword?: string) => Promise<void>;
+  /** Turn the backup off: the server deletes its copy and remembers the choice. */
+  deleteKeyBackup: () => Promise<void>;
   /** PBKDF2 iterations for new wraps; tests make it small. Default: backup.ts's 600,000. */
   iterations?: number;
 }
@@ -49,6 +51,9 @@ export type SignInOutcome =
   | { kind: 'restored' }
   /** Neither this device's key nor the backup's is the published one. Nothing touched. */
   | { kind: 'conflict' }
+  /** This device had no key, and the backup holds an older key than the published one (a key
+   *  was made or brought somewhere without updating it). Nothing stored, nothing touched. */
+  | { kind: 'stale-backup' }
   /** The backup won't open with this password. Nothing touched; `recovery` asks first. */
   | { kind: 'stranded'; recovery: StrandedRecovery }
   /** The backup isn't a readable line at all. Nothing touched. */
@@ -94,15 +99,18 @@ async function reconcile(
   deps: LoginBackupDeps,
 ): Promise<{ outcome: SignInOutcome; backupHolds: CryptoKeyPair }> {
   const { local, published } = here;
+  const fpB = await fpOf(opened.publicKey, deps);
+  // An account with no published key has no truth to measure against: only agreement counts.
+  const fpP = published ? await fingerprint(published) : null;
   if (!local) {
+    // An older key than the account's would open old DMs and none of the new ones, and the
+    // banner would call it "replaced": store nothing, and leave the copy for the person to decide.
+    if (fpP && fpB !== fpP) return { outcome: { kind: 'stale-backup' }, backupHolds: opened };
     // Publish nothing: the account's public key is already published.
     await deps.saveKeyPair(opened);
     return { outcome: { kind: 'restored' }, backupHolds: opened };
   }
-  const fpB = await fpOf(opened.publicKey, deps);
   const fpL = await fpOf(local.publicKey, deps);
-  // An account with no published key has no truth to measure against: only agreement counts.
-  const fpP = published ? await fingerprint(published) : null;
   const localOk = fpP ? fpL === fpP : fpL === fpB;
   const backupOk = fpP ? fpB === fpP : fpL === fpB;
   if (localOk && backupOk) return { outcome: { kind: 'kept' }, backupHolds: opened };
@@ -179,8 +187,15 @@ async function strandedRecovery(
       // Look again: the device may have changed while the prompt was up.
       const now = await keysHere(deps);
       const { outcome, backupHolds } = await reconcile(opened, now, async () => current, deps);
-      // Whatever it settled on, the backup ends up under the current password.
-      if (outcome.kind !== 'rewrapped') await deps.putKeyBackup(await current(backupHolds));
+      // When it holds the account's key, it ends up under the current password. A stale or
+      // conflicting copy is left exactly as it is: rewrapping it would only make it look current.
+      if (
+        outcome.kind === 'restored' ||
+        outcome.kind === 'kept' ||
+        outcome.kind === 'replaced-local'
+      ) {
+        await deps.putKeyBackup(await current(backupHolds));
+      }
       return outcome;
     },
     saveThisDevicesKey: async () => {
@@ -239,4 +254,60 @@ export async function turnBackupOn(password: string, deps: LoginBackupDeps): Pro
     throw new BackupError('format', "This device's DM key isn't your account's current key.");
   }
   await deps.putKeyBackup(await (await keyWrapper(password, deps.iterations))(local), password);
+}
+
+/**
+ * After a key is made or brought here and published as the account's (a fresh key, "use this
+ * device's key", pairing, a QR link, a backup line), the saved copy holds the old key. None of
+ * those paths has the password, so the caller asks for it: `rewrapAfterKeyChange` with it, or
+ * `dropStaleBackup` if the person declines.
+ */
+export async function backupNeedsRewrap(deps: LoginBackupDeps): Promise<boolean> {
+  const backup = await deps.getKeyBackup();
+  return !backup.off && !!backup.blob;
+}
+
+/** A new key here (useE2E.claimKeyHere), and whether the saved copy now needs the password. */
+export async function claimFresh(
+  deps: LoginBackupDeps,
+): Promise<{ pair: CryptoKeyPair; backupNeedsPassword: boolean }> {
+  const pair = await startFresh(deps);
+  return { pair, backupNeedsPassword: await backupNeedsRewrap(deps) };
+}
+
+/** A key brought here (pairing, a QR link, a backup line). The saved copy only needs the
+ *  password if this changed the published key; bringing the account's own key changes nothing. */
+export async function adoptBrought(
+  pair: CryptoKeyPair,
+  deps: LoginBackupDeps,
+): Promise<{ backupNeedsPassword: boolean }> {
+  const published = await adoptPair(pair, deps);
+  return { backupNeedsPassword: published && (await backupNeedsRewrap(deps)) };
+}
+
+/** The person gave their password: the saved copy now holds this device's (the account's) key. */
+export async function rewrapAfterKeyChange(password: string, deps: LoginBackupDeps): Promise<void> {
+  await turnBackupOn(password, deps);
+}
+
+/** The person declined: a copy of the old key is worse than none, so it goes, and the backup is
+ *  off until they turn it on again. */
+export async function dropStaleBackup(deps: LoginBackupDeps): Promise<void> {
+  await deps.deleteKeyBackup();
+}
+
+/**
+ * Settings and the keyless banner, once signed in: "Open my saved copy". The person types their
+ * current password; every write this makes is checked against it on the server, so a mistyped
+ * one can't leave the copy under the wrong password. A copy made with an older password comes
+ * back as 'stranded', with the previous-password step.
+ */
+export async function openSavedCopy(
+  password: string,
+  deps: LoginBackupDeps,
+): Promise<SignInOutcome> {
+  return signInBackup(password, {
+    ...deps,
+    putKeyBackup: (blob) => deps.putKeyBackup(blob, password),
+  });
 }

@@ -3,6 +3,9 @@ import { useEffect, useState } from 'react';
 import type { E2EContext } from '../hooks/useE2E';
 import { useT } from '../i18n/I18nProvider';
 import { keyBackupNotice, onKeyBackupNotice, setKeyBackupNotice } from '../hooks/keyBackupNotice';
+import * as api from '../api';
+import { KeyBackupRewrapPrompt } from './KeyBackupRewrapPrompt';
+import { OpenSavedCopy } from './OpenSavedCopy';
 
 /**
  * Shown when this device can't open the account's DMs: the key is on another
@@ -23,6 +26,20 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState(keyBackupNotice);
   useEffect(() => onKeyBackupNotice(() => setNotice(keyBackupNotice())), []);
+  // Whether there's a copy saved with the password to open, on a device without the key.
+  const keyless = e2e.keyState === 'missing' || e2e.keyState === 'mismatch';
+  const [hasSaved, setHasSaved] = useState(false);
+  useEffect(() => {
+    if (!keyless) return;
+    let live = true;
+    api
+      .getKeyBackup()
+      .then((b) => live && setHasSaved(!!b.blob))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [keyless]);
 
   const noticeLine = notice && (
     <div className="verification-banner" role="status">
@@ -37,7 +54,14 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
     </div>
   );
 
-  if (e2e.keyState !== 'missing' && e2e.keyState !== 'mismatch') return noticeLine || null;
+  if (!keyless) {
+    return (
+      <>
+        <KeyBackupRewrapPrompt />
+        {noticeLine}
+      </>
+    );
+  }
 
   const run = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -57,6 +81,7 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
 
   return (
     <>
+      <KeyBackupRewrapPrompt />
       {noticeLine}
       <div className="verification-banner" role="status">
         <span className="verification-banner-text">
@@ -103,6 +128,7 @@ export function E2EKeyBanner({ e2e }: { e2e: E2EContext }) {
           </form>
         ) : (
           <>
+            {hasSaved && <OpenSavedCopy buttonClass="verification-banner-btn" />}
             <button
               type="button"
               className="verification-banner-btn"

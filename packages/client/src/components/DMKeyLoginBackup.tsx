@@ -4,6 +4,11 @@ import * as api from '../api';
 import { turnBackupOn } from '../crypto/login-backup';
 import { loginBackupDeps } from '../hooks/useE2E';
 import { useT } from '../i18n/I18nProvider';
+import { loadKeyPair } from '../crypto';
+import { onKeyBackupRewrap } from '../hooks/keyBackupRewrap';
+import { DM_KEY_CHANGED } from '../hooks/useE2E';
+import { KeyBackupRewrapPrompt } from './KeyBackupRewrapPrompt';
+import { OpenSavedCopy } from './OpenSavedCopy';
 
 /**
  * Settings › Messages › DM key: "Saved with your password", on or off, with what that does and
@@ -19,11 +24,26 @@ export function DMKeyLoginBackup() {
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [keyHere, setKeyHere] = useState(true);
+
+  // Again whenever the key or the saved copy changes elsewhere (a new key, pairing, the prompt).
   useEffect(() => {
-    api
-      .getKeyBackup()
-      .then((b) => setSaved(!!b.blob))
-      .catch(() => setError(t('keyBackup.loadFailed')));
+    const load = () => {
+      api
+        .getKeyBackup()
+        .then((b) => setSaved(!!b.blob))
+        .catch(() => setError(t('keyBackup.loadFailed')));
+      loadKeyPair()
+        .then((p) => setKeyHere(!!p))
+        .catch(() => {});
+    };
+    load();
+    window.addEventListener(DM_KEY_CHANGED, load);
+    const offRewrap = onKeyBackupRewrap(load);
+    return () => {
+      window.removeEventListener(DM_KEY_CHANGED, load);
+      offRewrap();
+    };
   }, [t]);
 
   const run = async (fn: () => Promise<void>) => {
@@ -48,12 +68,14 @@ export function DMKeyLoginBackup() {
       setStatus(t('keyBackup.saved'));
     });
 
-  const turnOff = () =>
-    run(async () => {
+  const turnOff = () => {
+    if (!window.confirm(t('keyBackup.turnOffConfirm'))) return;
+    void run(async () => {
       await api.deleteKeyBackup();
       setSaved(false);
       setStatus(t('keyBackup.deleted'));
     });
+  };
 
   return (
     <>
@@ -62,13 +84,10 @@ export function DMKeyLoginBackup() {
         <p className="settings-hint">{t(saved ? 'keyBackup.on' : 'keyBackup.offState')}</p>
       )}
       <p className="settings-hint">{t('keyBackup.threat')}</p>
+      <KeyBackupRewrapPrompt />
+      {saved === true && !keyHere && <OpenSavedCopy buttonClass="agents-unsuspend" />}{' '}
       {saved === true && (
-        <button
-          type="button"
-          className="agents-unsuspend"
-          disabled={busy}
-          onClick={() => void turnOff()}
-        >
+        <button type="button" className="agents-unsuspend" disabled={busy} onClick={turnOff}>
           {t('keyBackup.turnOff')}
         </button>
       )}
@@ -96,7 +115,14 @@ export function DMKeyLoginBackup() {
             </button>
           </form>
         ) : (
-          <button type="button" className="agents-unsuspend" onClick={() => setAsking(true)}>
+          <button
+            type="button"
+            className="agents-unsuspend"
+            onClick={() => {
+              setStatus(null);
+              setAsking(true);
+            }}
+          >
             {t('keyBackup.turnOn')}
           </button>
         ))}

@@ -887,7 +887,9 @@ export const UI_STRINGS = {
   'e2eKey.restore': 'Restore',
   'e2eKey.sectionTitle': 'DM key',
   'e2eKey.sectionBody':
-    'Direct messages are end-to-end encrypted with a key that lives in this browser only. To read them on another device, make a backup here and restore it there. The backup is protected only by its passphrase, so keep the two apart.',
+    "Direct messages are end-to-end encrypted with your DM key, and each device needs its own copy of it. A device gets it by signing in with your password when it's saved with your password (below), by pairing with a device that has it, or from a backup line. The server can't read your messages either way.",
+  'e2eKey.noKeyToBackUp':
+    "This device doesn't have your DM key, so there's nothing to back up from here.",
   'e2eKey.makeBackup': 'Make a backup',
   'e2eKey.backupReady':
     'Copy this line to your other device. It works with the passphrase you chose.',
@@ -913,7 +915,7 @@ export const UI_STRINGS = {
   'keyBackup.useThisDevice': "Save this device's key instead",
   'keyBackup.notNow': 'Not now',
   'keyBackup.notNowHint':
-    'The saved copy stays as it is. You can bring your key over by pairing, or start a fresh one, from Settings › Messages › DM key.',
+    'The saved copy stays as it is. You can come back to it with "Open my saved copy" in the banner or in Settings › Messages › DM key.',
   'keyBackup.conflict':
     "The DM key saved with your password isn't your account's current key, and neither is this device's, so both were left as they are. Pair with the device that has your current key.",
   'keyBackup.unreadable':
@@ -921,6 +923,22 @@ export const UI_STRINGS = {
   'keyBackup.stale':
     "Your saved DM key still uses your old password; you'll be asked for it on your next sign-in.",
   'keyBackup.dismiss': 'OK',
+  'keyBackup.staleBackup':
+    "The copy saved with your password holds an older DM key than your account's current one, so it wasn't used and was left as it is. Pair with a device that has your current key.",
+  'keyBackup.rewrapTitle':
+    'Your DM key changed, and the copy saved with your password still holds the old one. Enter your password to save the new key.',
+  'keyBackup.rewrapSave': 'Save the new key',
+  'keyBackup.rewrapDecline': "Don't save it",
+  'keyBackup.rewrapDone': 'Saved. The copy saved with your password holds your current key now.',
+  'keyBackup.removedStale':
+    'Your saved copy was removed because it held your old key; turn it back on to save the new one.',
+  'keyBackup.openSaved': 'Open my saved copy',
+  'keyBackup.openSavedHint':
+    "Enter your current password. If the copy was made with an older one, you'll be asked for that next.",
+  'keyBackup.opened': 'Your DM key is here. Your messages open on this device now.',
+  'keyBackup.nothingSaved': "There's no copy of your DM key saved with your password.",
+  'keyBackup.turnOffConfirm':
+    "Delete the copy of your DM key saved with your password? Signing in on a new device won't bring your DMs until you turn it back on.",
   // A phone by QR (crypto/link.ts, DMKeyLink, LinkKeyPrompt)
   'e2eKey.linkTitle': 'Link a phone',
   'e2eKey.linkButton': 'Link a phone',

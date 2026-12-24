@@ -3,8 +3,13 @@
 // in-memory server and devices, with the real wrap format and real keys.
 import { describe, it, expect } from 'vitest';
 import {
+  adoptBrought,
   changePasswordWithBackup,
+  claimFresh,
+  dropStaleBackup,
   fingerprint,
+  openSavedCopy,
+  rewrapAfterKeyChange,
   signInBackup,
   turnBackupOn,
   type LoginBackupDeps,
@@ -26,6 +31,7 @@ function account() {
     off: false,
     puts: [] as Array<{ blob: string; currentPassword?: string }>,
     publishes: 0,
+    deletes: 0,
     passwordChanges: [] as Array<{ current: string; next: string; keyBackup?: string }>,
   };
   function device(initial: CryptoKeyPair | null = null) {
@@ -49,6 +55,11 @@ function account() {
       putKeyBackup: async (blob, currentPassword) => {
         server.puts.push({ blob, currentPassword });
         server.backup = blob;
+      },
+      deleteKeyBackup: async () => {
+        server.deletes++;
+        server.backup = null;
+        server.off = true;
       },
       changePassword: async (current, next, keyBackup) => {
         server.passwordChanges.push({ current, next, keyBackup });
@@ -315,5 +326,124 @@ describe('Settings: turning it on', () => {
     await expect(turnBackupOn(PW, device(await generateKeyPair()).deps)).rejects.toThrow();
     await expect(turnBackupOn(PW, device().deps)).rejects.toThrow();
     expect(server.puts).toHaveLength(1);
+  });
+});
+
+describe('a key made or brought here while the backup is on', () => {
+  it('a fresh device never restores a saved copy older than the published key', async () => {
+    // The reported repro: backup on, a keyless device presses "Start a new key here", the copy
+    // isn't updated, and a fresh device signs in.
+    const { server, device } = account();
+    const first = device();
+    await signInBackup(PW, first.deps);
+    const saved = server.backup;
+    const keyless = device();
+    const { pair } = await claimFresh(keyless.deps); // the prompt ignored
+    const phone = device();
+    expect((await signInBackup(PW, phone.deps)).kind).toBe('stale-backup');
+    expect(phone.here.key).toBeNull();
+    expect(server.backup).toBe(saved);
+    expect(server.puts).toHaveLength(1);
+    expect(server.published).toEqual(await exportPublicKeyJWK(pair.publicKey));
+  });
+
+  it('a stale copy opened with the previous password is left as it is', async () => {
+    const { server, device } = account();
+    const published = await generateKeyPair();
+    server.published = await exportPublicKeyJWK(published.publicKey);
+    const saved = await savedWith(await generateKeyPair(), 'the old password');
+    server.backup = saved;
+    const dev = device();
+    const out = await signInBackup(PW, dev.deps);
+    if (out.kind !== 'stranded') throw new Error(`expected stranded, got ${out.kind}`);
+    expect((await out.recovery.withPreviousPassword('the old password')).kind).toBe('stale-backup');
+    expect(dev.here.key).toBeNull();
+    expect(server.backup).toBe(saved);
+    expect(server.puts).toHaveLength(0);
+  });
+
+  it('"Start a new key here": asks for the password, then the copy holds the new key', async () => {
+    const { server, device } = account();
+    await signInBackup(PW, device().deps);
+    const keyless = device();
+    const { pair, backupNeedsPassword } = await claimFresh(keyless.deps);
+    expect(backupNeedsPassword).toBe(true);
+    await rewrapAfterKeyChange(PW, keyless.deps);
+    expect(server.puts.at(-1)!.currentPassword).toBe(PW); // the server checks it
+    expect(await savedFp(server.backup, PW)).toBe(await fp(pair));
+    const phone = device();
+    expect((await signInBackup(PW, phone.deps)).kind).toBe('restored');
+    expect(await fp(phone.here.key!)).toBe(await fp(pair));
+  });
+
+  it('"Use this device\'s key" (an older key made current again) asks too', async () => {
+    const { server, device } = account();
+    const old = await generateKeyPair();
+    const current = await generateKeyPair();
+    server.published = await exportPublicKeyJWK(current.publicKey);
+    server.backup = await savedWith(current, PW);
+    const dev = device(old);
+    const { backupNeedsPassword } = await claimFresh(dev.deps);
+    expect(backupNeedsPassword).toBe(true);
+    expect(server.published).toEqual(await exportPublicKeyJWK(old.publicKey));
+  });
+
+  it('declining deletes the stale copy, and nothing old is restored afterwards', async () => {
+    const { server, device } = account();
+    await signInBackup(PW, device().deps);
+    const keyless = device();
+    await claimFresh(keyless.deps);
+    await dropStaleBackup(keyless.deps);
+    expect(server.deletes).toBe(1);
+    expect(server.backup).toBeNull();
+    const phone = device();
+    expect((await signInBackup(PW, phone.deps)).kind).toBe('off');
+    expect(phone.here.key).toBeNull();
+  });
+
+  it('with no saved copy (or it turned off), a new key asks for nothing', async () => {
+    const { server, device } = account();
+    server.published = await exportPublicKeyJWK((await generateKeyPair()).publicKey);
+    expect((await claimFresh(device().deps)).backupNeedsPassword).toBe(false);
+    server.backup = 'babelr-dm-key-v1:AAAA';
+    server.off = true;
+    expect((await claimFresh(device().deps)).backupNeedsPassword).toBe(false);
+  });
+
+  it('pairing, a QR link or a key line: only a key that changes the published one asks', async () => {
+    const { server, device } = account();
+    const first = device();
+    await signInBackup(PW, first.deps);
+    // Bringing the account's own key (the usual pairing): the copy is still right.
+    expect((await adoptBrought(first.here.key!, device().deps)).backupNeedsPassword).toBe(false);
+    // Bringing an older key, which becomes the account's again: the copy is now stale.
+    const older = await generateKeyPair();
+    expect((await adoptBrought(older, device().deps)).backupNeedsPassword).toBe(true);
+    expect(server.published).toEqual(await exportPublicKeyJWK(older.publicKey));
+  });
+});
+
+describe('"Open my saved copy" on a signed-in device without the key', () => {
+  it('brings the key with the current password', async () => {
+    const { server, device } = account();
+    const first = device();
+    await signInBackup(PW, first.deps);
+    const tab = device();
+    expect((await openSavedCopy(PW, tab.deps)).kind).toBe('restored');
+    expect(await fp(tab.here.key!)).toBe(await fp(first.here.key!));
+    expect(server.puts).toHaveLength(1);
+  });
+
+  it('after "Not now": the previous password, and the re-wrap is checked against the current one', async () => {
+    const { server, device } = account();
+    const first = device();
+    await signInBackup(PW, first.deps);
+    await changePasswordWithBackup(PW, NEW_PW, device().deps); // stranded
+    const tab = device();
+    const out = await openSavedCopy(NEW_PW, tab.deps);
+    if (out.kind !== 'stranded') throw new Error(`expected stranded, got ${out.kind}`);
+    expect((await out.recovery.withPreviousPassword(PW)).kind).toBe('restored');
+    expect(server.puts.at(-1)!.currentPassword).toBe(NEW_PW);
+    expect(await savedFp(server.backup, NEW_PW)).toBe(await fp(first.here.key!));
   });
 });

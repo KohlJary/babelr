@@ -12,7 +12,9 @@ import {
   loadKeyPair,
   importKeyBackup,
 } from '../crypto';
-import { adoptPair, settleKey, startFresh } from '../crypto/device-key';
+import { settleKey } from '../crypto/device-key';
+import { adoptBrought, claimFresh } from '../crypto/login-backup';
+import { setKeyBackupRewrap } from './keyBackupRewrap';
 import type { DeviceKeyDeps } from '../crypto/device-key';
 import type { LoginBackupDeps } from '../crypto/login-backup';
 import * as api from '../api';
@@ -33,6 +35,7 @@ export const loginBackupDeps: LoginBackupDeps = {
   ...deviceKeyDeps,
   getKeyBackup: api.getKeyBackup,
   putKeyBackup: api.putKeyBackup,
+  deleteKeyBackup: api.deleteKeyBackup,
 };
 
 /** Fired on window when something outside this hook (Settings › Messages › DM key › pairing)
@@ -120,8 +123,9 @@ export function useE2E(): E2EContext {
 
   const restoreKeyPair = useCallback(
     async (pair: CryptoKeyPair) => {
-      await adoptPair(pair, deviceKeyDeps);
+      const { backupNeedsPassword } = await adoptBrought(pair, loginBackupDeps);
       adopt(pair);
+      if (backupNeedsPassword) setKeyBackupRewrap(true);
     },
     [adopt],
   );
@@ -134,7 +138,9 @@ export function useE2E(): E2EContext {
   );
 
   const claimKeyHere = useCallback(async () => {
-    adopt(await startFresh(deviceKeyDeps));
+    const { pair, backupNeedsPassword } = await claimFresh(loginBackupDeps);
+    adopt(pair);
+    if (backupNeedsPassword) setKeyBackupRewrap(true);
   }, [adopt]);
 
   const getSharedKey = useCallback(
