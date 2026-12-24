@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -20,6 +20,18 @@ const proxyWsTarget = proxyHttpTarget.replace(/^http/, 'ws');
 // testing and never collide with real traffic.
 const allowedHosts = ['localhost', '127.0.0.1', 'babelr-a.local', 'babelr-b.local'];
 
+// The files this build wrote. dist keeps earlier builds' chunks (emptyOutDir below), and the
+// precache globs match those too: on 2026-12-24 the live worker listed 207 index bundles, 121 MiB,
+// that a phone had to download before a new build could take over. Only this build's go in.
+const thisBuild = new Set<string>();
+const recordBuild: Plugin = {
+  name: 'babelr-record-build',
+  apply: 'build',
+  generateBundle(_, bundle) {
+    for (const file of Object.keys(bundle)) thisBuild.add(file);
+  },
+};
+
 export default defineConfig({
   build: {
     // Keep the previous build's chunks. The service worker can serve an
@@ -32,6 +44,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    recordBuild,
     VitePWA({
       strategies: 'injectManifest',
       srcDir: 'src',
@@ -64,6 +77,17 @@ export default defineConfig({
         // HTML + fonts + images are enough for offline shell.
         globPatterns: ['**/*.{css,html,woff2,svg,png}', 'assets/index-*.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        manifestTransforms: [
+          (entries) =>
+            thisBuild.size === 0
+              ? { manifest: entries, warnings: ['no build recorded: precaching every match'] }
+              : {
+                  manifest: entries.filter(
+                    (e) => !e.url.startsWith('assets/') || thisBuild.has(e.url),
+                  ),
+                  warnings: [],
+                },
+        ],
       },
     }),
   ],
