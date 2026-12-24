@@ -18,6 +18,7 @@ import {
   clearWantedPairing,
 } from './pairing';
 import type { RelayDeps } from './pairing';
+import { linkBase } from './link';
 import { adoptPair, settleKey, startFresh } from './device-key';
 import type { DeviceKeyDeps } from './device-key';
 import { generateKeyPair, exportPublicKeyJWK, deriveSharedKey } from './keys';
@@ -179,6 +180,10 @@ describe('pairing a new device', () => {
     expect(wantedPairing()).toEqual({ id: 'abc-123', code: 'ABCD-EFGH' });
     clearWantedPairing();
     expect(pairFromHash('#link-key=x')).toBeNull();
+    // Built on the server's public URL (fetchLinkBase), never a localhost page origin.
+    expect(pairingUrl(linkBase('https://chat.example/', 'http://localhost:5173'), 'r', 'C')).toBe(
+      'https://chat.example/#pair=r.C',
+    );
   });
 });
 

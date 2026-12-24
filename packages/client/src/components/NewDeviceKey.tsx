@@ -5,6 +5,7 @@ import type { WsServerMessage } from '@babelr/shared';
 import type { E2EContext } from '../hooks/useE2E';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { pairThisDevice, pairingUrl } from '../crypto/pairing';
+import { fetchLinkBase } from '../crypto/link';
 import type { PairingHandle } from '../crypto/pairing';
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
@@ -97,7 +98,10 @@ export function NewDeviceKey({ e2e, onDismiss }: { e2e: E2EContext; onDismiss: (
           }),
       });
       handle.current = h;
-      const qr = await QRCode.toDataURL(pairingUrl(window.location.origin, h.id, h.code), {
+      // The server's public URL, never this page's origin: a laptop on localhost mustn't hand
+      // a phone a localhost link (crypto/link.ts).
+      const base = await fetchLinkBase();
+      const qr = await QRCode.toDataURL(pairingUrl(base, h.id, h.code), {
         errorCorrectionLevel: 'M',
         margin: 2,
         width: 240,
