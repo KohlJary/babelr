@@ -40,7 +40,7 @@ export async function linkPayload(
   });
 }
 
-/** Settings › Account: show this browser's DM key as a QR code for the
+/** Settings › Account › Pair the house app: show this browser's DM key as a QR code for the
  *  house phone app. Drawn here, never sent anywhere; hidden again on click. */
 export function LinkPhone({ actor }: LinkPhoneProps) {
   const t = useT();

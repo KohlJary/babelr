@@ -87,3 +87,26 @@ export const INVITE_LOOKUP_RATE_LIMIT = {
   timeWindow: '1 minute',
   keyGenerator: authRateLimitKey,
 };
+
+/**
+ * Pairing a new device (routes/pairing.ts), per signed-in account (the
+ * routes refuse anyone else): asking for the DM key 5 times in 10
+ * minutes, approving 10 times. A person pairs a device now and then; a
+ * stolen session spamming the account's other screens with asks, or
+ * hammering approvals, shouldn't get far.
+ */
+function pairingKey(request: FastifyRequest): string {
+  return request.actor ? `pair:actor:${request.actor.id}` : `pair:ip:${request.ip}`;
+}
+
+export const PAIRING_CREATE_RATE_LIMIT = {
+  max: 5,
+  timeWindow: '10 minutes',
+  keyGenerator: pairingKey,
+};
+
+export const PAIRING_APPROVE_RATE_LIMIT = {
+  max: 10,
+  timeWindow: '10 minutes',
+  keyGenerator: pairingKey,
+};

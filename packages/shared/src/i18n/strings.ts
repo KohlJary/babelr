@@ -898,11 +898,41 @@ export const UI_STRINGS = {
     "Scan the code with your phone's camera, then type the code shown here. The QR alone isn't your key, but a photo of both is, so this hides itself after two minutes.",
   'e2eKey.linkCodeLabel': 'Code',
   'e2eKey.linkHide': 'Hide',
-  'e2eKey.linkPrompt': 'Type the code shown beside the QR on your other device to bring your DM key here.',
+  'e2eKey.linkPrompt':
+    'Type the code shown beside the QR on your other device to bring your DM key here.',
   'e2eKey.linkCodePlaceholder': 'ABCD-EFGH',
   'e2eKey.linkUnlock': 'Unlock DMs',
   'e2eKey.linkWrongCode': "That code doesn't open this link. Check it against the other screen.",
   'e2eKey.linkDone': 'DMs on this device are unlocked.',
+  // A new device: bring the DM key over from another one (crypto/pairing.ts, NewDeviceKey)
+  'newDevice.title': 'This is a new device. Bring your messages over?',
+  'newDevice.body':
+    'Your direct messages are encrypted with a key that lives on your other devices. Bring it here to read them.',
+  'newDevice.pair': 'I have Babelr open on another device',
+  'newDevice.pairHint': 'Approve it there. Nothing to type.',
+  'newDevice.fresh': 'Start fresh on this device',
+  'newDevice.freshHint':
+    "Makes a new key here. Older direct messages won't open on this device, and your other devices won't open new ones until you bring this key to them.",
+  'newDevice.freshDone': "New key made. Older direct messages won't open on this device.",
+  'newDevice.restoreLink': 'Restore from a backup line',
+  'newDevice.notNow': 'Not now',
+  'newDevice.waiting':
+    'On your other device, approve the request when it shows this code. Check that the codes match.',
+  'newDevice.qrHint': "Or scan this with the other device's camera to go straight to the approval.",
+  'newDevice.fallback':
+    'Not showing up there? On that device, open Settings › Messages › DM key › Link a phone.',
+  'newDevice.expired': 'That request ran out or was turned down. Start again?',
+  'newDevice.again': 'Start again',
+  'newDevice.done': 'Your DM key is here. Your messages open on this device now.',
+  // The other side: a device that has the key approves (PairingApproval)
+  'pairing.ask': 'A new device wants your DM key: {code}. Approve?',
+  'pairing.askHint': 'Approve only if this is the code on the device you just signed in on.',
+  'pairing.approve': 'Approve',
+  'pairing.deny': 'Deny',
+  'pairing.approved': 'Sent. Your new device has your DM key.',
+  'pairing.badCode': "This request's code doesn't match its key. It wasn't approved.",
+  'pairing.scannedMismatch':
+    "The code in the scanned link isn't this request's. Check the new device's screen.",
   'e2eKey.noKeyHere':
     "This browser has no DM key yet. Open a direct message once and it'll have one.",
   'dmConsent.loadFailed': "Couldn't load your message settings.",
@@ -1010,8 +1040,8 @@ export const UI_STRINGS = {
   'frontDoor.settingHint':
     'The front door is the page anyone sees before signing in. Your name, picture and bio go on it only if you tick this.',
 
-  // Link a phone: hand this browser's DM key to the house car app
-  'linkPhone.title': 'Link a phone',
+  // Pair the house app: hand this browser's DM key to the house phone app
+  'linkPhone.title': 'Pair the house app',
   'linkPhone.subtitle':
     'Your encrypted DMs can only be read where your key is. This shows the key from this browser as a QR code for the house phone app to scan. It never goes to the server.',
   'linkPhone.warning':

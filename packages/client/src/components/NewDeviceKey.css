@@ -1,0 +1,96 @@
+/* SPDX-License-Identifier: MIT */
+/* First sign-in on a device without the DM key (NewDeviceKey.tsx), and the approval on the
+   device that has it (PairingApproval.tsx). */
+.new-device-key {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem 1rem;
+  background: #1e293b;
+  border-bottom: 1px solid #334155;
+  text-align: center;
+  flex-shrink: 0;
+}
+.new-device-key h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+.new-device-key-body,
+.new-device-key-done {
+  margin: 0;
+  max-width: 36rem;
+  color: #cbd5e1;
+}
+.new-device-key-choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+.new-device-key-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 17rem;
+  padding: 1rem;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #e2e8f0;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.new-device-key-choice:hover:not(:disabled) {
+  border-color: #2563eb;
+}
+.new-device-key-choice:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.new-device-key-choice strong {
+  font-size: 1rem;
+}
+.new-device-key-choice span {
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.new-device-key-links {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+}
+.new-device-key-small {
+  background: none;
+  border: none;
+  color: #93c5fd;
+  font: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.new-device-key-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  user-select: all;
+}
+.new-device-key-qr {
+  background: #fff;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+.new-device-key-restore {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(28rem, 100%);
+}
+.pairing-approval-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #e2e8f0;
+}

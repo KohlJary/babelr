@@ -11,10 +11,20 @@ import {
   saveKeyPair,
   loadKeyPair,
   importKeyBackup,
-  keySetup,
 } from '../crypto';
-import type { KeySetup } from '../crypto';
+import { adoptPair, settleKey, startFresh } from '../crypto/device-key';
+import type { DeviceKeyDeps } from '../crypto/device-key';
 import * as api from '../api';
+
+const deviceKeyDeps: DeviceKeyDeps = {
+  loadKeyPair,
+  saveKeyPair,
+  generateKeyPair,
+  exportJwk: exportPublicKeyJWK,
+  getMe: api.getMe,
+  getUserPublicKey: api.getUserPublicKey,
+  setPublicKey: api.setPublicKey,
+};
 
 export interface E2EContext {
   ready: boolean;
@@ -31,6 +41,8 @@ export interface E2EContext {
   keyState: 'loading' | 'ready' | 'missing' | 'mismatch' | 'failed';
   /** Bring the account's key here from a backup line made on the other device. */
   restoreBackup: (line: string, passphrase: string) => Promise<void>;
+  /** Bring a keypair here that another device sent (pairing) or a link opened. */
+  restoreKeyPair: (pair: CryptoKeyPair) => Promise<void>;
   /** Make this device's key the account's (a new one if it has none). Older DMs
    *  won't open here, and the device that held the old key stops opening new ones. */
   claimKeyHere: () => Promise<void>;
@@ -65,31 +77,17 @@ export function useE2E(): E2EContext {
     setReady(true);
   }, []);
 
-  // On mount: decide what to do with this device's key (crypto/setup.ts).
+  // On mount: decide what to do with this device's key (crypto/device-key.ts).
   // The account's key is never replaced without asking.
   useEffect(() => {
     (async () => {
       try {
-        const local = await loadKeyPair();
-        const me = await api.getMe();
-        const { publicKey: onServer } = await api.getUserPublicKey(me.id);
-        const setup: KeySetup = keySetup(
-          local ? await exportPublicKeyJWK(local.publicKey) : null,
-          onServer ?? null,
-        );
-        if (setup === 'generate') {
-          const pair = await generateKeyPair();
-          await saveKeyPair(pair);
-          await api.setPublicKey(await exportPublicKeyJWK(pair.publicKey));
-          adopt(pair);
-        } else if (setup === 'publish' && local) {
-          await api.setPublicKey(await exportPublicKeyJWK(local.publicKey));
-          adopt(local);
-        } else if (setup === 'ready' && local) {
-          adopt(local);
-        } else if (setup === 'mismatch' && local) {
+        const settled = await settleKey(deviceKeyDeps);
+        if (settled.state === 'ready') {
+          adopt(settled.pair);
+        } else if (settled.state === 'mismatch') {
           // Keep reading with what we have (older DMs may open), but say so.
-          privateKeyRef.current = local.privateKey;
+          privateKeyRef.current = settled.pair.privateKey;
           setReady(true);
           setKeyState('mismatch');
         } else {
@@ -102,25 +100,23 @@ export function useE2E(): E2EContext {
     })();
   }, [adopt]);
 
-  const restoreBackup = useCallback(
-    async (line: string, passphrase: string) => {
-      const pair = await importKeyBackup(line, passphrase);
-      await saveKeyPair(pair);
-      const jwk = await exportPublicKeyJWK(pair.publicKey);
-      const me = await api.getMe();
-      const { publicKey: onServer } = await api.getUserPublicKey(me.id);
-      // The backup is the account's key unless it's older than a replacement: then it becomes it again.
-      if (keySetup(jwk, onServer ?? null) !== 'ready') await api.setPublicKey(jwk);
+  const restoreKeyPair = useCallback(
+    async (pair: CryptoKeyPair) => {
+      await adoptPair(pair, deviceKeyDeps);
       adopt(pair);
     },
     [adopt],
   );
 
+  const restoreBackup = useCallback(
+    async (line: string, passphrase: string) => {
+      await restoreKeyPair(await importKeyBackup(line, passphrase));
+    },
+    [restoreKeyPair],
+  );
+
   const claimKeyHere = useCallback(async () => {
-    const pair = (await loadKeyPair()) ?? (await generateKeyPair());
-    await saveKeyPair(pair);
-    await api.setPublicKey(await exportPublicKeyJWK(pair.publicKey));
-    adopt(pair);
+    adopt(await startFresh(deviceKeyDeps));
   }, [adopt]);
 
   const getSharedKey = useCallback(
@@ -222,6 +218,7 @@ export function useE2E(): E2EContext {
     decryptMsgs,
     keyState,
     restoreBackup,
+    restoreKeyPair,
     claimKeyHere,
   };
 }

@@ -11,3 +11,4 @@ export * from './publish-key.js';
 export * from './member-kind.js';
 export * from './onboarding.js';
 export * from './plugin-catalog.js';
+export * from './pairing.js';

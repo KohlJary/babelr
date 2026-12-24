@@ -28,6 +28,9 @@ import type {
   BlockView,
   PluginCatalog,
   ServerPluginSettings,
+  PairingRequestView,
+  PublicEcJwk,
+  SealedKey,
 } from '@babelr/shared';
 
 const API_BASE =
@@ -911,6 +914,36 @@ export async function setPublicKey(publicKey: JsonWebKey): Promise<void> {
 
 export async function getUserPublicKey(userId: string): Promise<{ publicKey: JsonWebKey | null }> {
   return apiFetch(`/users/${userId}/publickey`);
+}
+
+// Pairing a new device (server routes/pairing.ts, client crypto/pairing.ts)
+export async function createPairing(
+  publicKey: PublicEcJwk,
+  code: string,
+): Promise<PairingRequestView> {
+  return apiFetch('/auth/pairing', { method: 'POST', body: JSON.stringify({ publicKey, code }) });
+}
+
+export async function getPendingPairings(): Promise<{ requests: PairingRequestView[] }> {
+  return apiFetch('/auth/pairing/pending');
+}
+
+export async function approvePairing(id: string, sealed: SealedKey): Promise<void> {
+  await apiFetch(`/auth/pairing/${encodeURIComponent(id)}/approve`, {
+    method: 'POST',
+    body: JSON.stringify({ sealed }),
+  });
+}
+
+export type PairingTake = { status: 'waiting' } | { status: 'approved'; sealed: SealedKey };
+
+/** The new device's check: still waiting, or the sealed key (once; the server forgets it). */
+export async function takePairing(id: string): Promise<PairingTake> {
+  return apiFetch(`/auth/pairing/${encodeURIComponent(id)}`);
+}
+
+export async function cancelPairing(id: string): Promise<void> {
+  await apiFetch(`/auth/pairing/${encodeURIComponent(id)}`, { method: 'DELETE' });
 }
 
 // Members

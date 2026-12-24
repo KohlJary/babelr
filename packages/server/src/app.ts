@@ -20,6 +20,7 @@ import seedPlugin from './plugins/seed.ts';
 import i18nSeedPlugin from './plugins/i18n-seed.ts';
 import healthRoutes from './routes/health.ts';
 import authRoutes from './routes/auth.ts';
+import pairingRoutes from './routes/pairing.ts';
 import channelRoutes from './routes/channels.ts';
 import messageRoutes from './routes/messages.ts';
 import agentStatusRoutes from './routes/agent-status.ts';
@@ -194,6 +195,7 @@ export async function buildApp() {
   // Routes
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(pairingRoutes);
   await app.register(channelRoutes);
   await app.register(messageRoutes);
   await app.register(agentStatusRoutes);

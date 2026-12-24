@@ -38,6 +38,9 @@ import { useT } from '../i18n/I18nProvider';
 import { VerificationBanner } from './VerificationBanner';
 import { E2EKeyBanner } from './E2EKeyBanner';
 import { LinkKeyPrompt } from './LinkKeyPrompt';
+import { NewDeviceKey } from './NewDeviceKey';
+import { PairingApproval } from './PairingApproval';
+import { pendingLink } from '../crypto';
 import { subscribeToPush } from '../push';
 import type { EmbedNavCtx } from '../embeds/registry';
 import { isDaemon, parseWikiRefs, type WikiRefKind } from '@babelr/shared';
@@ -202,6 +205,15 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
     })();
   };
   const e2e = useE2E();
+  // A device without the account's key asks once how to bring it over (NewDeviceKey); after
+  // "Not now", the slimmer E2EKeyBanner stays. A phone that opened a QR link asks for its code
+  // instead (LinkKeyPrompt).
+  const [newDevice, setNewDevice] = useState<'unset' | 'open' | 'closed'>('unset');
+  useEffect(() => {
+    if (e2e.keyState === 'missing' && newDevice === 'unset') {
+      setNewDevice(pendingLink() ? 'closed' : 'open');
+    }
+  }, [e2e.keyState, newDevice]);
   // DM list previews, decrypted here (the sidebar never shows ciphertext).
   const dmPreviews = useDmPreviews(conversations, e2e, actor.id);
   // A newcomer the house welcomed lands on her messages, once the consent
@@ -680,7 +692,12 @@ export function ChatView({ actor, onLogout, onActorUpdate }: ChatViewProps) {
       <ViewHostProvider host={viewHost}>
         {!actor.emailVerified && <VerificationBanner />}
         <LinkKeyPrompt e2e={e2e} />
-        <E2EKeyBanner e2e={e2e} />
+        {newDevice === 'open' ? (
+          <NewDeviceKey e2e={e2e} onDismiss={() => setNewDevice('closed')} />
+        ) : (
+          <E2EKeyBanner e2e={e2e} />
+        )}
+        <PairingApproval e2e={e2e} />
         {notice && (
           <div className={`app-notice app-notice-${notice.kind}`} role="status">
             <span className="app-notice-text">{notice.text}</span>

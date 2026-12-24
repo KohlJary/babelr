@@ -2,6 +2,7 @@
 import type { MessageView, AuthorView, AgentReplyStatusView, DMConversation } from './messages.js';
 import type { FriendshipView } from './friends.js';
 import type { WelcomeView } from './welcome.js';
+import type { PairingRequestView } from '../pairing.js';
 
 export type PresenceStatus = 'online' | 'away' | 'dnd' | 'offline';
 
@@ -75,6 +76,10 @@ export type WsServerMessage =
   | { type: 'friend:accepted'; payload: { friendship: FriendshipView } }
   | { type: 'friend:removed'; payload: { friendshipId: string } }
   | { type: 'friend:updated'; payload: { friendship: FriendshipView } }
+  /** A new device of this account asks for the DM key (routes/pairing.ts). */
+  | { type: 'pairing:request'; payload: { request: PairingRequestView } }
+  /** A pairing request was approved, denied, cancelled or ran out: its waiting views can stop. */
+  | { type: 'pairing:approved' | 'pairing:closed'; payload: { id: string } }
   | {
       type: 'wiki:page-changed';
       payload: { serverId: string; action: 'created' | 'updated' | 'deleted'; slug: string };
