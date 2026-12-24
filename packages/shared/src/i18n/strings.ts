@@ -891,6 +891,18 @@ export const UI_STRINGS = {
   'e2eKey.makeBackup': 'Make a backup',
   'e2eKey.backupReady':
     'Copy this line to your other device. It works with the passphrase you chose.',
+  // A phone by QR (crypto/link.ts, DMKeyLink, LinkKeyPrompt)
+  'e2eKey.linkTitle': 'Link a phone',
+  'e2eKey.linkButton': 'Link a phone',
+  'e2eKey.linkHint':
+    "Scan the code with your phone's camera, then type the code shown here. The QR alone isn't your key, but a photo of both is, so this hides itself after two minutes.",
+  'e2eKey.linkCodeLabel': 'Code',
+  'e2eKey.linkHide': 'Hide',
+  'e2eKey.linkPrompt': 'Type the code shown beside the QR on your other device to bring your DM key here.',
+  'e2eKey.linkCodePlaceholder': 'ABCD-EFGH',
+  'e2eKey.linkUnlock': 'Unlock DMs',
+  'e2eKey.linkWrongCode': "That code doesn't open this link. Check it against the other screen.",
+  'e2eKey.linkDone': 'DMs on this device are unlocked.',
   'e2eKey.noKeyHere':
     "This browser has no DM key yet. Open a direct message once and it'll have one.",
   'dmConsent.loadFailed': "Couldn't load your message settings.",

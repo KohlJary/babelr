@@ -10,6 +10,7 @@ import type {
 import * as api from '../api';
 import { useT } from '../i18n/I18nProvider';
 import { DMKeyBackup } from './DMKeyBackup';
+import { DMKeyLink } from './DMKeyLink';
 import type { UIStringKey } from '@babelr/shared';
 
 const POLICY_LABELS: Array<{ value: DmPolicy; key: UIStringKey }> = [
@@ -228,6 +229,7 @@ export function DMSettingsTab() {
       </ul>
 
       <DMKeyBackup />
+      <DMKeyLink />
     </div>
   );
 }

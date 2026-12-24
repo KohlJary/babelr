@@ -1,0 +1,21 @@
+/* SPDX-License-Identifier: MIT */
+/* Settings › Messages › DM key › Link a phone (DMKeyLink.tsx) */
+.dm-key-link-shown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.5rem 0;
+}
+.dm-key-link-shown img {
+  background: #fff;
+  border-radius: 8px;
+  image-rendering: pixelated;
+}
+.dm-key-link-code {
+  font-family: ui-monospace, 'SF Mono', Menlo, monospace;
+  font-size: 2.25rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  user-select: all;
+}

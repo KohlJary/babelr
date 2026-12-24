@@ -1,4 +1,7 @@
 // SPDX-License-Identifier: MIT
+// First import, so it runs before any other module can make a request: a DM key link
+// (#link-key=, crypto/link.ts) comes out of the address bar here.
+import './crypto/link-capture';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
